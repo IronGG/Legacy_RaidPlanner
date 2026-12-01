@@ -15,6 +15,7 @@ if (is_post()) {
 $activeDays=member_days($m);
 $chars=character_choices($me);
 $rooms=q("SELECT r.*, rm.slot, rm.character_id FROM rooms r JOIN room_members rm ON rm.room_id=r.id WHERE rm.member_id=? AND r.status='active' ORDER BY r.starts_at IS NULL,r.starts_at,r.id",[$id])->fetchAll();
+$rooms=array_values(array_filter($rooms, fn($r)=>room_visible($r,$me)));
 $adventures=[];
 foreach($rooms as $r) {
     $kind=$r['kind'];
@@ -34,18 +35,17 @@ foreach($wars as $w) {
 }
 usort($adventures,fn($a,$b)=>($a['starts_at']??PHP_INT_MAX)<=>($b['starts_at']??PHP_INT_MAX));
 $clears=q('SELECT raid_id,character_id,clear_semaine FROM raid_progress WHERE member_id=?',[$id])->fetchAll();
-$modeClears=q('SELECT raid_id,character_id,difficulty_id FROM raid_difficulty_clears WHERE member_id=?',[$id])->fetchAll();
+$modeClears=q('SELECT raid_id,character_id,difficulty_id,clear_count FROM raid_difficulty_clears WHERE member_id=?',[$id])->fetchAll();
 $normal=[]; $modes=[];
-foreach($clears as $r) $normal[$r['raid_id']][$r['character_id']]=(bool)$r['clear_semaine'];
-foreach($modeClears as $r) $modes[$r['raid_id']][$r['character_id']][$r['difficulty_id']]=true;
+foreach($clears as $r) $normal[$r['raid_id']][$r['character_id']]=(int)$r['clear_semaine'];
+foreach($modeClears as $r) $modes[$r['raid_id']][$r['character_id']][$r['difficulty_id']]=(int)$r['clear_count'];
 $done=0; $total=0;
 foreach(q('SELECT id,settings FROM raid_catalog WHERE enabled=1 AND upcoming=0')->fetchAll() as $raid) {
     $settings=json_decode($raid['settings'],true)?:[];
     if(empty($settings['clear_semaine'])) continue;
     foreach($chars as $cid=>$char) {
         $difficulty=$settings['difficulty_ids']??[];
-        if($difficulty) { foreach($difficulty as $mode) { $total++; if(!empty($modes[$raid['id']][$cid][$mode])) $done++; } }
-        else { $total++; if(!empty($normal[$raid['id']][$cid])) $done++; }
+        foreach($difficulty?:[''] as $mode) { $limit=raid_clear_limit($settings,$mode); $total+=$limit; $done+=min($limit,$mode===''?($normal[$raid['id']][$cid]??0):($modes[$raid['id']][$cid][$mode]??0)); }
     }
 }
 $taskDone=0; $taskTotal=0;

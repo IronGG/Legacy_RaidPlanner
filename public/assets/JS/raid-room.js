@@ -30,7 +30,7 @@ export function initRaidRoom(state, say) {
     button.disabled = true;
     const error = form.querySelector('[data-character-error]');
     try {
-      const response = await fetch(form.action, {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {'X-Requested-With': 'fetch', Accept: 'application/json'}});
+      const response = await fetch(form.getAttribute('action'), {method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: {'X-Requested-With': 'fetch', Accept: 'application/json'}});
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.message || 'Inscription refusée.');
       dialog.close();

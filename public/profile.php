@@ -1,6 +1,11 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
+require_once __DIR__.'/../src/discord_oauth.php';
+perf_profile_mark('bootstrap');
 $me = require_login();
+if (discord_oauth_enabled()) {
+    send_security_headers(true);
+}
 $isOfficer = is_officer($me);
 $settings = defined("ACCOUNT_SETTINGS");
 
@@ -254,6 +259,7 @@ if (aion_enabled()) {
     unset($_SESSION['aion_candidates'][(int) $m['id']]);
 }
 
+perf_profile_mark('render_start');
 page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['pseudo']), $settings ? 'settings' : ($self ? 'profile' : 'members'));
 ?>
 
@@ -337,6 +343,11 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
     <?php else: ?>
       <p class="muted">Pas encore lié.</p>
     <?php endif; ?>
+    <?php if ($self): ?>
+      <?php if (discord_oauth_enabled()): ?><form method="post" action="discord_oauth.php" class="discord-form"><?= csrf_field() ?><button class="btn btn-gold" name="action" value="start"><?= $m['discord_id']?'Vérifier / changer mon compte Discord':'Associer mon compte Discord' ?></button></form>
+      <?php else: ?><p class="muted">La liaison personnelle Discord est désactivée.</p><?php endif; ?>
+      <?php if ($m['discord_id']): ?><form method="post" action="discord_oauth.php" class="discord-form"><?= csrf_field() ?><button class="btn btn-danger" name="action" value="unlink" data-confirm="Délier ton compte Discord ?">Délier mon compte Discord</button></form><?php endif; ?>
+    <?php endif; ?>
     <?php if (!$self && can_act_on($me, $m)): ?>
       <form method="post" action="<?= e($selfUrl) ?>" class="discord-form">
         <?= csrf_field() ?><input type="hidden" name="form" value="discord">
@@ -407,4 +418,4 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
 
 <script src="<?= e(asset_url('assets/JS/profile.js')) ?>"></script>
 
-<?php page_footer();
+<?php perf_profile_mark('render_end'); page_footer();

@@ -17,12 +17,13 @@ function is_https(): bool
         && strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))) === 'https';
 }
 
-function send_security_headers(): void
+function send_security_headers(bool $discordOAuth = false): void
 {
     if (is_https()) {
         header('Strict-Transport-Security: max-age=31536000');
     }
-    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://profileimg.plaync.com https://assets.playnccdn.com https://fizz-download.playnccdn.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+    $formAction = $discordOAuth ? "'self' https://discord.com" : "'self'";
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://profileimg.plaync.com https://assets.playnccdn.com https://fizz-download.playnccdn.com; form-action {$formAction}; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
     header('X-Frame-Options: DENY');

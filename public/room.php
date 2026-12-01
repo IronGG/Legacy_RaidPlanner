@@ -5,6 +5,7 @@ auto_archive();
 
 $slug = (string) ($_GET['r'] ?? '');
 $room = room_by_slug($slug);
+if ($room && !room_visible($room, $me)) $room = null;
 if (!$room) {
     http_response_code(404);
     if (isset($_GET['partial'])) exit;
@@ -18,6 +19,8 @@ if (is_post()) {
     $target = (int) ($_POST['member_id'] ?? 0);
     try {
         $msg = match ((string) ($_POST['action'] ?? '')) {
+            'roster_visibility' => room_set_roster_visibility($slug, $me, $_POST['visibility'] ?? null),
+            'presence'   => room_set_presence($slug, $me, $_POST['presence'] ?? null),
             'join'       => room_join($slug, $me,false,(int)($_POST['character_id']??0), isset($_POST['position']) ? (filter_var($_POST['position'], FILTER_VALIDATE_INT) !== false ? (int)$_POST['position'] : throw new RoomError('Emplacement invalide.')) : null),
             'join_reserve' => room_join($slug, $me, true,(int)($_POST['character_id']??0)),
             'change_character' => room_change_character($slug,$me,(int)($_POST['character_id']??0)),
@@ -27,7 +30,7 @@ if (is_post()) {
             'kick'       => room_leave($slug, $target, $me),
             'move'       => room_move($slug, $target, (string) ($_POST['to'] ?? ''), $me),
             'place'      => room_place($slug, $target, (int) ($_POST['position'] ?? -1), $me),
-            'troop_leader' => room_set_troop_leader($slug, $target, (int) ($_POST['troop'] ?? 0), $me),
+            'troop_leader', 'raid_leader' => room_set_raid_leader($slug, $target, $me),
             'slot_role'  => room_set_slot_role($slug, (int) ($_POST['position'] ?? -1), ($_POST['role'] ?? '') === '' ? null : (string) $_POST['role'], $me),
             'extend'     => room_extend($slug, (int) ($_POST['minutes'] ?? 30), $me),
             'close_join' => room_close_join($slug, $me),
@@ -37,6 +40,7 @@ if (is_post()) {
             default      => throw new RoomError('Action inconnue.'),
         };
         $result = ['ok' => true, 'message' => $msg];
+        if (room_roster_link($room)) bot_roster_schedule();
     } catch (RoomError $e) {
         $result = ['ok' => false, 'message' => $e->getMessage()];
     }

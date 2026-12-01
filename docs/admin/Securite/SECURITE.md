@@ -10,3 +10,9 @@ Tester les URL /data/guildraid.sqlite, /config.php, /src/auth.php, /.git/config,
 Vérifier connexion, déconnexion, salles, Wars, polling et sauvegardes. Tester une restauration sur une instance isolée, avec la base et le pepper correspondant, jamais sur la base active. Vérifier les journaux sans exposer de secrets.
 
 Les contrôles de production, la restauration réelle, l'audit API/téléversements complet et Discord restent à valider séparément. La roadmap n'est pas modifiée avant validation.
+
+## Identifiants Discord
+
+Le jeton est chiffré avec Sodium XChaCha20-Poly1305 dans `data/discord.php`, qui conserve également la clé cron et les identifiants enregistrés. La clé de chiffrement propre à l’installation se trouve dans `data/discord.key`. Sauvegarder les deux fichiers de façon sécurisée, idéalement séparément ; ne jamais les distribuer dans un ZIP de correctif. La perte de la clé empêche le déchiffrement. Les anciennes sauvegardes peuvent contenir le jeton en clair. Le chiffrement ne protège pas contre une compromission complète du serveur. Les deux fichiers doivent rester hors de la racine publique.
+
+Vérifier que `/data/discord.php`, `/data/discord.key` et `/data/discord.lock` ne sont pas accessibles via HTTP, sans afficher leur contenu dans les journaux. Vérifier les permissions du stockage privé, Sodium, la confirmation du mot de passe et le refus des requêtes non autorisées. Limiter les permissions du bot aux salons nécessaires, sans permission Administrateur. En cas de fuite, réinitialiser le jeton dans Discord puis le remplacer dans le site. Les tests de production restent à effectuer.

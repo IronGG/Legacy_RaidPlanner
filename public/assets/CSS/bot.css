@@ -1,0 +1,49 @@
+/* Administration Bot Discord : mêmes repères visuels que le diagnostic technique. */
+.bot-tabs { margin: 16px 0 24px; flex-wrap: wrap; }
+.bot-dashboard { display: grid; gap: 16px; }
+.bot-dashboard h2, .bot-dashboard h3 { color: #dfca85; font-family: var(--serif); margin: 0; }
+.bot-dashboard h3 { font-size: 1.15rem; }
+.bot-dashboard p { margin: 0; line-height: 1.5; }
+.bot-form { display: grid; gap: 14px; max-width: 48rem; margin: 0; }
+.bot-form label { display: block; min-width: 0; }
+.bot-form input:not([type=checkbox]), .bot-form select { display: block; width: 100%; min-width: 0; max-width: none; box-sizing: border-box; margin-top: 6px; }
+.bot-form input[type=checkbox] { accent-color: #dfca85; margin-right: 6px; }
+.bot-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0; }
+.bot-log p { overflow-wrap: anywhere; border-bottom: 1px solid #493958; padding: 10px 0; }
+.bot-war-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bot-war-heading p { margin-top: 6px; }
+.bot-state { border: 1px solid #493958; border-radius: var(--radius); padding: 8px 12px; color: var(--mist); background: var(--abyss-2); }
+.bot-state.is-active { color: var(--ok-text); border-color: var(--ok-border); background: var(--ok-bg); }
+.bot-war-form { max-width: none; }
+.bot-war-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: stretch; }
+.bot-war-card { min-width: 0; padding: 20px; border: 1px solid #493958; border-radius: var(--radius); background: var(--abyss-2); display: grid; gap: 14px; align-content: start; }
+.bot-war-grid .bot-war-card { background: linear-gradient(145deg,#251e35,#191626); }
+.bot-war-card .muted { color: #c6b9d7; }
+.bot-dashboard .btn-gold { color: #20182b; }
+.bot-danger { border-top: 1px solid #493958; padding-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.bot-danger .btn { border-color: var(--off-border); color: var(--off-text); }
+.bot-diagnostic summary { cursor: pointer; color: #dfca85; font-family: var(--serif); font-weight: bold; }
+.bot-diagnostic:not([open]) > :not(summary) { display: none; }
+@media (max-width: 760px) { .bot-war-grid { grid-template-columns: 1fr; } .bot-war-card { padding: 16px; } .bot-actions .btn { flex: 1 1 auto; } }
+
+/* Administration harmonisée avec les panneaux de configuration des raids. */
+.bot-dashboard .bot-war-card { background:#171426; border-radius:10px; padding:16px; }
+.bot-dashboard .bot-war-grid .bot-war-card { background:#171426; }
+.bot-dashboard .bot-form { max-width:none; }
+.bot-dashboard .bot-form label.ra-switch { display:flex; align-items:center; gap:1rem; padding:12px; background:#171426; }
+.bot-dashboard .ra-switch input[type=checkbox] { position:absolute; opacity:0; width:1px; height:1px; margin:0; }
+.bot-dashboard .ra-switch small { margin-top:4px; color:#c6b9d7; }
+.bot-dashboard .bot-module-link { text-decoration:none; color:inherit; transition:border-color .15s; }
+.bot-dashboard .bot-module-link:hover, .bot-dashboard .bot-module-link:focus-visible { border-color:var(--gold); }
+.bot-dashboard .bot-module-link .bot-state { justify-self:start; }
+.bot-link-hint { color:var(--gold); font-size:.9rem; }
+.bot-dashboard .bot-log { overflow-wrap:anywhere; }
+.bot-dashboard .bot-log p:last-child { border-bottom:0; }
+.bot-dashboard .bot-actions { padding-top:8px; }
+@media(max-width:760px){.bot-dashboard .bot-war-card{padding:12px}.bot-dashboard .bot-form label.ra-switch{padding:10px}.bot-dashboard .bot-actions .btn{white-space:normal;text-align:center}}
+
+.bot-log-entry { padding:12px 0; border-bottom:1px solid #493958; }
+.bot-log-status { color:var(--mist); font-weight:bold; }
+.bot-log-success { color:var(--ok-text); }
+.bot-log-error { color:var(--off-text); }
+.bot-log-warning { color:#dfca85; }

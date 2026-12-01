@@ -25,6 +25,8 @@ function aion_enabled(): bool
 /** GET JSON sur le site officiel (cURL si disponible, sinon flux PHP). */
 function aion_get(string $url, array $query): array
 {
+    $perfTimer = function_exists("perf_profile_timer") ? perf_profile_timer() : null;
+    try {
     $full = $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     $headers = ['Accept: application/json', 'User-Agent: ' . cfg('aion_user_agent')];
 
@@ -68,6 +70,7 @@ function aion_get(string $url, array $query): array
         throw new AionError("Réponse inattendue du site officiel d'AION 2.");
     }
     return $data;
+    } finally { if ($perfTimer !== null) perf_profile_add("aion", $perfTimer); }
 }
 
 /** Nom sans accents ni majuscules, pour rattraper les fautes de saisie (Élyä / Elya). */

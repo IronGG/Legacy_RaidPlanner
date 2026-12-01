@@ -1,4 +1,12 @@
 export function initForms({board,unpick,post},initConfirm) {
+  // Une seule carte sélectionnée, avec possibilité de la décocher.
+  document.addEventListener('change', ev => {
+    const input = ev.target;
+    if (!input.matches('.room-character-choice input[type="checkbox"]') || !input.checked) return;
+    input.closest('.room-character-grid').querySelectorAll('input[type="checkbox"]').forEach(other => {
+      if (other !== input) other.checked = false;
+    });
+  });
   // Formulaire de salle : les champs propres au raid disparaissent pour un donjon
   function syncKind(form) {
     const k = form.querySelector('input[name="kind"]:checked');
@@ -29,8 +37,11 @@ export function initForms({board,unpick,post},initConfirm) {
       for (let i = 0; i < count; i++) {
         const row = document.createElement('div'); row.className = 'raid-composition-row';
         const label = document.createElement('span'); label.textContent = `Troupe ${i + 1}`; row.append(label);
-        const roles = JSON.parse(rows.closest('[data-composition]').dataset.roleIcons);
-        for (const role of [roles[0],roles[1],roles[2],roles[2],roles[2]]) {
+        const data = rows.closest('[data-composition]').dataset;
+        const roles = JSON.parse(data.roleIcons);
+        const savedRoles = JSON.parse(data.savedRoles || '[]');
+        const groupRoles = Number(data.savedRaid) === Number(raid.value) && savedRoles.length ? savedRoles.slice(i*5,i*5+5) : roles;
+        for (const role of groupRoles) {
           const slot = document.createElement('span'); slot.className = `raid-composition-slot ${role.css}`;
           if (role.url) { const img = document.createElement('img'); img.src = role.url; img.alt = ''; slot.append(img); } else { slot.textContent = role.label; }
           slot.title = role.label; slot.setAttribute('aria-label',role.label); row.append(slot);
@@ -65,11 +76,13 @@ export function initForms({board,unpick,post},initConfirm) {
     const count=keep?Math.ceil(Number(saved?.dataset.capacity||0)/5):free?Number(section.querySelector('#d-groups').value):Number(dungeon.selectedOptions[0]?.dataset.groups||0);
     composition.querySelector('[data-dungeon-title]').textContent=count?`${count} groupe(s) · ${keep?Number(saved?.dataset.capacity||0):count*5} joueurs`:'Choisis un donjon pour afficher sa composition.';
     const rows=composition.querySelector('[data-dungeon-rows]'); rows.replaceChildren();
-    const roles=JSON.parse(composition.querySelector('[data-dungeon-composition]').dataset.roleIcons);
+    const data=composition.querySelector('[data-dungeon-composition]').dataset;
+    const roles=JSON.parse(data.roleIcons);
+    const savedRoles=JSON.parse(data.savedRoles||'[]');
     for(let i=0;i<count;i++) {
       const row=document.createElement('div'); row.className='raid-composition-row';
       const label=document.createElement('span'); label.textContent=`Groupe ${i+1}`; row.append(label);
-      for(const role of [roles[0],roles[1],roles[2],roles[2],roles[2]].slice(0,keep?Math.min(5,Number(saved?.dataset.capacity||0)-i*5):5)) {
+      for(const role of (keep?savedRoles.slice(i*5,i*5+5):roles)) {
         const slot=document.createElement('span'); slot.className=`raid-composition-slot ${role.css}`; slot.title=role.label;
         if(role.url){const img=document.createElement('img'); img.src=role.url; img.alt=role.label; slot.append(img);} else slot.textContent=role.label;
         row.append(slot);

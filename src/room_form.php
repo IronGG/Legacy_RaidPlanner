@@ -41,7 +41,7 @@ function room_form_read(?array $room): array
         'reserve_capacity' => in_int('reserve_capacity', 0, 30) ?? 0,
         'min_gs'           => in_int('min_gs', 0, 99999),
         'allow_cleared'    => in_bool('allow_cleared'),
-        'join_self'        => in_bool('join_self'),
+        'join_self'        => !$room && !empty($_POST['character_id']),
         'notes'            => in_str('notes', 600),
     ];
     $v += ['dungeon_source'=>in_choice('dungeon_source',['catalogue','free','keep'],'catalogue'), 'dungeon_id'=>(int)($_POST['dungeon_id']??0), 'dungeon_instance_id'=>(int)($_POST['dungeon_instance_id']??0), 'dungeon_name'=>in_str('dungeon_name',100), 'dungeon_mode'=>in_str('dungeon_mode',64), 'dungeon_free_mode'=>in_str('dungeon_free_mode',120), 'dungeon_groups'=>in_int('dungeon_groups',1,8)];
@@ -114,8 +114,12 @@ function room_form_read(?array $room): array
 }
 
 /** $counts : titulaires et réservistes actuels (modification), pour borner les places. */
-function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 'reserve' => 0], ?string $createToken = null): void
+function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 'reserve' => 0], ?string $createToken = null, bool $rosterPreview = false): void
 {
+    // Les places enregistrées restent la référence lors de la modification.
+    $savedRoles = $room ? room_slot_roles($room) : [];
+    $roleVisual = static fn($r) => ['label'=>$r ?? 'Libre','css'=>role_class($r),'url'=>role_icon_url($r)];
+    $savedVisual = e(json_encode(array_map($roleVisual, $savedRoles), JSON_THROW_ON_ERROR));
     $windowOptions = [];
     if ($room) {
         $windowOptions['keep'] = 'Ne pas changer';
@@ -132,10 +136,10 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
   <fieldset class="field">
     <legend>Type de salle</legend>
     <div class="room-kind-picker chips">
-      <?php foreach (($room['kind'] ?? null)==='abyss' ? [] : ['raid'=>['Raid','⚔'], 'donjon'=>['Donjon','♜']] as $kind=>$item): ?>
+      <?php foreach ($rosterPreview ? ['raid'=>['Raid','⚔']] : (($room['kind'] ?? null)==='abyss' ? [] : ['raid'=>['Raid','⚔'], 'donjon'=>['Donjon','♜']]) as $kind=>$item): ?>
         <label class="chip-input room-kind-option room-kind-<?= e($kind) ?>"><input type="radio" name="kind" value="<?= e($kind) ?>" <?= $v['kind']===$kind?'checked':'' ?>><span><b aria-hidden="true"><?= e($item[1]) ?></b><?= e($item[0]) ?></span></label>
       <?php endforeach; ?>
-      <?php if (!$room || $room['kind']==='abyss'): ?><label class="chip-input room-kind-option room-kind-abyss"><input type="radio" name="kind" value="abyss" <?= $v['kind']==='abyss'?'checked':'' ?>><span><b aria-hidden="true">♢</b>Abysses</span></label><?php endif; ?>
+      <?php if (!$rosterPreview && (!$room || $room['kind']==='abyss')): ?><label class="chip-input room-kind-option room-kind-abyss"><input type="radio" name="kind" value="abyss" <?= $v['kind']==='abyss'?'checked':'' ?>><span><b aria-hidden="true">♢</b>Abysses</span></label><?php endif; ?>
     </div>
     <p class="hint" data-donjon-only<?= $v['kind']!=='donjon'?' hidden':'' ?>>Un donjon n'a ni étape, ni objectif, ni GS minimum, ni délai d'inscription, et ne compte pas pour le clear de la semaine.</p>
   </fieldset>
@@ -155,7 +159,7 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
       <?php endforeach; ?>
     </select>
     </div></div>
-    <div class="raid-composition" data-composition data-role-icons="<?= e(json_encode(array_map(fn($r) => ['label'=>$r,'css'=>role_class($r),'url'=>role_icon_url($r)], ['Tank','Soin','DPS']), JSON_THROW_ON_ERROR)) ?>" aria-live="polite"><strong data-composition-title>Choisis un raid pour afficher sa composition.</strong><div data-composition-rows></div></div>
+    <div class="raid-composition" data-composition data-saved-roles="<?= $savedVisual ?>" data-saved-raid="<?= $room && room_is_raid($room) ? (int)$room['raid_id'] : 0 ?>" data-role-icons="<?= e(json_encode(array_map(fn($r) => ['label'=>$r,'css'=>role_class($r),'url'=>role_icon_url($r)], room_group_roles()), JSON_THROW_ON_ERROR)) ?>" aria-live="polite"><strong data-composition-title>Choisis un raid pour afficher sa composition.</strong><div data-composition-rows></div></div>
   </section>
   <section class="room-form-section" data-dungeon-create<?= $v['kind']!=='donjon'?' hidden':'' ?>>
     <h2>Sélection du donjon</h2>
@@ -172,9 +176,9 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
     <div data-dungeon-free hidden><div class="field-row"><div class="field"><label for="d-name">Nom du donjon</label><input id="d-name" name="dungeon_name" maxlength="100" value="<?= e($v['dungeon_name']) ?>"></div><div class="field"><label for="d-instance">Instance</label><select id="d-instance" name="dungeon_instance_id"><option value="0">Choisir une instance</option><?php foreach(q("SELECT id,value FROM options WHERE list='instance' AND active=1 ORDER BY position,id")->fetchAll() as $i): ?><option value="<?= (int)$i['id'] ?>" <?= (int)$v['dungeon_instance_id']===(int)$i['id']?'selected':'' ?>><?= e($i['value']) ?></option><?php endforeach; ?></select></div><div class="field"><label for="d-free-mode">Difficulté facultative</label><input id="d-free-mode" name="dungeon_free_mode" maxlength="120" value="<?= e($v['dungeon_free_mode']) ?>"></div></div><div class="field"><label for="d-groups">Nombre de groupes</label><select id="d-groups" name="dungeon_groups"><?php for($i=1;$i<=8;$i++): ?><option value="<?= $i ?>" <?= (int)$v['dungeon_groups']===$i?'selected':'' ?>><?= $i ?> groupe(s) — <?= $i*5 ?> joueurs</option><?php endfor; ?></select></div></div>
   </section>
   <section class="room-form-section" data-dungeon-composition-section<?= $v['kind']!=='donjon'?' hidden':'' ?>><h2>Composition des groupes</h2>
-    <div class="raid-composition" data-dungeon-composition data-role-icons="<?= e(json_encode(array_map(fn($r)=>['label'=>$r,'css'=>role_class($r),'url'=>role_icon_url($r)],['Tank','Soin','DPS']),JSON_THROW_ON_ERROR)) ?>" aria-live="polite"><strong data-dungeon-title></strong><div data-dungeon-rows></div></div>
+    <div class="raid-composition" data-dungeon-composition data-saved-roles="<?= $savedVisual ?>" data-role-icons="<?= e(json_encode(array_map(fn($r)=>['label'=>$r,'css'=>role_class($r),'url'=>role_icon_url($r)],room_group_roles()),JSON_THROW_ON_ERROR)) ?>" aria-live="polite"><strong data-dungeon-title></strong><div data-dungeon-rows></div></div>
   </section>
-  <?php if (!$room || $room['kind']==='abyss'): ?>
+  <?php if (!$rosterPreview && (!$room || $room['kind']==='abyss')): ?>
   <section class="room-form-section abyss-activity-section" data-abyss-only<?= $v['kind']!=='abyss'?' hidden':'' ?>>
     <h2>Activités des Abysses</h2>
     <p class="hint">Choisis une ou plusieurs activités.</p>
@@ -250,19 +254,75 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
   <div class="field checks">
     <label class="check"<?= $raidOnly ?>><input type="checkbox" name="allow_cleared" value="1"<?= $v['allow_cleared'] ? ' checked' : '' ?>> Accepter les joueurs déjà clear cette semaine <span class="hint">(helpers)</span></label>
   </div></section>
-    <?php if (!$room): ?><section class="room-form-section room-create-half"><h2>Ma participation</h2><div class="field checks">
-      <label class="check"><input type="checkbox" name="join_self" value="1"<?= $v['join_self'] ? ' checked' : '' ?>> Je rejoins la salle</label>
-      <?= character_select(current_member(), isset($_POST['character_id'])?(int)$_POST['character_id']:null) ?>
-    </div></section><?php endif; ?>
+    <?php if (!$room):
+      $characters = character_choices(current_member());
+      $posted = $_POST['character_id'] ?? [];
+      $selected = !is_post() ? array_key_first($characters) : null;
+      if (is_post() && is_array($posted) && count($posted) === 1 && is_string($posted[0] ?? null) && ctype_digit($posted[0])) {
+          $selected = (int) $posted[0];
+      }
+    ?><section class="room-form-section room-create-half"><h2>Ma participation</h2>
+      <fieldset class="room-character-field"><legend>Choisir mon personnage</legend>
+        <div class="room-character-grid">
+          <?php foreach ($characters as $cid => $c): ?>
+            <label class="room-character-choice">
+              <input type="checkbox" name="character_id[]" value="<?= (int) $cid ?>" <?= $selected === $cid ? 'checked' : '' ?>>
+              <span class="room-character-card">
+                <?= character_avatar($c, 40) ?>
+                <span class="room-character-info">
+                  <strong><?= e($c['character_name']) ?><?= $cid === 0 ? ' ★' : '' ?></strong>
+                  <span><?= e($c['classe']) ?> · <span class="<?= e(role_class($c['role'] ?? null)) ?>"><?= e($c['role'] ?? '—') ?></span></span>
+                  <small>GS <?= e(fmt_gs($c['gs'] ?? null)) ?></small>
+                </span>
+              </span>
+            </label>
+          <?php endforeach; ?>
+        </div>
+        <p class="hint">Clique sur un personnage pour le sélectionner ou le désélectionner. Sans sélection, tu crées la salle sans y participer.</p>
+      </fieldset>
+    </section><?php endif; ?>
   <section class="room-form-section room-create-half"><h2>Notes complémentaires</h2><div class="field">
     <label for="f-notes">Notes <span class="opt">facultatif</span></label>
     <textarea id="f-notes" name="notes" rows="3" maxlength="600" placeholder="Vocal Discord, consommables, stratégie…"><?= e($v['notes']) ?></textarea>
   </div>
   </section>
   <p class="form-actions">
-    <button class="btn btn-gold" type="submit" data-room-submit><?= $room ? 'Enregistrer' : 'Créer la salle' ?></button>
+    <?php if ($rosterPreview): ?><button class="btn btn-gold" type="button" disabled>Création bientôt disponible</button><?php else: ?><button class="btn btn-gold" type="submit" data-room-submit><?= $room ? 'Enregistrer' : 'Créer la salle' ?></button><?php endif; ?>
     <?php if ($room): ?><a class="btn btn-ghost" href="room.php?r=<?= e(rawurlencode($room['slug'])) ?>">Annuler</a><?php endif; ?>
   </p>
 </form>
+    <?php
+}
+
+
+// Formulaire de planification : le roster fournit la composition, sans ressaisie.
+function room_roster_preview_render(array $roster, array $values = [], string $token = ''): void
+{
+    ?>
+    <form method="post" class="form room-create-form" data-roster-planning data-roster-name="<?= e($roster['name']) ?>">
+      <?= csrf_field() ?>
+      <input type="hidden" name="planning_token" value="<?= e($token) ?>">
+      <section class="room-form-section"><h2>Sélection du raid</h2>
+        <div class="field-row"><div class="field"><label for="rp-raid">Raid du catalogue</label>
+          <select id="rp-raid" name="raid_id" required>
+            <option value="">Choisir un raid</option>
+            <?php foreach (q('SELECT * FROM raid_catalog WHERE enabled=1 AND upcoming=0 ORDER BY position,id')->fetchAll() as $raid): ?>
+              <option value="<?= (int)$raid['id'] ?>" data-modes="<?= e(json_encode(room_raid_modes($raid), JSON_THROW_ON_ERROR)) ?>" <?= (string)$raid['id'] === ($values['raid_id'] ?? '') ? 'selected' : '' ?>><?= e($raid['name']) ?></option>
+            <?php endforeach; ?>
+          </select></div>
+          <div class="field"><label for="rp-difficulty">Difficulté</label><select id="rp-difficulty" name="difficulty_id" data-initial="<?= e($values['difficulty_id'] ?? '') ?>" disabled><option value="">Choisir un raid</option></select></div>
+        </div>
+      </section>
+      <section class="room-form-section"><h2>Informations du raid</h2>
+        <div class="field-row">
+          <div class="field"><label>Étape</label><?= select_field('etape', opts('etape'), $values['etape'] ?? (opts('etape')[0] ?? null), '—') ?></div>
+          <div class="field"><label>Objectif</label><?= select_field('objectif', opts('objectif'), $values['objectif'] ?? (opts('objectif')[0] ?? null), '—') ?></div>
+          <div class="field"><label for="rp-starts">Date et heure de départ</label><input id="rp-starts" name="starts_at" type="datetime-local" value="<?= e($values['starts_at'] ?? '') ?>" required></div>
+        </div>
+        <div class="field"><label for="rp-title">Nom automatique de la salle</label><input id="rp-title" type="text" readonly aria-live="polite" placeholder="Choisis le raid, la difficulté et la date"></div>
+      </section>
+      <p class="hint">Test de création privée : les membres ne sont pas encore importés.</p>
+      <p class="form-actions"><button class="btn btn-gold" type="submit">Planifier le raid</button></p>
+    </form>
     <?php
 }

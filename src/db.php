@@ -580,6 +580,119 @@ function migrate(PDO $pdo): void
             $pdo->exec('COMMIT');
         } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
     }
+    if ($version < 34) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 34) {
+                $pdo->exec('ALTER TABLE raid_difficulty_clears ADD COLUMN clear_count INTEGER NOT NULL DEFAULT 1 CHECK(clear_count >= 1)');
+                $pdo->exec('PRAGMA user_version = 34');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+    if ($version < 35) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 35) {
+                // Conserve le responsable de la première troupe désignée dans chaque salle.
+                $pdo->exec('DELETE FROM room_troop_leaders WHERE troop <> (SELECT MIN(l.troop) FROM room_troop_leaders l WHERE l.room_id=room_troop_leaders.room_id)');
+                $pdo->exec('UPDATE room_troop_leaders SET troop=1');
+                $pdo->exec('CREATE UNIQUE INDEX room_single_raid_leader ON room_troop_leaders(room_id)');
+                $pdo->exec('DROP TRIGGER room_troop_leader_move');
+                // Une position temporairement vide pendant un échange ne retire pas le RL.
+                $pdo->exec("CREATE TRIGGER room_troop_leader_move AFTER UPDATE OF slot ON room_members
+                    WHEN NEW.slot <> 'main'
+                    BEGIN DELETE FROM room_troop_leaders WHERE room_id=NEW.room_id AND member_id=NEW.member_id; END");
+                $pdo->exec('PRAGMA user_version = 35');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+    if ($version < 37) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 36) {
+                $pdo->exec(<<<'SQL'
+CREATE TABLE rosters (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, leader_id INTEGER REFERENCES members(id) ON DELETE SET NULL, character_id INTEGER NOT NULL DEFAULT 0, troops INTEGER NOT NULL CHECK(troops BETWEEN 1 AND 8));
+CREATE INDEX roster_leader_idx ON rosters(leader_id);
+CREATE TABLE roster_slots (roster_id INTEGER NOT NULL REFERENCES rosters(id) ON DELETE CASCADE, position INTEGER NOT NULL CHECK(position BETWEEN 1 AND 40), role TEXT NOT NULL DEFAULT '', PRIMARY KEY(roster_id,position));
+CREATE TABLE roster_members (roster_id INTEGER NOT NULL REFERENCES rosters(id) ON DELETE CASCADE, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, character_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(roster_id,member_id));
+CREATE INDEX roster_member_idx ON roster_members(member_id,roster_id);
+CREATE TABLE roster_audit (id INTEGER PRIMARY KEY, roster_id INTEGER NOT NULL, roster_name TEXT NOT NULL, actor_id INTEGER, action TEXT NOT NULL, created_at INTEGER NOT NULL);
+SQL);
+                $pdo->exec('PRAGMA user_version = 36');
+            }
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 37) {
+                $pdo->exec('ALTER TABLE roster_members ADD COLUMN position INTEGER');
+                $pdo->exec('CREATE UNIQUE INDEX roster_member_position ON roster_members(roster_id,position)');
+                $pdo->exec('PRAGMA user_version = 37');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+    if ($version < 38) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 38) {
+                // Conserve le nom du roster même après sa suppression.
+                $pdo->exec(<<<'SQL'
+CREATE TABLE roster_raids (
+    room_id INTEGER PRIMARY KEY REFERENCES rooms(id) ON DELETE CASCADE,
+    roster_id INTEGER REFERENCES rosters(id) ON DELETE SET NULL,
+    roster_name TEXT NOT NULL,
+    visibility TEXT NOT NULL DEFAULT 'private' CHECK(visibility IN ('private','recruitment'))
+);
+CREATE INDEX roster_raids_roster_idx ON roster_raids(roster_id);
+SQL);
+                $pdo->exec('PRAGMA user_version = 38');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 39) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 39) {
+                // Les réponses sont propres au raid, indépendantes des déplacements et du roster permanent.
+                $pdo->exec(<<<'SQL'
+CREATE TABLE roster_raid_presence (
+    room_id INTEGER NOT NULL REFERENCES roster_raids(room_id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','present','uncertain','absent')),
+    responded_at INTEGER,
+    PRIMARY KEY(room_id,member_id)
+);
+INSERT INTO roster_raid_presence (room_id,member_id)
+SELECT rm.room_id,rm.member_id FROM room_members rm
+JOIN roster_raids rr ON rr.room_id=rm.room_id
+JOIN roster_members m ON m.roster_id=rr.roster_id AND m.member_id=rm.member_id;
+SQL);
+                $pdo->exec('PRAGMA user_version = 39');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 40) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 40) {
+                // Conserve les paramètres, annonces et rappels déjà enregistrés.
+                $pdo->exec("INSERT OR IGNORE INTO kv(key,value) SELECT 'bot_' || substr(key,6),value FROM kv WHERE substr(key,1,5)='siel_'");
+                $pdo->exec("DELETE FROM kv WHERE substr(key,1,5)='siel_'");
+                $pdo->exec("CREATE TABLE IF NOT EXISTS bot_log (id INTEGER PRIMARY KEY, at INTEGER, action TEXT, war_id INTEGER, result TEXT, actor TEXT)");
+                if ($pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='siel_log'")->fetchColumn()) {
+                    $pdo->exec("INSERT INTO bot_log(at,action,war_id,result,actor) SELECT at,action,war_id,result,actor FROM siel_log ORDER BY id");
+                    $pdo->exec('DROP TABLE siel_log');
+                }
+                $pdo->exec("UPDATE roadmap_state SET content=replace(content,'siel_modules_initialized','bot_modules_initialized') WHERE instr(content,'siel_modules_initialized')>0");
+                $pdo->exec('PRAGMA user_version = 40');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
 }
 
 /** Remplit les listes avec les valeurs de l'Excel, plus toute valeur déjà utilisée en base. */
@@ -646,6 +759,8 @@ function tx(callable $fn): mixed
 /** Requête préparée avec typage des paramètres (les entiers restent des entiers pour SQLite). */
 function q(string $sql, array $params = []): PDOStatement
 {
+    $perfTimer = function_exists("perf_profile_timer") ? perf_profile_timer() : null;
+    try {
     $st = db()->prepare($sql);
     foreach (array_values($params) as $i => $v) {
         $type = match (true) {
@@ -658,6 +773,7 @@ function q(string $sql, array $params = []): PDOStatement
     }
     $st->execute();
     return $st;
+    } finally { if ($perfTimer !== null) perf_profile_add("sql", $perfTimer); }
 }
 
 function member_by_id(int $id): ?array

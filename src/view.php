@@ -24,7 +24,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
         if (isset($space['tabs'][$currentPage])) { $progressionSpace = $space; break; }
     }
     if ($me) {
-        $nav = ['progression'=>['daeva.php','Activités'], 'rooms'=>['index.php','Salles'], 'war'=>['war.php','War'], 'members'=>['members.php','Membres'], 'roadmap'=>['roadmap.php','Roadmap']];
+        $nav = ['progression'=>['daeva.php','Activités'], 'rooms'=>['index.php','Salles'], 'war'=>['war.php','War'], 'members'=>['members.php','Membres'], 'rosters'=>['rosters.php','Rosters'], 'roadmap'=>['roadmap.php','Roadmap']];
     } else {
         $nav = ['login' => ['login.php', 'Se connecter'], 'register' => ['register.php', "S'inscrire"]];
     }
@@ -39,12 +39,13 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <link rel="stylesheet" href="<?= e(asset_url('assets/CSS/account-avatar.css')) ?>">
 <link rel="stylesheet" href="<?= e(asset_url('assets/CSS/characters.css')) ?>">
 <?php if ($currentPage === 'war.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/war.css')) ?>"><?php endif; ?>
-<?php if ($currentPage === 'room.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/raid-room.css')) ?>"><?php endif; ?>
+<?php if (in_array($currentPage, ['room.php','rosters.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/raid-room.css')) ?>"><?php endif; ?>
 <link rel="stylesheet" href="theme.php?v=<?= e(options_version()) ?>">
 <?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['profile.php','account_settings.php','register.php','verification.php'], true) || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'raid_progress.php' || $currentPage === 'daeva.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/Profile.css')) ?>"><?php endif; ?>
 <?php if (in_array($currentPage, ['index.php','room_new.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rooms-index.css')) ?>"><?php endif; ?>
 <?php if ($currentPage === 'room_new.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/room-create.css')) ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?= e(asset_url('assets/CSS/navigation.css')) ?>">
+<?php if ($currentPage === 'rosters.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rosters.css')) ?>"><script defer src="<?= e(asset_url('assets/JS/rosters.js')) ?>"></script><?php endif; ?>
 <?php if ($currentPage === 'admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/admin-fold.css')) ?>"><?php endif; ?>
 <script defer src="<?= e(asset_url('assets/JS/navigation.js')) ?>"></script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -56,6 +57,8 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <?php if ($active === 'progression'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/raid-progress.css')) ?>"><?php endif; ?>
 <?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['checklist.php','checklist_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/checklist.css')) ?>"><?php endif; ?>
 <?php if (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'performance.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/performance.css')) ?>"><?php endif; ?>
+<?php if ($currentPage === 'documentation.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/documentation.css')) ?>"><?php endif; ?>
+<?php if (in_array($currentPage, ['bot_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/bot.css')) ?>"><?php endif; ?>
 <?php if ($active === 'roadmap' || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'roadmap_admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/roadmap.css')) ?>"><?php endif; ?>
 </head>
 <body data-poll="<?= (int) cfg('poll_ms') ?>">
@@ -78,6 +81,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
   </nav>
     <?php if ($me): ?>
     <div class="nav-actions">
+      <a class="nav-help" href="documentation.php" title="Aide du RaidPlanner" aria-label="Aide du RaidPlanner"<?= $currentPage === 'documentation.php' ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.3.8-2 1.4-2 3"/><path d="M12 17h.01"/></svg></a>
       <details class="legacy-menu account-menu"><summary><?php if ($avatar = account_avatar_url($me)): ?><img class="nav-account-avatar" src="<?= e($avatar) ?>" alt="" width="30" height="30"><?php else: ?><?= nav_symbol('members') ?><?php endif; ?><span><?= e($me['pseudo']) ?></span></summary><div class="legacy-menu-panel"><a href="profile.php">Mon profil</a><a href="account_settings.php">Paramètres du compte</a><form method="post" action="logout.php"><?= csrf_field() ?><button type="submit" class="legacy-logout">Se déconnecter</button></form></div></details>
     </div>
     <?php endif; ?>
@@ -167,10 +171,10 @@ function admin_tabs(string $active): void
 {
     $pending = (int) q('SELECT COUNT(*) FROM members WHERE verifie = 0')->fetchColumn();
     $tabs = ['verification' => ['verification.php', 'Comptes à vérifier (' . $pending . ')'], 'admin' => ['admin.php', 'Accès et semaine'], 'lists' => ['lists.php', 'Listes du site'], 'raid_admin' => ['raid_admin.php', 'Gestion des raids'], 'dungeon_admin' => ['dungeon_admin.php', 'Gestion des donjons'], 'abyss_admin' => ['abyss_admin.php', 'Gestion des Abysses'], 'checklist_admin' => ['checklist_admin.php', 'Checklists']];
-    $technical = in_array($active, ['performance','roadmap_admin'], true);
+    $technical = in_array($active, ['performance','roadmap_admin','bot_admin'], true);
     if ($technical) {
         if (!($me = current_member()) || !is_leader($me)) return;
-        $tabs = ['performance'=>['performance.php','Performances'], 'roadmap_admin'=>['roadmap_admin.php','Roadmap']];
+        $tabs = ['performance'=>['performance.php','Performances'], 'roadmap_admin'=>['roadmap_admin.php','Roadmap'], 'bot_admin'=>['bot_admin.php','Bot Discord']];
     }
     echo '<nav class="tabs" aria-label="'.($technical?'Espace admin':'Espace officiers').'">';
     foreach ($tabs as $key => [$href, $label]) {
@@ -181,6 +185,6 @@ function admin_tabs(string $active): void
 
 function nav_symbol(string $key): string
 {
-    $paths = ['progression'=>'<path d="M3 20V4m0 16h18M7 15l5-5 4 3 5-7"/>','rooms'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 12h1"/>','war'=>'<path d="m4 3 17 17M20 3 3 20M3 15l6 6m6-6 6 6"/>','members'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','roadmap'=>'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>','admin'=>'<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"/>'];
+    $paths = ['rosters'=>'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v3"/>','progression'=>'<path d="M3 20V4m0 16h18M7 15l5-5 4 3 5-7"/>','rooms'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 12h1"/>','war'=>'<path d="m4 3 17 17M20 3 3 20M3 15l6 6m6-6 6 6"/>','members'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','roadmap'=>'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>','admin'=>'<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"/>'];
     return isset($paths[$key]) ? '<svg class="nav-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'.$paths[$key].'</svg>' : '';
 }

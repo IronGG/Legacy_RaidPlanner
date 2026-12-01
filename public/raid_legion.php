@@ -19,7 +19,7 @@ page_header('Progression raid — Légion','progression',true);
 $settings=json_decode($raid['settings'],true)?:[];
  $modes=!empty($settings['clear_semaine'])?($settings['difficulty_ids']??[]):[];
 $mode=(string)($_GET['difficulty']??''); if(!in_array($mode,$modes,true)) $mode=$modes[0]??'';
-$modeCleared=[]; if($mode!=='') foreach(q('SELECT member_id,character_id FROM raid_difficulty_clears WHERE raid_id=? AND difficulty_id=?',[$raid['id'],$mode])->fetchAll() as $r) $modeCleared[$r['member_id']][$r['character_id']]=true;
+$modeCleared=[]; if($mode!=='') foreach(q('SELECT member_id,character_id,clear_count FROM raid_difficulty_clears WHERE raid_id=? AND difficulty_id=?',[$raid['id'],$mode])->fetchAll() as $r) $modeCleared[$r['member_id']][$r['character_id']]=(int)$r['clear_count'];
 $rows=q('SELECT m.id,m.pseudo,p.data,p.clear_semaine FROM members m LEFT JOIN raid_progress p ON p.member_id=m.id AND p.character_id=0 AND p.raid_id=? ORDER BY m.pseudo COLLATE NOCASE',[$raid['id']])->fetchAll();
 $registered=[]; $members=[]; $ready=0; $cleared=0; $roles=[];
 foreach(array_merge(opts('role'),['Non défini']) as $role) $roles[$role]=['total'=>0,'ready'=>0];
@@ -28,7 +28,7 @@ foreach(q('SELECT * FROM members')->fetchAll() as $member) {
     $legacyClears=[];
     foreach(q('SELECT character_id,clear_semaine FROM raid_progress WHERE member_id=? AND raid_id=?',[$member['id'],$raid['id']])->fetchAll() as $entry) $legacyClears[(int)$entry['character_id']]=(int)$entry['clear_semaine'];
     $members[$member['id']]=true;
-    foreach($choices as $cid=>$c) { $role=$c['role']?:'Non défini'; $done=!empty($settings['clear_semaine']) && ($mode!==''?!empty($modeCleared[$member['id']][$cid]):!empty($legacyClears[$cid])); $available=!$done;
+    foreach($choices as $cid=>$c) { $role=$c['role']?:'Non défini'; $done=!empty($settings['clear_semaine']) && (($mode!==''?($modeCleared[$member['id']][$cid]??0):($legacyClears[$cid]??0))>=raid_clear_limit($settings,$mode)); $available=!$done;
         $members[$member['id']]=true; $ready+=(int)$available; $cleared+=(int)$done;
         $roles[$role]??=['total'=>0,'ready'=>0]; $roles[$role]['total']++; $roles[$role]['ready']+=(int)$available;
         $registered[]=['member'=>$member['pseudo'],'character'=>$c,'role'=>$role,'done'=>$done,'status'=>$member['inscription']];

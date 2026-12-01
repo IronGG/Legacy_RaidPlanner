@@ -1,0 +1,75 @@
+# Administration du RaidPlanner
+
+## Importer le recensement de l'Excel
+
+`seed/membres.json` (hors git) contient les membres de l'Excel. Il est importé tout seul à la création de la base.
+Pour le refaire à partir de l'Excel (onglet « Membres ») : `python tools/excel_vers_json.py` (Python 3 + `pip install openpyxl`).
+Pour l'importer dans une base qui existe déjà (par exemple sur le serveur), en SSH :
+
+```bash
+php bin/import.php --dry-run   # montre ce qui sera ajouté
+php bin/import.php             # ajoute les membres absents, sans toucher aux comptes existants
+php bin/sync.php               # lie leurs personnages en jeu (GS, CP, classe)
+```
+
+Envoie `seed/membres.json` sur le serveur juste pour l'import, puis supprime-le.
+
+## Permissions
+
+| | Membre | Raid lead | Officier | Admin |
+|---|---|---|---|---|
+| Rejoindre les salles, modifier son propre profil | Oui | Oui | Oui | Oui |
+| Gérer **toutes** les salles (créer, modifier, déplacer, retirer, terminer) | Seulement les siennes | Oui | Oui | Oui |
+| Consulter le profil des autres membres et leurs signalements (pas activé, hors légion…) | Non | Oui, sans rien modifier | Oui | Oui |
+| Modifier les autres membres, reset, listes du site | Non | Non | Oui | Oui |
+| Donner ou retirer le rang de raid lead | Non | Non | Oui | Oui |
+| Retirer de la légion, réinitialiser l'accès | Non | Non | Membres et raid leads | Membres, raid leads et officiers |
+| Donner ou retirer le rang d'officier | Non | Non | Non | Oui |
+| Nommer d'autres admins | Non | Non | Non | Oui |
+| Organiser les wars (troupes, publication) | Non | Non | Oui | Oui |
+
+Les rangs se changent dans le profil du membre, section **Permissions** (visible seulement des officiers ; on ne
+peut pas changer ses propres permissions). Un officier n'agit jamais sur un autre officier ni sur un admin,
+et un admin n'agit pas sur un autre admin : pas de retrait de la légion, pas de code de réinitialisation (il permettrait
+de prendre le compte), pas de changement de rang.
+
+Il peut y avoir plusieurs **admins**. Le premier est désigné par `php bin/install.php Pseudo`. Ensuite, un admin
+en nomme d'autres depuis leur profil (bouton « Nommer admin », avec confirmation) ; il garde son rang. Le membre
+doit avoir activé son profil. Retirer le rang d'un admin (il reste officier) se fait en SSH :
+`php bin/install.php --retirer Pseudo`, refusé pour le dernier admin. `php bin/install.php` avec son propre pseudo sert
+aussi à retrouver l'accès, car personne ne peut réinitialiser celui d'un admin depuis le site.
+
+Chaque membre porte le tag de son rang le plus élevé : « Admin », « Officier » ou « Raid lead ». Helper,
+shot caller et « clear cette semaine » sont des choix du joueur, dans « Ce que je propose ».
+
+## Premiers pas
+
+1. `php bin/install.php TonPseudo` te passe admin et affiche un code d'activation.
+2. Active ton compte avec ce code, puis va dans **Officiers**.
+3. Pour chaque membre importé, clique **Générer un code** et envoie-le en MP sur Discord avec le lien de
+   `activate.php`. Les nouveaux joueurs peuvent aussi s'inscrire eux-mêmes via **S'inscrire**.
+4. Le reset hebdomadaire (« clear cette semaine » remis à non pour tous) est automatique chaque mercredi à 10:00
+   (`weekly_reset_day` et `weekly_reset_time` dans `config.php`). **Officiers > Faire le reset maintenant** reste
+   disponible au besoin.
+
+## Personnaliser
+
+- `config.php` : nom de la légion, fuseau horaire, tailles par défaut, durées proposées, une salle à la fois,
+  qui peut créer une salle, fréquence de rafraîchissement.
+- **Officiers > Listes du site** : classes (avec leur icône), rôles (couleur, alerte si absent d'un groupe), étapes du raid,
+  objectifs, niveaux de connaissance. Ajouter, renommer (les profils et salles suivent), réordonner, masquer, supprimer
+  (si inutilisée). Les icônes de classe fournies sont génériques : envoie tes propres images (PNG, JPG, WebP, GIF) depuis cette page.
+- `public/assets/app.css` : couleurs générales (variables en haut du fichier).
+
+## Données personnelles et git
+
+Les informations sur les membres ne sont jamais versionnées (voir `.gitignore`) :
+`data/` (la base), `seed/membres.json` (le recensement importé de l'Excel), les icônes envoyées,
+les exports CSV, les sauvegardes `.sqlite` et les fichiers `.xlsx` ou `.zip`.
+
+- `seed/membres.example.json` contient deux exemples de membres :
+  copie-le en `seed/membres.json` pour tester l'app sur une base vide.
+- `seed/membres.json` ne sert qu'au tout premier lancement (création de la base). Sur un serveur déjà installé,
+  il n'est plus utile.
+- Avant un `git add`, vérifie avec `git status` qu'aucun de ces fichiers n'apparaît.
+

@@ -5,6 +5,7 @@ $me = require_login();
 
 $slug = (string) ($_GET['r'] ?? '');
 $room = room_by_slug($slug);
+if ($room && !room_visible($room, $me)) $room = null;
 if (!$room || $room['status'] !== 'active' || !can_manage_room($room, $me)) {
     flash('error', !$room ? 'Salle introuvable.' : ($room['status'] !== 'active'
         ? 'Cette salle est terminée : elle ne peut plus être modifiée.'
@@ -19,6 +20,7 @@ if (is_post()) {
     if (!$errors) {
         try {
             flash('ok', room_update($slug, $data, $me));
+            if (room_roster_link($room)) bot_roster_schedule();
             redirect('room.php?r=' . rawurlencode($slug));
         } catch (RoomError $e) {
             $errors[] = $e->getMessage();

@@ -1,0 +1,54 @@
+.roster-head,.roster-card header,.roster-count,.roster-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.roster-preview{display:grid;gap:18px}.roster-notice{border:1px solid var(--border-gold);border-radius:var(--radius-md);padding:12px;color:var(--gold);background:var(--bg-card)}
+.roster-tabs{display:flex;gap:8px;flex-wrap:wrap}.roster-tabs [aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.roster-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px}.roster-card{background:var(--bg-card-strong);border:1px solid var(--border-subtle);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow-card)}
+.roster-card h2,.roster-dialog h2{color:var(--gold);margin:5px 0}.roster-card p{margin:8px 0}.roster-kicker,.roster-muted{color:var(--text-muted);font-size:.85rem}.roster-status{border:1px solid var(--border-gold);border-radius:20px;padding:4px 12px;color:var(--gold)}
+.roster-roles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.roster-roles div{background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:8px;text-align:center;padding:10px 4px}.roster-roles strong,.roster-roles small,.roster-character small{display:block}.roster-roles [data-role=Tank]{color:#79b4f2}.roster-roles [data-role=Soin]{color:#86cfa2}.roster-roles [data-role=Support]{color:#c3a0ed}.roster-roles [data-role=DPS]{color:#e6a45e}
+.roster-character{display:flex;align-items:center;gap:10px;padding:12px 0}.roster-card details{margin:14px 0}.roster-card summary{cursor:pointer;color:var(--gold)}.roster-dialog{width:min(520px,calc(100% - 32px));background:var(--bg-card-strong);color:var(--text-main);border:1px solid var(--border-gold);border-radius:14px;padding:24px}.roster-dialog::backdrop{background:#080612bb}.roster-dialog form,.roster-dialog label{display:grid;gap:10px}.roster-preview [hidden]{display:none!important}
+.roster-field{min-width:0;border:1px solid var(--border-subtle);border-radius:8px;padding:12px;margin:0}.roster-field legend{color:var(--gold)}.roster-leader-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:260px;overflow:auto;margin-top:8px}.roster-dialog .roster-leader-choice{display:block;position:relative;cursor:pointer;min-width:0}.roster-leader-choice>input{position:absolute;opacity:0;width:1px;height:1px}.roster-leader-card{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--border-subtle);border-radius:8px;background:var(--bg-input);min-height:64px}.roster-leader-card>span:last-child{min-width:0;overflow-wrap:anywhere;font-size:.8rem}.roster-leader-card small{display:block}.roster-leader-choice>input:checked+.roster-leader-card{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}.roster-leader-choice>input:focus-visible+.roster-leader-card{outline:2px solid var(--gold)}.roster-role-row{display:grid;grid-template-columns:1fr 36px 56px 36px;align-items:center;gap:6px;margin:6px 0}.roster-role-row>span{display:flex;align-items:center;gap:6px}.roster-role-row input{text-align:center;width:100%;min-width:0}.roster-role-row button{padding:4px}.roster-dialog{width:min(650px,calc(100% - 32px));max-height:90vh;overflow:auto}.roster-roles .role-emblem{vertical-align:middle}@media(max-width:480px){.roster-leader-grid{grid-template-columns:1fr}}
+
+/* Composition permanente : réutilise les cartes des salles de raid. */
+.roster-composition > .raid-room{margin-top:12px;min-width:0}.roster-composition .party{min-width:0}.roster-composition .slot-role{margin:0}.roster-composition .slot-role summary{color:var(--mist)}.roster-composition .slot-role-menu{bottom:auto;top:65%}.roster-composition .slot{min-width:0}.roster-composition .slot p{margin:0}.roster-composition .slot:has(.slot-role[open]){z-index:6}.roster-composition .troop-head{gap:8px}.roster-composition .slots{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:850px){.roster-composition .slots{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:520px){.roster-composition .slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* En-tête compact, composition toujours visible. */
+.roster-grid{grid-template-columns:minmax(0,1fr)}
+.roster-card{min-width:0}
+.roster-summary{align-items:flex-start!important}
+.roster-summary .roster-status{display:inline-block;font-size:.78rem}
+.roster-metrics{display:flex;gap:24px;align-items:center}
+.roster-metrics>div{display:grid;gap:4px;text-align:right}
+.roster-metrics small{color:var(--text-muted)}
+.roster-metrics strong{color:var(--gold);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.roster-composition{margin:16px 0}
+.roster-composition .party>.party-head:not(:first-child){margin-top:16px}
+
+/* Densité des troupes limitée à la page Rosters. */
+.roster-card{padding:12px}.roster-preview{gap:10px}.roster-card p{margin:4px 0}.roster-composition{margin:8px 0}.roster-composition > .raid-room{margin-top:4px}.roster-composition .party>.party-head:not(:first-child){margin-top:8px}.roster-composition .party-head{padding:4px 8px;margin-bottom:4px}.roster-composition .party-head h3{margin:0}.roster-composition .slots{gap:6px;margin:4px 0}.roster-composition .slot{min-height:110px;padding:8px}.roster-composition .raid-slot-watermark svg{width:76px;height:76px}.roster-composition .slot-body{gap:2px}.roster-metrics{gap:16px}.roster-danger{color:#ef9099!important;border-color:#94515e!important}.roster-danger:disabled{opacity:.45;cursor:not-allowed}
+
+/* Cartes horizontales : même hauteur pour les places libres et occupées. */
+.roster-composition .raid-room .slot{box-sizing:border-box;height:80px;min-height:80px;padding:8px 6px;gap:6px}
+.roster-composition .raid-room .slot:not(.slot-empty){flex-direction:row;align-items:center;text-align:left;justify-content:flex-start}
+.roster-composition .slot .character-avatar{flex-shrink:0}
+.roster-composition .slot-body{flex:1;min-width:0}
+.roster-composition .slot-name{font-size:.82rem;line-height:1.2;overflow-wrap:anywhere}
+.roster-composition .slot-sub{justify-content:flex-start;gap:2px 5px;font-size:.75rem;line-height:1.2}
+.roster-composition .roster-leader-crown{color:var(--gold);white-space:nowrap}
+.roster-composition .raid-room .slot-empty:has(.raid-slot-watermark){gap:4px}
+.roster-composition .raid-slot-watermark .role-emblem{width:60px;height:60px}
+.roster-composition .slot-num{top:2px;right:4px}
+.roster-actions [data-roster-tab=planning]{background:#44351f;color:var(--gold);border:1px solid var(--border-gold)}
+@media(max-width:850px){.roster-composition .raid-room .slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.roster-composition .raid-room .slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:340px){.roster-composition .raid-room .slots{grid-template-columns:minmax(0,1fr)}}
+.roster-slot-action{border:0;background:transparent;color:var(--mist);font-size:.68rem;padding:0 3px;cursor:pointer;text-decoration:underline;position:relative;z-index:2}.roster-composition .slot[draggable=true]{cursor:grab}.roster-composition .slot-body{overflow:hidden}.roster-composition .slot-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Retrait discret sans augmenter la hauteur de la carte. */
+.roster-composition .slot[draggable=true]{position:relative;padding-right:24px}
+.roster-composition .slot[draggable=true] .slot-num{right:25px}
+.roster-composition .roster-remove-member{position:absolute;top:2px;right:3px;z-index:4;width:20px;height:20px;display:grid;place-items:center;padding:0;border:0;border-radius:4px;background:transparent;color:var(--mist);font-size:18px;line-height:1;cursor:pointer}
+.roster-composition .roster-remove-member:hover,.roster-composition .roster-remove-member:focus-visible{color:#ef9099;background:#502632}
+
+.roster-filters{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:12px 0}.roster-filters label{display:grid;gap:5px;flex:1 1 150px;min-width:0}.roster-filters input,.roster-filters select{width:100%;min-width:0}.roster-fold>summary{padding:8px 0}.roster-planned-list{display:grid;gap:10px}.roster-planned{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border-subtle);padding:12px 0}.roster-planned p{margin:5px 0;color:var(--mist)}
+
+/* Navigation des rosters : même charte que les onglets Activités. */
+.roster-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:8px;border:1px solid #49385e;border-radius:10px;background:#171426}.roster-tabs button.btn{padding:9px 15px;border:0;border-radius:7px;background:transparent;color:#c8bdd9;box-shadow:none;font-weight:400;min-height:0}.roster-tabs button.btn[aria-pressed=true]{background:#30263e;color:#e6ca80;box-shadow:inset 0 -2px #e6ca80}.roster-tabs button.btn:hover{color:#e6ca80}.roster-tabs button.btn:focus-visible{outline:2px solid #e6ca80;outline-offset:2px}

@@ -5,8 +5,11 @@ $me = require_officer();
 if (is_post()) {
     switch ($_POST['form'] ?? '') {
         case 'weekly_reset':
-            q('UPDATE raid_progress SET clear_semaine=0 WHERE clear_semaine=1');
-        $n = q('UPDATE members SET clear_semaine = 0, updated_at = ? WHERE clear_semaine = 1', [time()])->rowCount();
+            $n = tx(function () {
+                q('UPDATE raid_progress SET clear_semaine=0 WHERE clear_semaine<>0');
+                q('DELETE FROM raid_difficulty_clears');
+                return q('UPDATE members SET clear_semaine = 0, updated_at = ? WHERE clear_semaine <> 0', [time()])->rowCount();
+            });
             flash('ok', "Reset hebdomadaire fait : $n joueur" . ($n > 1 ? 's' : '') . ' remis à « pas encore clear ».');
             break;
         case 'aion_sync':

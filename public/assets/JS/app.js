@@ -4,7 +4,7 @@ import {initLive} from './live.js?v=dialog';
 import {initToast} from './toast.js';
 import {initPlacement} from './placement.js';
 import {initConfirm} from './confirm.js';
-import {initForms} from './forms.js?v=dungeon-layout';
+import {initForms} from './forms.js?rev=0cf0b44a4d55';
 const state={refreshNow:null,picked:null,dragging:false};
 const tick=initCountdown(state);
 initLive(state,tick);

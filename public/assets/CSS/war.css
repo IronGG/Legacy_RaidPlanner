@@ -222,3 +222,15 @@
 .war-hour-icon { color: var(--gold); font-size: 1.5rem; line-height: 1; }
 .war-hour-btn { background: var(--abyss-2); color: var(--parchment); border-color: var(--rule); }
 .war-hour-btn.is-current { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+
+/* Cartes de composition : même présentation que le panneau de placement. */
+.war-group, .war-slots, .war-slot { min-width: 0; }
+.war-slots { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(3.2rem, auto); }
+.war-slot { box-sizing: border-box; width: 100%; gap: .35rem; padding: .3rem .4rem; }
+.war-slot .character-avatar { flex: none; }
+.war-slot .war-chip-meta { gap: .15rem .25rem; }
+.war-slot .war-st { padding-inline: .25rem; }
+.war-slot .war-cp { font-size: .75rem; }
+.war-group header { flex-wrap: wrap; gap: .25rem; }
+.war-group h3 { min-width: 0; overflow-wrap: anywhere; }
+.war-group-tools { flex: none; }

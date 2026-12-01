@@ -332,8 +332,8 @@ function render_war_board(array $war, array $layout, array $byMember, array $me,
                     echo '<li class="war-slot ' . e(role_class($s['role'])) . ($isMe ? ' is-me' : '') . ($edit ? ' pickable' : '') . '"'
                         . ' data-group="' . $gid . '" data-slot="' . $i . '"' . ($edit ? ' data-member="' . $mid . '" draggable="true"' : '')
                         . ' title="' . e($s['pseudo'] . ' · ' . $s['classe'] . ' · ' . $s['role'] . ' · CP ' . fmt_cp($s['cp']) . ' · ' . WAR_STATUSES[$s['status']]) . '">'
-                        . character_avatar($s,24) . '<span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>'
-                        . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</li>';
+                        . character_avatar($s,22) . '<span class="war-chip-info"><span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>'
+                        . '<span class="war-chip-meta">' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</span></span></li>';
                 } else {
                     echo '<li class="war-slot war-slot-empty" data-group="' . $gid . '" data-slot="' . $i . '"><span class="sr">Place libre</span></li>';
                 }

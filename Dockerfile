@@ -14,8 +14,8 @@ RUN printf '%s\n' '<Directory /var/www/app/public>' '    Options -Indexes' '    
 RUN sed -i 's/CustomLog .* combined/CustomLog ${APACHE_LOG_DIR}\/access.log legacy_safe/' /etc/apache2/sites-available/000-default.conf \
  && printf '%s\n' 'LogFormat "%h %l %u %t \"%m %U %H\" %>s %b" legacy_safe' > /etc/apache2/conf-enabled/zz-safe-log.conf
 
-RUN apt-get update && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libwebp-dev \
- && docker-php-ext-configure gd --with-jpeg --with-webp \
+RUN apt-get update && apt-get install -y --no-install-recommends libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev fonts-dejavu-core \
+ && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
  && docker-php-ext-install gd \
  && rm -rf /var/lib/apt/lists/*
 

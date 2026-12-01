@@ -43,19 +43,18 @@ for (const form of document.querySelectorAll('form')) {
     finally { running=false; if(success && saved!==revision) save(); }
   }
   form.addEventListener('input',e=>{if(e.target.matches('textarea')) mark(1000);});
-  form.addEventListener('change',e=>{if(e.target.matches('input[type="checkbox"],input[type="radio"],select')) mark(0);});
+  form.addEventListener('change',e=>{if(e.target.matches('input[type="checkbox"],input[type="radio"],.clear-stepper input,select')) mark(0);});
   form.addEventListener('submit',e=>{e.preventDefault(); if(revision===saved) mark(0); else save();});
   retry.addEventListener('click',save);
 }
 for (const panel of document.querySelectorAll('.personal-clears')) {
-  const inputs = [...panel.querySelectorAll('.weekly-clear input')];
-  const count = panel.querySelector('[data-clear-count]');
-  const progress = panel.querySelector('[data-clear-progress]');
-  const update = () => {
-    const done = inputs.filter(input => input.checked).length;
-    count.textContent = `${done} / ${inputs.length}`;
-    progress.value = done;
+  const inputs=[...panel.querySelectorAll('.clear-stepper input')];
+  const update=()=>{
+    let done=0,total=0;
+    for(const input of inputs){const n=Number(input.value), max=Number(input.max), box=input.closest('.clear-stepper');done+=n;total+=max;box.classList.toggle('is-done',n===max);box.querySelector('[data-clear-step="-1"]').disabled=n===0;box.querySelector('[data-clear-step="1"]').disabled=n===max;}
+    panel.querySelector('[data-clear-count]').textContent=`${done} / ${total}`;
+    panel.querySelector('[data-clear-progress]').value=done;
   };
-  panel.addEventListener('change', update);
-  update();
+  panel.addEventListener('click',e=>{const b=e.target.closest('[data-clear-step]');if(!b||b.disabled)return;const input=b.closest('.clear-stepper').querySelector('input');if(input.closest('fieldset:disabled'))return;input.value=Math.max(0,Math.min(Number(input.max),Number(input.value)+Number(b.dataset.clearStep)));input.dispatchEvent(new Event('change',{bubbles:true}));});
+  panel.addEventListener('change',update);update();
 }

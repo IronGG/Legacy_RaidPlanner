@@ -251,9 +251,10 @@ function war_troop_of(int $warId, int $troopId): array
  * Réponse d'un membre (statut ; le rôle vient de sa classe). $me agit ; $member répond (un officier peut répondre pour un membre).
  * Un membre qui passe « Absent » quitte sa place dans la compo.
  */
-function war_signup(int $warId, array $member, string $status, array $me, ?int $cid=null, ?string $arrival=null): string
+function war_signup(int $warId, array $member, string $status, array $me, ?int $cid=null, ?string $arrival=null, ?callable $guard=null): string
 {
-    return tx(function () use ($warId, $member, $status, $me, $cid, $arrival) {
+    return tx(function () use ($warId, $member, $status, $me, $cid, $arrival, $guard) {
+        if ($guard !== null) $guard();
         $self = (int) $member['id'] === (int) $me['id'];
         $war = locked_war($warId, $me, !$self);
         if (!isset(WAR_STATUSES[$status])) throw new WarError('Réponse inconnue.');

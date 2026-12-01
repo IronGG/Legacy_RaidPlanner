@@ -34,12 +34,9 @@ switch ($cmd) {
         }
         $secrets['bot_token'] = $token !== '' ? $token : $secrets['bot_token'];
         $secrets['cron_key'] ??= bin2hex(random_bytes(24));
-        $tmp = $file . '.new';
-        file_put_contents($tmp, "<?php\n// Secrets du bot Discord : ne pas versionner, ne pas copier ailleurs.\nreturn " . var_export($secrets, true) . ";\n", LOCK_EX);
-        @chmod($tmp, 0600);
-        rename($tmp, $file);
+        discord_credentials_save($secrets);
         echo "Enregistré dans $file.\n\n";
-        echo "Planificateur de tâches Infomaniak (toutes les 15 minutes), adresse à appeler :\n  "
+        echo "Planificateur de tâches du serveur (toutes les 15 minutes), adresse à appeler :\n  "
             . (discord_site_url('cron.php') ?: 'https://ton-site/cron.php') . '?key=' . $secrets['cron_key'] . "\n\n";
         echo "Ensuite : php bin/discord.php test\n";
         break;
@@ -84,12 +81,15 @@ switch ($cmd) {
         }
         break;
 
+    case 'roster-cron':
+        echo implode("\n", bot_roster_cron()), "\n";
+        break;
+
     case 'cron':
-        wars_ensure_upcoming();
         echo implode("\n", discord_cron()), "\n";
         break;
 
     default:
-        echo "Usage : php bin/discord.php setup | test | post ID | cron\n";
+        echo "Usage : php bin/discord.php setup | test | post ID | cron | roster-cron\n";
         exit($cmd === '' ? 0 : 1);
 }

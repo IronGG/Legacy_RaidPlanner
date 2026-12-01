@@ -23,10 +23,11 @@ function roadmap_load(): array {
     $row=q('SELECT content, revision FROM roadmap_state WHERE id=1')->fetch();
     if (!$row) return [roadmap_default(),0];
     $data=json_decode($row['content'],true,512,JSON_THROW_ON_ERROR);
+    $original = $data;
     unset($data['version'],$data['releases']);
     $rev = (int)$row['revision'];
     $updated = roadmap_refresh(roadmap_normalize($data));
-    if (empty($data['activities_initialized']) || empty($data['abyss_validation_initialized']) || empty($data['security_plan_initialized']) || empty($data['security_progress_initialized']) || empty($data['security_functional_review_initialized']) || empty($data['security_v14_initialized']) || empty($data['security_v15_initialized']) || empty($data['security_v16_initialized']) || empty($data['security_v17_initialized'])) {
+    if ($updated !== $original) {
         $saved = q('UPDATE roadmap_state SET content=?, revision=revision+1 WHERE id=1 AND revision=?', [json_encode($updated, JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE), $rev]);
         if ($saved->rowCount() !== 1) return roadmap_load();
         ++$rev;
@@ -366,6 +367,280 @@ function roadmap_refresh(array $data): array {
         }
         unset($phase);
         $data['security_v18_initialized'] = true;
+    }
+    // Intégrer les avancées sans écraser les autres phases ni les réglages de visibilité.
+    if (empty($data['bot_modules_initialized'])) {
+        $merge = static function(string $name, bool $future, array $items) use (&$data): void {
+            $index = null;
+            foreach ($data['phases'] as $i => $phase) {
+                if ($phase['title'] === $name) { $index = $i; break; }
+            }
+            if ($index === null) {
+                $index = count($data['phases']);
+                $data['phases'][] = ['title'=>$name,'future'=>$future,'tasks'=>[]];
+            }
+            $data['phases'][$index]['future'] = $future;
+            foreach ($items as $title => [$status, $note]) {
+                $found = false;
+                foreach ($data['phases'][$index]['tasks'] as &$task) {
+                    if ($task['title'] !== $title) continue;
+                    $task['status'] = $status;
+                    $task['finished'] = $status === 'done' ? ($task['finished'] ?? '2026-11-28') : null;
+                    $old = trim($task['notes'] ?? '');
+                    if (strpos($old, $note) === false && strlen($old."\n\n".$note) <= 4000) $task['notes'] = trim($old."\n\n".$note);
+                    $found = true;
+                    break;
+                }
+                unset($task);
+                if (!$found) $data['phases'][$index]['tasks'][] = ['title'=>$title,'status'=>$status,'visible'=>true,'notes'=>$note,'finished'=>$status === 'done' ? '2026-11-28' : null];
+            }
+        };
+        $merge('Bot Discord', false, [
+            'Bot facultatif et indépendant'=>['done','Bot Discord privé, administration dédiée et modules indépendants.'],
+            'Notifications et rappels'=>['done','Annonces Wars, mentions configurables et rappels compacts validés en local.'],
+            'Liaison des comptes'=>['done','Association manuelle des identifiants Discord ; OAuth2 non retenu pour le moment.'],
+            'Inscriptions depuis Discord'=>['doing','Wars fonctionnelles en local ; Raids et Donjons implémentés, tests réels à effectuer.'],
+            'Compositions officielles Wars sur Discord'=>['done','Images HD des troupes, publication et suppression des messages.'],
+            'Administration des modules Wars, Raids et Donjons'=>['done','Réglages indépendants et messages de test validés.'],
+            'Annonces automatiques des Donjons'=>['done','Publication avec illustration du catalogue et rôles demandés observée sur Discord.'],
+            'Annonces automatiques des Raids'=>['done','Publication avec illustration, difficulté, restrictions et rôles observée sur Discord.'],
+            'Mode local centralisé'=>['doing','Réglage implémenté ; vérifier les liens en production et après actualisation.'],
+            'Inscriptions et désinscriptions Raids et Donjons'=>['doing','Boutons et sélection du personnage implémentés ; tunnel arrêté, tests reportés.'],
+            'Tests globaux Discord et non-régression'=>['todo','Vérifier inscriptions, réserve, rôles, comptes non liés, permissions, désactivation, rejeu, salles closes et actualisation sans doublons.'],
+        ]);
+        $merge('PvE', false, [
+            'Sélection multi-personnages dans les salles'=>['done','Correctifs de sélection et présentation des personnages validés en local.'],
+        ]);
+        $merge('PvP & Abysses', false, [
+            'Horaires de présence et filtrage des Wars'=>['done','Horaires configurables et filtrage des membres à placer.'],
+            'Cartes compactes et personnages des Wars'=>['done','Présentation des groupes et sélection des personnages harmonisées.'],
+        ]);
+        $merge('Release officielle', false, [
+            'Documentation et diffusion'=>['doing','Guides Discord partiellement actualisés ; revue globale après les tests.'],
+            'Validation du bot Discord en production'=>['todo','Domaine HTTPS, cron, permissions Discord et désactivation du mode local.'],
+        ]);
+        $merge('Évolutions futures du bot Discord', true, [
+            'Gestion des salles Raids et Donjons depuis Discord'=>['later','Modification des rôles et paramètres par le créateur ; développement reporté.'],
+            'Création des salles Raids et Donjons depuis Discord'=>['later','Commandes et formulaires privés ; développement reporté.'],
+            'Bot Discord conversationnel avec intelligence artificielle'=>['later','Projet facultatif après les priorités du site.'],
+        ]);
+        $merge('Évolutions communautaires', true, [
+            'Tableau tactique interactif'=>['later','Maquette disponible ; attendre les retours de la Légion avant développement.'],
+        ]);
+        $data['bot_modules_initialized'] = true;
+    }
+    // Ajouter le suivi des rosters une seule fois, sans écraser les réglages existants.
+    if (empty($data['rosters_plan_initialized'])) {
+        $items = [
+            'Interface et design des rosters' => ['done', 'Cartes horizontales, troupes de cinq, avatars officiels, couronne du Raid Leader et onglets validés.'],
+            'SQLite et permissions des rosters' => ['done', 'Création, modification, suppression réservée aux officiers avec confirmation nominative et journalisation.'],
+            'Gestion des membres des rosters' => ['done', 'Main et alts, déplacements, échanges, GS moyen, protection des doublons et troupes occupées, croix de retrait et rôle automatique.'],
+            'Planification des raids de roster' => ['todo', 'Prochaine étape : réutiliser les salles, importer la composition, choisir raid et difficulté, mode privé par défaut ou recrutement, filtres et contrôle des accès directs. Aucune publication Discord.'],
+            'Présences et remplaçants des rosters' => ['todo', 'Présent, absent, incertain, en attente ; places réservées et remplaçants temporaires sans modifier le roster permanent.'],
+            'Progression et clears des rosters' => ['todo', 'Réutiliser les clears existants et conserver un historique des compositions.'],
+            'Tests et sécurisation des rosters' => ['todo', 'Permissions, confidentialité, concurrence SQLite, responsive et non-régression.'],
+            'Documentation des rosters' => ['todo', 'Guides membres, Raid Leaders, officiers et documentation technique ; validation finale sous Docker.'],
+        ];
+        $index = null;
+        foreach ($data['phases'] as $i => $phase) {
+            if ($phase['title'] === 'Rosters') { $index = $i; break; }
+        }
+        if ($index === null) {
+            $index = count($data['phases']);
+            $data['phases'][] = ['title'=>'Rosters','future'=>false,'tasks'=>[]];
+        }
+        foreach ($items as $title => [$status, $note]) {
+            foreach ($data['phases'][$index]['tasks'] as $task) {
+                if ($task['title'] === $title) continue 2;
+            }
+            $data['phases'][$index]['tasks'][] = ['title'=>$title,'status'=>$status,'visible'=>true,'notes'=>$note,'finished'=>$status === 'done' ? '2026-11-28' : null];
+        }
+        foreach ($data['phases'] as &$phase) {
+            if ($phase['title'] !== 'Évolutions futures du bot Discord') continue;
+            foreach ($phase['tasks'] as $task) {
+                if ($task['title'] === 'Intégration des rosters au bot Discord') continue 2;
+            }
+            $phase['tasks'][] = ['title'=>'Intégration des rosters au bot Discord','status'=>'later','visible'=>true,'notes'=>'Reportée : aucune annonce ni rappel de roster avant validation spécifique.','finished'=>null];
+        }
+        unset($phase);
+        $data['rosters_plan_initialized'] = true;
+    }
+    // Actualisation ponctuelle du 29 novembre 2026 ; conserve les réglages ultérieurs.
+    if (empty($data['roadmap_20261129_initialized'])) {
+        $updates = [
+            'Rosters' => [
+                'Planification des raids de roster' => ['done', 'Création privée, import de la composition, choix du raid et de la difficulté ; recrutement configurable. Filtres 4E suivis séparément.'],
+                'Présences et remplaçants des rosters' => ['doing', 'Réponses de présence et gestion des places implémentées ; validation complète des remplacements à poursuivre.'],
+                '4E — Filtres et affichage des rosters' => ['todo', 'Prochaine étape : filtres, lisibilité et cohérence des affichages.'],
+            ],
+            'Bot Discord' => [
+                'Inscriptions depuis Discord' => ['done', 'Wars, raids et donjons : inscriptions et choix du personnage.'],
+                'Inscriptions et désinscriptions Raids et Donjons' => ['done', 'Interactions disponibles dans la version actuelle.'],
+                'Gestion des compositions depuis Discord' => ['done', 'Gestion des placements et réservistes.'],
+                'Gestion des salles Raids et Donjons depuis Discord' => ['done', 'Prolongation, fermeture, réouverture, annulation et finalisation avec ou sans clear.'],
+                'Harmonisation du Bot Discord et migration SQLite V40' => ['done', 'Migration des paramètres et journaux vers les noms bot_.'],
+            ],
+            'Performances' => [
+                'Audit des performances' => ['done', 'Audit réalisé selon le bilan du projet ; aucune optimisation forcée.'],
+            ],
+        ];
+        // Déplacer la gestion Discord déjà prévue, sans dupliquer ni perdre ses réglages.
+        foreach ($data['phases'] as &$phase) {
+            if ($phase['title'] !== 'Évolutions futures du bot Discord') continue;
+            foreach ($phase['tasks'] as $i => $task) {
+                if ($task['title'] !== 'Gestion des salles Raids et Donjons depuis Discord') continue;
+                foreach ($data['phases'] as &$target) {
+                    if ($target['title'] !== 'Bot Discord') continue;
+                    if (!in_array($task['title'], array_column($target['tasks'], 'title'), true)) $target['tasks'][] = $task;
+                    unset($phase['tasks'][$i]);
+                    break;
+                }
+                unset($target);
+            }
+            $phase['tasks'] = array_values($phase['tasks']);
+        }
+        unset($phase);
+        foreach ($updates as $name => $items) {
+            foreach ($data['phases'] as &$phase) {
+                if ($phase['title'] !== $name) continue;
+                foreach ($items as $title => [$status, $note]) {
+                    $found = false;
+                    foreach ($phase['tasks'] as &$task) {
+                        if ($task['title'] !== $title) continue;
+                        $task['status'] = $status;
+                        $task['finished'] = $status === 'done' ? ($task['finished'] ?? '2026-11-29') : null;
+                        $old = trim($task['notes'] ?? '');
+                        if (!str_contains($old, $note) && strlen($old."\n\n".$note) <= 4000) $task['notes'] = trim($old."\n\n".$note);
+                        $found = true;
+                        break;
+                    }
+                    unset($task);
+                    if (!$found) $phase['tasks'][] = ['title'=>$title,'status'=>$status,'visible'=>true,'notes'=>$note,'finished'=>$status === 'done' ? '2026-11-29' : null];
+                }
+                break;
+            }
+            unset($phase);
+        }
+        $data['roadmap_20261129_initialized'] = true;
+    }
+    if (empty($data['roster_ergonomics_initialized'])) {
+        foreach ($data['phases'] as &$phase) {
+            if ($phase['title'] !== 'Rosters') continue;
+            foreach ($phase['tasks'] as &$task) {
+                if ($task['title'] === '4E — Filtres et affichage des rosters') {
+                    $task['title'] = 'Rosters — Filtres et ergonomie';
+                    if ($task['status'] === 'todo') $task['status'] = 'doing';
+                }
+                $task['notes'] = str_replace('Filtres 4E suivis séparément.', 'Filtres et ergonomie suivis séparément.', $task['notes'] ?? '');
+            }
+            unset($task);
+        }
+        unset($phase);
+        $data['roster_ergonomics_initialized'] = true;
+    }
+    // Validation utilisateur du 29 novembre : clôture des rosters et des guides.
+    if (empty($data['rosters_docs_validated_20261129'])) {
+        $validated = [
+            'Rosters' => [
+                'Présences et remplaçants des rosters',
+                'Rosters — Filtres et ergonomie',
+                'Progression et clears des rosters',
+                'Tests et sécurisation des rosters',
+                'Documentation des rosters',
+            ],
+            'Release officielle' => ['Documentation et diffusion'],
+        ];
+        foreach ($data['phases'] as &$phase) {
+            foreach ($phase['tasks'] as &$task) {
+                if ($phase['title'] === 'Rosters' && $task['title'] === '4E — Filtres et affichage des rosters') {
+                    $task['title'] = 'Rosters — Filtres et ergonomie';
+                }
+                if (!in_array($task['title'], $validated[$phase['title']] ?? [], true)) continue;
+                if ($phase['title'] === 'Release officielle') $task['title'] = 'Documentation';
+                $task['status'] = 'done';
+                $task['finished'] = $task['finished'] ?? '2026-11-29';
+                $note = $phase['title'] === 'Release officielle'
+                    ? 'Documentation validée par le responsable ; diffusion publique non vérifiée.'
+                    : 'Étape validée par le responsable le 29 novembre 2026.';
+                $old = trim($task['notes'] ?? '');
+                if (!str_contains($old, $note) && strlen($old."\n\n".$note) <= 4000) {
+                    $task['notes'] = trim($old."\n\n".$note);
+                }
+            }
+            unset($task);
+        }
+        unset($phase);
+        $data['rosters_docs_validated_20261129'] = true;
+    }
+    // Bilan des convocations validées localement le 29 novembre 2026.
+    if (empty($data['roster_discord_validated_20261129'])) {
+        $items = [
+            'Liaison des comptes'=>['done','Liaison OAuth2, association manuelle, dissociation et réassociation validées sous Docker.'],
+            'Intégration des rosters au bot Discord'=>['done','Convocations privées, réponses Présent / Incertain / Absent, synchronisation bidirectionnelle et modification de sortie validées en local.'],
+            'Traitement automatique des convocations'=>['done','Déclenchement après réponse HTTP et service Docker roster-cron ; envoi automatique confirmé.'],
+            'Annulations et rappels des convocations'=>['todo','Fonctions implémentées ; tests réels encore à confirmer.'],
+            'Documentation des convocations et OAuth2'=>['done','Guides techniques, administrateurs et membres actualisés.'],
+        ];
+        foreach ($data['phases'] as &$phase) {
+            if ($phase['title'] === 'Évolutions futures du bot Discord') {
+                $phase['tasks'] = array_values(array_filter($phase['tasks'], static fn($t)=>$t['title'] !== 'Intégration des rosters au bot Discord'));
+            }
+            foreach ($phase['tasks'] as &$task) {
+                if ($task['title'] === 'Nettoyage Siel et migration SQLite V40') $task['title'] = 'Harmonisation du Bot Discord et migration SQLite V40';
+                if ($task['title'] === 'Liaison sécurisée des comptes via OAuth2') {
+                    $task['status']='done'; $task['finished']=$task['finished'] ?? '2026-11-29';
+                }
+            }
+            unset($task);
+        }
+        unset($phase);
+        foreach ($data['phases'] as &$phase) {
+            if ($phase['title'] !== 'Bot Discord') continue;
+            $phase['future']=false;
+            foreach ($items as $title=>[$status,$note]) {
+                $index=array_search($title,array_column($phase['tasks'],'title'),true);
+                if ($index===false) { $index=count($phase['tasks']); $phase['tasks'][]=['title'=>$title,'visible'=>true]; }
+                $phase['tasks'][$index]['status']=$status;
+                $phase['tasks'][$index]['notes']=$note;
+                $phase['tasks'][$index]['finished']=$status==='done' ? ($phase['tasks'][$index]['finished'] ?? '2026-11-29') : null;
+            }
+        }
+        unset($phase);
+        $data['roster_discord_validated_20261129']=true;
+    }
+    // Normaliser les libellés historiques, y compris les roadmaps déjà enregistrées.
+    foreach ($data['phases'] as &$phase) {
+        $phase['title'] = preg_replace('/\bsiel\b/iu', 'Bot Discord', $phase['title']);
+        foreach ($phase['tasks'] as &$task) {
+            if ($task['title'] === 'Nettoyage Siel et migration SQLite V40') $task['title'] = 'Harmonisation du Bot Discord et migration SQLite V40';
+            $task['title'] = preg_replace('/\bsiel\b/iu', 'Bot Discord', $task['title']);
+            $task['notes'] = preg_replace('/\bsiel\b/iu', 'Bot Discord', $task['notes'] ?? '');
+        }
+        unset($task);
+        $seenMigration = false;
+        foreach ($phase['tasks'] as $i=>$task) {
+            if ($task['title'] !== 'Harmonisation du Bot Discord et migration SQLite V40') continue;
+            if ($seenMigration) unset($phase['tasks'][$i]);
+            $seenMigration = true;
+        }
+        $phase['tasks'] = array_values($phase['tasks']);
+    }
+    unset($phase);
+    if (empty($data['bot_admin_review_20261129'])) {
+        $items = [
+            'Ergonomie de l’administration du Bot Discord'=>['doing','Sept onglets harmonisés, interrupteurs et encadrés présents ; validation visuelle à confirmer.'],
+            'Diagnostic et journal du Bot Discord'=>['doing','Diagnostic et journal détaillé désactivés par défaut, 50 événements, filtres et pagination ; tests Docker à confirmer.'],
+            'Mise en sécurité Discord lors d’une migration'=>['doing','Commande CLI explicite disponible ; test sur copie SQLite avant production.'],
+            'Documentation illustrée du Bot Discord'=>['done','Guides actualisés et captures réelles de navigation ; contrôle du rendu en local à effectuer.'],
+        ];
+        foreach ($data['phases'] as &$phase) {
+            if ($phase['title'] !== 'Bot Discord') continue;
+            foreach ($items as $title=>[$status,$note]) {
+                if (!in_array($title,array_column($phase['tasks'],'title'),true)) $phase['tasks'][]=['title'=>$title,'status'=>$status,'visible'=>true,'notes'=>$note,'finished'=>$status==='done'?'2026-11-29':null];
+            }
+        }
+        unset($phase);
+        $data['bot_admin_review_20261129']=true;
     }
     return $data;
 }

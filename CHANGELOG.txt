@@ -1,0 +1,348 @@
+CHANGELOG - Legacy RaidPlanner
+Rédigé le 1er décembre 2026, par comparaison fichier par fichier (fins de ligne ignorées).
+
+VERSIONS
+--------
+v0.1  Commit 817f5d2 « added discord bot » du 19 novembre 2026, dans le dépôt d'origine
+      (dossier guildraid-app).
+v0.2  Première version d'Aquarion (dossier AquarionImport\ver1), relue le 27 novembre 2026.
+v0.3  Deuxième version d'Aquarion (dossier AquarionImport\ver2), relue le 1er décembre 2026.
+
+v0.2 et v0.3 sont des modifications non commitées sur v0.1 : aucune n'a de commit propre.
+Les versions sont présentées de la plus récente à la plus ancienne.
+
+
+================================================================================
+v0.3  (dossier ver2, comparé à v0.2)
+================================================================================
+
+RÉSUMÉ
+------
+- 52 fichiers ajoutés (dont 26 guides), 45 fichiers modifiés, 2 anciennes copies de code
+  supprimées.
+- Base de données : version 33 -> 40. Les migrations se font toutes seules au premier
+  chargement du site.
+- Contrôle malware : aucun code malveillant trouvé (détail en section 6).
+
+
+1. NOUVELLES FONCTIONNALITÉS
+----------------------------
+
+1.1 Rosters, les équipes permanentes
+    (public/rosters.php, src/rosters.php, src/roster_planning.php, src/bot_rosters.php)
+    - Un roster est une équipe fixe : nom, Raid Leader, de 1 à 8 troupes de 5 places.
+      On définit le rôle de chaque place et on y place des personnages.
+    - Gestion par les officiers, ou par le Raid Leader de son propre roster. Seule la gestion
+      globale peut supprimer un roster. Les actions sont journalisées (table roster_audit).
+    - « Planifier un raid » crée une salle privée à partir du roster : raid, difficulté, date.
+      Les titulaires y sont placés.
+    - Présence par sortie : présent, incertain ou absent. La place et le roster de référence
+      ne changent pas.
+    - Nouvel onglet « Rosters » dans le menu.
+
+1.2 Bot Discord étendu
+    (src/bot.php, src/bot_dungeons.php, src/bot_interactions.php, src/bot_compo_image.php,
+    public/bot_admin.php, public/discord.php)
+    - Annonces des salles de raid et de donjon sur Discord, avec boutons Rejoindre et
+      Quitter, et un menu privé pour choisir son personnage.
+    - Bouton « Gérer la salle » pour les responsables autorisés : composition, déplacements,
+      réserve, prolonger, fermer ou rouvrir les inscriptions, terminer ou annuler.
+    - Image de la composition générée par le serveur et publiée sur Discord. Elle demande les
+      extensions PHP GD et FreeType.
+    - Convocations de roster en message privé, avec les réponses Présent, Incertain ou
+      Absent, et des relances.
+    - Wars :
+        - l'annonce est postée 2 jours avant, à l'heure réglée (18:00 par défaut) ;
+        - rappels réglables, par défaut 24 h, 60 min et 15 min avant ;
+        - publication de la composition.
+    - Page d'administration « Bot Discord », réservée aux admins :
+        - réglages par module (wars, raids, donjons, rosters) ;
+        - salons, mentions et rappels ;
+        - test de connexion et journal (table bot_log) ;
+        - mode local / développement.
+    - Adresse publique du site réglable dans cette page. Sont refusés : localhost, les
+      adresses IP et les domaines temporaires trycloudflare.com.
+    - Nouvelle commande : php bin/discord.php roster-cron
+      Nouveaux scripts en ligne de commande : bin/bot-test.php, bin/discord-migration.php
+    - Renommage interne « siel » -> « bot ». La migration 40 reprend les réglages et
+      l'ancien journal (siel_log -> bot_log).
+
+1.3 Liaison du compte Discord (OAuth2) (public/discord_oauth.php, src/discord_oauth.php)
+    - Chaque membre connecté peut associer ou dissocier son compte Discord depuis ses
+      paramètres. Le site ne demande à Discord que l'identité (portée « identify »).
+    - La liaison est désactivée par défaut. Un admin l'active dans la page du bot, après
+      avoir saisi l'URL de redirection et le secret OAuth2.
+
+1.4 Centre d'aide intégré (public/documentation.php, src/documentation.php, docs/)
+    - 26 guides en Markdown, affichés dans le site :
+        - guides membres (salles, wars, rosters, Discord) ;
+        - guides officiers (organisation, gestion des rosters) ;
+        - guides admins.
+    - Documentation technique réservée aux admins : installation Infomaniak et Docker,
+      domaine, mise en production, bot, cron, sauvegarde et restauration, migration,
+      sécurité, architecture, base de données.
+    - Le README est raccourci et renvoie vers docs/.
+
+1.5 Salles
+    - Création d'une salle de raid à partir du catalogue : raid, difficulté, date et heure.
+      Le nom est généré automatiquement, et on choisit son personnage.
+    - Salles liées à un roster :
+        - mode « privé » : seuls les membres du roster et les inscrits y ont accès ;
+        - mode « recrutement » : ouverte à tous.
+    - Un seul Raid Leader par salle, à la place des « chefs de troupe » (migration 35).
+    - Limite hebdomadaire de clears par raid et par difficulté, avec un compteur
+      (migration 34). Elle est affichée dans Membres et Activités.
+
+1.6 Divers
+    - Suivi des performances plus détaillé (temps SQL, appels AION 2, rendu des pages),
+      réservé aux admins. Il ne contient que des mesures : ni IP ni compte.
+    - Le reset hebdomadaire et le reset manuel remettent aussi à zéro les clears par
+      difficulté.
+    - Docker : GD compilé avec FreeType, plus la police DejaVu. Nouveau service
+      « roster-cron » dans docker-compose.yml, qui tourne toutes les 60 secondes, en local
+      uniquement.
+
+
+2. SÉCURITÉ
+-----------
+- Secrets Discord chiffrés :
+    - le jeton du bot et le secret OAuth2 sont chiffrés (XChaCha20-Poly1305, libsodium)
+      dans data/discord.php ;
+    - la clé est data/discord.key, créée automatiquement avec les droits 600 ;
+    - les deux fichiers restent hors du site et hors de git.
+- Liaison Discord :
+    - jeton « state » aléatoire de 256 bits, à usage unique, valable 10 minutes et lié au
+      compte ;
+    - refusée si le compte Discord est déjà lié à un autre membre ;
+    - la politique CSP n'autorise discord.com que sur la page de liaison.
+- Salles privées : elles sont masquées partout aux non-membres du roster (liste des salles,
+  page de la salle, modification, mises à jour en direct, Activités). Les officiers les
+  voient toutes.
+- Contrôles d'accès des nouvelles pages :
+    - page du bot et documentation technique : admins seulement ;
+    - rosters : officiers, et Raid Leader de son roster ;
+    - les nouveaux scripts de bin/ refusent d'être lancés depuis le web.
+- Documentation : seuls les fichiers .md du dossier docs/ peuvent être affichés (liste
+  fermée, pas de lien symbolique, 512 Ko maximum), et le texte est échappé.
+- Inchangé, et toujours correct : la vérification de signature Ed25519 des interactions
+  Discord, avec une fenêtre de 5 minutes.
+
+
+3. SUPPRESSIONS
+---------------
+- db.php et roadmap.php à la racine : anciennes copies inutilisées des fichiers de src/.
+- SECURITE.md : déplacé dans docs/admin/Securite/SECURITE.md.
+- Le dossier data/ de v0.2 contenait une base et une clé de test locales. Il n'est pas
+  repris, ce qui est normal.
+
+
+4. BASE DE DONNÉES (migrations 34 à 40)
+---------------------------------------
+34  Compteur de clears par difficulté (raid_difficulty_clears.clear_count).
+35  Un seul Raid Leader par salle (index unique room_single_raid_leader) et suppression du
+    déclencheur room_troop_leader_move.
+36  Tables rosters, roster_slots, roster_members et roster_audit.
+37  Position des membres dans un roster.
+38  Table roster_raids (sorties planifiées d'un roster).
+39  Table roster_raid_presence (présences par sortie).
+40  Table bot_log (reprise de l'ancien siel_log) et réglages siel_* renommés en bot_*.
+
+
+5. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
+------------------------------------------------
+- cron.php ne crée plus les wars de la semaine : wars_ensure_upcoming() a été retiré
+  volontairement, comme l'indique docs/admin/Bot/ARCHITECTURE_BOT.md. Les wars ne sont
+  créées qu'à l'ouverture de la page War. Si personne ne l'ouvre avant l'heure d'annonce
+  (2 jours avant, 18:00), le bot n'a aucune war à poster.
+- Sauvegardes : data/discord.key est indispensable pour relire les secrets Discord. Il
+  faut la conserver avec data/discord.php, comme data/pepper.php.
+- Infomaniak : le planificateur appelle cron.php au mieux toutes les 15 minutes. Les
+  convocations de roster partent tout de suite après l'action sur le site. Les relances et
+  les tâches automatiques peuvent avoir jusqu'à 15 minutes de retard. Le service
+  roster-cron de Docker ne sert qu'en local.
+- Points déjà notés en v0.2, toujours valables :
+    - site_url est vide dans config.php. L'adresse publique se règle désormais dans la
+      page du bot.
+    - Sur Infomaniak, vérifier que le cookie de session porte bien l'option Secure en
+      HTTPS. Le site ne fait plus confiance à l'en-tête du proxy sans
+      LEGACY_TRUSTED_PROXIES.
+    - L'inscription reste ouverte à tout personnage AION 2 existant, sans contrôle
+      d'appartenance à la légion. Les comptes sont actifs tout de suite, marqués « non
+      vérifié ».
+
+
+6. CONTRÔLE MALWARE (v0.3)
+--------------------------
+- Fichiers : uniquement du PHP, CSS, JS, Markdown, des images et du texte. Aucun
+  exécutable, script PowerShell ou VBS, raccourci ou archive.
+- Code : aucun eval, aucun code obfusqué. Aucune exécution de commande, sauf
+  « stty -echo », qui masque la saisie du jeton dans le terminal.
+- Connexions sortantes : API officielle AION 2 (plaync) et API Discord. Les liens vers
+  kisk.app, shugo.gg et questlog.gg ne sont que des liens. Le JavaScript ne communique
+  qu'avec le site lui-même.
+- Images : aucune donnée cachée après la fin des fichiers, et aucun script dans les SVG.
+- Git :
+    - configuration saine, aucun hook ;
+    - historique identique à v0.2 (commit 817f5d2, soit v0.1) ;
+    - aucun jeton Discord, aucune donnée de membre, base ou clé, ni dans l'historique ni
+      dans les fichiers.
+- Envois d'images : ils vérifient toujours le type réel du fichier et sa taille, et
+  renomment le fichier au hasard.
+
+
+================================================================================
+v0.2  (dossier ver1, comparé à v0.1)
+================================================================================
+
+RÉSUMÉ
+------
+- 91 fichiers ajoutés, dont 61 feuilles de style, scripts et images. 33 fichiers modifiés.
+  1 fichier supprimé : public/assets/app.js, découpé en modules.
+- Base de données : version 10 -> 33. Les migrations se font toutes seules au premier
+  chargement du site.
+- Contrôle malware (fait le 27 novembre 2026) : aucun code malveillant trouvé.
+
+
+1. NOUVELLES FONCTIONNALITÉS
+----------------------------
+
+1.1 Personnages multiples et profil
+    - Un compte peut avoir plusieurs personnages en plus du principal (table
+      member_characters). Chacun a son propre rôle et ses propres données AION 2 : niveau,
+      légion, GS, CP. Le personnage principal peut aussi être retiré.
+    - Avatar officiel du personnage, lu sur le site d'AION 2.
+    - Avatar personnalisé envoyé par le membre, réenregistré en WebP.
+    - Nouvelle page « Paramètres du compte » : avatar, mot de passe, suppression du compte.
+    - Nouvel en-tête de profil.
+
+1.2 Inscription
+    - Pour s'inscrire, il faut d'abord retrouver son personnage sur AION 2 (nom exact, un
+      seul résultat), puis créer son compte.
+    - Un personnage ne peut être lié qu'à un seul compte.
+    - Le compte est actif tout de suite, avec le statut « non vérifié ».
+
+1.3 Mon espace Daeva (menu « Activités »)
+    - Vue d'ensemble : les salles en cours et les disponibilités (jours, créneaux, notes,
+      disponibilité de la semaine). Les disponibilités ont été déplacées depuis le profil.
+    - Progression raid par personnage (table raid_progress), avec les clears par difficulté
+      (table raid_difficulty_clears) et les inscriptions hebdomadaires aux raids.
+    - Checklist :
+        - tâches quotidiennes, remises à zéro à une heure réglable (10:00 par défaut) ;
+        - tâches hebdomadaires, remises à zéro au reset du mercredi ;
+        - ces tâches sont définies par les officiers ;
+        - chaque membre peut ajouter ses propres tâches.
+
+1.4 Progression de la légion
+    - Nouvelle page qui affiche les clears de raid de toute la légion.
+
+1.5 Catalogues, gérés par les officiers
+    - Raids : nom, instance, description, image, difficultés, ordre d'affichage et mention
+      « à venir ».
+    - Donjons et activités des Abysses.
+    - Images envoyées : JPG, PNG ou WebP de 5 Mo maximum, renommées au hasard.
+
+1.6 Salles
+    - Trois types de salle : raid, donjon et Abysses. La migration 31 reconstruit la table
+      des salles pour ça.
+    - Une salle de raid est liée au catalogue (raid et difficulté). Une salle de donjon est
+      liée au catalogue (instance et difficulté). Une salle d'Abysses est liée à une
+      activité.
+    - On choisit son personnage en rejoignant une salle.
+    - Chefs de troupe dans les salles. En v0.3, ils sont remplacés par un Raid Leader unique.
+
+1.7 Wars
+    - L'inscription se fait avec un personnage et une heure d'arrivée. Les heures proposées
+      se règlent pour chaque war (par défaut 20:00, 20:30 et 20:45).
+
+1.8 Administration
+    - Page « Comptes à vérifier », pour les officiers : valider un compte et lui attribuer
+      son rang (membre, raid lead, officier ou admin), dans la limite de ses propres droits.
+      Les rangs eux-mêmes existaient déjà en v0.1.
+    - Suppression de compte, par le membre lui-même ou par un admin sur un rang inférieur.
+      Le dernier admin ne peut pas être supprimé, et le pseudo est masqué dans les journaux
+      des salles.
+    - Page « Performances & Diagnostic », pour les admins.
+    - Page « Roadmap & Nouveautés », visible par les membres connectés et gérée par les
+      admins.
+
+1.9 Interface
+    - Nouveau menu : Activités, Salles, War, Membres, Roadmap, plus un menu Administration
+      et un menu du compte.
+    - Styles et scripts découpés par page (dossiers assets/CSS et assets/JS), au lieu d'un
+      seul app.css et d'un seul app.js. Nouveaux fonds d'écran et icônes de rôle.
+    - Page Membres : plusieurs personnages par membre, marque « compte vérifié », clears.
+    - Le site enregistre la dernière activité de chaque membre, au plus une fois par minute.
+
+
+2. SÉCURITÉ
+-----------
+- Tentatives de connexion : 20 par IP et 10 par compte sur 15 minutes, au lieu de 10 par
+  IP. Le contrôle se fait dans une transaction, et le temps d'attente est affiché.
+- Un seul message d'erreur à la connexion (« Pseudo ou mot de passe incorrect »). On ne peut
+  plus deviner quels comptes existent.
+- Code d'activation : utilisable une seule fois, même si deux requêtes arrivent en même
+  temps.
+- « Réinitialiser l'accès » efface tout de suite l'ancien mot de passe. Le membre est
+  déconnecté.
+- Jeton CSRF : les jetons vides ou mal formés sont refusés.
+- Sessions : cookies uniquement, jamais d'identifiant dans l'adresse, et les pages
+  connectées ne sont pas mises en cache.
+- Formulaires : un tableau envoyé à la place d'un texte est rejeté proprement.
+- Les erreurs PHP sont masquées aussi par le code, en plus du .user.ini.
+- Politique CSP : les images officielles NCSOFT sont autorisées, et les plugins sont bloqués
+  (object-src 'none').
+- HTTPS derrière un proxy : l'en-tête X-Forwarded-Proto n'est cru que s'il vient d'une
+  adresse listée dans LEGACY_TRUSTED_PROXIES.
+- Cron : la clé peut aussi être envoyée dans l'en-tête X-Cron-Key, et seules les méthodes
+  GET et POST sont acceptées.
+- Avatars personnalisés : stockés hors du site (data/avatars) et visibles seulement par les
+  membres connectés.
+- Docker, en local seulement :
+    - durcissement d'Apache et de PHP ;
+    - pas de liste des dossiers, et fichiers cachés bloqués ;
+    - clé du cron absente des journaux ;
+    - données exclues de l'image.
+
+
+3. AUTRES CHANGEMENTS
+---------------------
+- config.php : site_url est vidé (il valait https://legacy.majorsystems.ch). Il faut le
+  remettre en production. En v0.3, l'adresse se règle aussi dans la page du bot.
+- Deux copies parasites à la racine (db.php et roadmap.php), plus un fichier SECURITE.md.
+  Les copies sont supprimées en v0.3, et SECURITE.md est déplacé dans docs/.
+- Docker : GD est ajouté (avatars), et le code est monté en direct dans le conteneur.
+
+
+4. BASE DE DONNÉES (migrations 11 à 33)
+---------------------------------------
+11  Avatar AION 2, retrait du personnage principal, table member_characters.
+12  Données AION 2 pour les personnages secondaires (identifiant, avatar, niveau, légion).
+13  Tables raid_catalog et raid_progress.
+14  Fusion de la progression raid par membre (reprise des lignes existantes).
+15  Image, position et mention « à venir » pour les raids du catalogue.
+16  Personnage choisi dans les salles et dans les wars.
+17  Table raid_weekly_signups (inscriptions hebdomadaires aux raids).
+18  Tables checklist_tasks et checklist_checks.
+19  Table raid_difficulty_clears.
+20  Raid et difficulté liés à une salle.
+21  Table room_troop_leaders (chefs de troupe).
+22  Reconstruction de room_troop_leaders.
+23  Table dungeon_catalog.
+24  Instance des donjons.
+25  Instance des raids.
+26  Donjon lié à une salle (identifiant, nom, instance, difficulté).
+27  Dernière activité des membres (last_seen_at).
+28  Table roadmap_state.
+29  Clé de l'avatar personnalisé (avatar_key).
+30  Table abyss_activities.
+31  Table des salles reconstruite pour le type « Abysses », table room_abyss_activities.
+32  Table personal_checklist_tasks (tâches personnelles).
+33  Heure d'arrivée aux wars et heures proposées par war.
+
+
+5. POINTS D'ATTENTION RELEVÉS LORS DE LA RELECTURE DU 27 NOVEMBRE
+-----------------------------------------------------------------
+- Remettre site_url dans config.php avant la mise en production, pour les liens Discord.
+- Vérifier sur Infomaniak que le cookie de session porte bien l'option Secure en HTTPS.
+- L'inscription est ouverte à tout personnage AION 2 existant, sans vérifier
+  l'appartenance à la légion. Les comptes non vérifiés voient déjà la liste des membres.

@@ -10,5 +10,20 @@ services:
       - guildraid-data:/var/www/app/data   # la base SQLite survit aux reconstructions
     restart: unless-stopped
 
+  roster-cron:
+    build: .
+    user: www-data
+    working_dir: /var/www/app
+    environment:
+      - TZ=Europe/Paris
+    volumes:
+      - .:/var/www/app
+      - guildraid-data:/var/www/app/data
+    depends_on:
+      - app
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do php bin/discord.php roster-cron; sleep 60; done"]
+    restart: unless-stopped
+
 volumes:
   guildraid-data:

@@ -16,6 +16,7 @@ if (isset($_GET['w'])) {
     discord_sync_soon((int) $_GET['w']); // ne fait rien s'il n'y a rien de nouveau
 } elseif (isset($_GET['r'])) {
     $room = room_by_slug((string) $_GET['r']);
+    if ($room && !room_visible($room, $me)) $room = null;
     echo json_encode(['v' => $room ? (string) $room['version'] : '0']);
 } else {
     echo json_encode(['v' => rooms_signature()]);
