@@ -14,7 +14,7 @@ declare(strict_types=1);
 final class WarError extends UserError {}
 
 const WAR_STATUSES = ['present' => 'Présent', 'late' => 'En retard', 'tentative' => 'Provisoire', 'bench' => 'Banc', 'absent' => 'Absent'];
-const WAR_STATUS_BADGES = ['late' => 'Retard', 'tentative' => 'Provisoire', 'bench' => 'Banc'];
+const WAR_STATUS_BADGES = ['present' => 'Présent', 'late' => 'Retard', 'tentative' => 'Provisoire', 'bench' => 'Banc'];
 const WAR_PLACEABLE = ['present', 'late', 'tentative', 'bench']; // tout le monde sauf les absents
 const WAR_TROOP_PLAYERS = 20;                                       // taille d'une troupe ajoutée par un officier
 
@@ -130,12 +130,12 @@ function wars_for_index(int $pastLimit = 8): array
 /** Réponses à une war, avec le profil de chaque membre. */
 function war_signups(int $warId): array
 {
-    $rows = q("SELECT s.member_id, s.status, s.signed_at, s.updated_at,
+    $rows = q("SELECT s.member_id, s.status, s.signed_at, s.updated_at, s.character_id, s.arrival_time, m.perso, m.aion_avatar, m.aion_level,
                       m.id, m.pseudo, m.classe, m.gs, m.cp, m.is_officer, m.is_raid_lead, m.is_leader
                FROM war_signups s JOIN members m ON m.id = s.member_id
                WHERE s.war_id = ?
                ORDER BY s.signed_at, m.pseudo COLLATE NOCASE", [$warId])->fetchAll();
-    foreach ($rows as &$r) $r['role'] = war_role_for_class($r['classe']); // toujours la classe actuelle
+    foreach ($rows as &$r) { $c=selected_character(member_by_id((int)$r['id']),(int)$r['character_id']); if($c) foreach(['character_name','classe','gs','cp','aion_avatar','aion_level'] as $k) $r[$k]=$c[$k]??null; $r['role']=war_role_for_class($r['classe']); } // toujours la classe actuelle
     return $rows;
 }
 
@@ -251,22 +251,28 @@ function war_troop_of(int $warId, int $troopId): array
  * Réponse d'un membre (statut ; le rôle vient de sa classe). $me agit ; $member répond (un officier peut répondre pour un membre).
  * Un membre qui passe « Absent » quitte sa place dans la compo.
  */
-function war_signup(int $warId, array $member, string $status, array $me): string
+function war_signup(int $warId, array $member, string $status, array $me, ?int $cid=null, ?string $arrival=null): string
 {
-    return tx(function () use ($warId, $member, $status, $me) {
+    return tx(function () use ($warId, $member, $status, $me, $cid, $arrival) {
         $self = (int) $member['id'] === (int) $me['id'];
         $war = locked_war($warId, $me, !$self);
         if (!isset(WAR_STATUSES[$status])) throw new WarError('Réponse inconnue.');
         if ((int) $war['cancelled']) throw new WarError('Cette war est annulée.');
         if ($self && !war_signup_open($war)) throw new WarError('Cette war est terminée : les réponses sont closes.');
         $prev = war_signup_of($warId, (int) $member['id']);
-        $role = war_role_for_class($member['classe']); // gardé pour l'historique ; l'affichage suit la classe actuelle
+        $arrival = $status === 'present' ? ($arrival ?? ($prev['arrival_time'] ?? null)) : null;
+        if ($arrival === '') $arrival = null;
+        if ($arrival !== null && !in_array($arrival, war_arrival_options($war), true)) throw new WarError('Horaire invalide.');
+        $cid=$cid??(int)($prev['character_id']??0);
+        $c=selected_character($member,$cid);
+        if (!$c && ($status !== 'absent' || $cid !== 0)) throw new WarError('Personnage invalide.');
+        $role = war_role_for_class($c['classe']??$member['classe']); // gardé pour l'historique ; l'affichage suit la classe actuelle
         $now = time();
         if ($prev) {
-            q('UPDATE war_signups SET role = ?, status = ?, updated_at = ? WHERE war_id = ? AND member_id = ?', [$role, $status, $now, $warId, $member['id']]);
+            q('UPDATE war_signups SET role = ?, status = ?, updated_at = ?, character_id = ?, arrival_time = ? WHERE war_id = ? AND member_id = ?', [$role, $status, $now, $cid, $arrival, $warId, $member['id']]);
         } else {
-            q('INSERT INTO war_signups (war_id, member_id, role, status, signed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-                [$warId, $member['id'], $role, $status, $now, $now]);
+            q('INSERT INTO war_signups (war_id, member_id, role, status, signed_at, updated_at, character_id, arrival_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [$warId, $member['id'], $role, $status, $now, $now, $cid, $arrival]);
         }
         $msg = ($self ? 'Ta réponse : ' : $member['pseudo'] . ' : ') . WAR_STATUSES[$status] . ($status !== 'absent' ? ', ' . $role : '');
         if ($status === 'absent' && q('DELETE FROM war_places WHERE war_id = ? AND member_id = ?', [$warId, $member['id']])->rowCount()) {
@@ -506,4 +512,27 @@ function war_copy_previous(int $warId, array $me): string
 function war_version(int $warId): string
 {
     return (string) (q('SELECT version FROM wars WHERE id = ?', [$warId])->fetchColumn() ?: '0');
+}
+
+
+function war_arrival_options(array $war): array
+{
+    return explode(',', $war['arrival_options']);
+}
+
+function war_set_arrival_options(int $id, array $me, string $raw): string
+{
+    $hours = array_values(array_unique(array_map('trim', explode(',', $raw))));
+    if (count($hours) > 12 || !$hours) throw new WarError('Indique de un à douze horaires.');
+    foreach ($hours as $hour) if (!preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $hour)) throw new WarError('Format attendu : HH:MM.');
+    sort($hours);
+    return tx(function () use ($id, $me, $hours) {
+        locked_war($id, $me, true);
+        foreach (q('SELECT DISTINCT arrival_time FROM war_signups WHERE war_id = ? AND arrival_time IS NOT NULL', [$id])->fetchAll(PDO::FETCH_COLUMN) as $used) {
+            if (!in_array($used, $hours, true)) throw new WarError('Un horaire déjà choisi ne peut pas être supprimé.');
+        }
+        q('UPDATE wars SET arrival_options = ? WHERE id = ?', [implode(',', $hours), $id]);
+        war_touch($id, $me);
+        return 'Horaires enregistrés.';
+    });
 }

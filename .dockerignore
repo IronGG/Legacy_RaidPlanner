@@ -1,2 +1,14 @@
-data/*.sqlite*
 .git
+data/*
+!data/.htaccess
+seed/membres.json
+public/assets/classes/custom/*
+!public/assets/classes/custom/.htaccess
+*.sqlite*
+*.zip
+*.xlsx
+*.xls
+*.csv
+.env
+.env.*
+__pycache__/

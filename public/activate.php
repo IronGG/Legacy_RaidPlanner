@@ -16,16 +16,23 @@ if (is_post()) {
     } elseif ($err = validate_password($pw)) {
         $error = $err;
     } else {
-        q('UPDATE members SET password_hash = ?, activation_hash = NULL, activation_expires = NULL, updated_at = ? WHERE id = ?',
-            [pw_hash($pw), time(), $m['id']]);
-        login_member(member_by_id((int) $m['id']));
-        flash('ok', 'Profil activé. Vérifie que tes infos sont à jour.');
-        if (aion_enabled() && ($m['sync_status'] ?? '') !== 'ok') {
-            $r = aion_sync_member(member_by_id((int) $m['id']));
-            if ($r['status'] !== 'ok') flash('warn', $r['message'] . ' Corrige le nom de ton personnage plus bas.');
-            if (!empty($r['candidates'])) $_SESSION['aion_candidates'][(int) $m['id']] = $r['candidates'];
+        $hash = pw_hash($pw);
+        $now = time();
+        $updated = q('UPDATE members SET password_hash = ?, activation_hash = NULL, activation_expires = NULL, updated_at = ? WHERE id = ? AND activation_hash = ? AND activation_expires > ?',
+            [$hash, $now, $m['id'], $m['activation_hash'], $now]);
+        if ($updated->rowCount() !== 1) {
+            $error = 'Code invalide ou expiré. Demande un nouveau code à un officier.';
+        } else {
+            $m['password_hash'] = $hash;
+            login_member($m);
+            flash('ok', 'Profil activé. Vérifie que tes infos sont à jour.');
+            if (aion_enabled() && ($m['sync_status'] ?? '') !== 'ok') {
+                $r = aion_sync_member(member_by_id((int) $m['id']));
+                if ($r['status'] !== 'ok') flash('warn', $r['message'] . ' Corrige le nom de ton personnage plus bas.');
+                if (!empty($r['candidates'])) $_SESSION['aion_candidates'][(int) $m['id']] = $r['candidates'];
+            }
+            redirect('profile.php');
         }
-        redirect('profile.php');
     }
 }
 page_header('Activer mon profil');

@@ -6,17 +6,15 @@ $error = null;
 $pseudo = '';
 if (is_post()) {
     $pseudo = in_str('pseudo', 40);
-    if (rate_limited()) {
-        $error = 'Trop de tentatives. Réessaie dans quelques minutes.';
-    } elseif ($m = attempt_login($pseudo, (string) ($_POST['password'] ?? ''))) {
+    $result = guarded_login($pseudo, (string) ($_POST['password'] ?? ''));
+    if ($result['wait'] > 0) {
+        $seconds = $result['wait'];
+        $error = sprintf('Trop de tentatives. Réessaie dans %d min %02d s.', intdiv($seconds, 60), $seconds % 60);
+    } elseif ($m = $result['member']) {
         login_member($m);
         redirect(after_login_url());
     } else {
-        record_failed_attempt();
-        $known = member_by_pseudo($pseudo);
-        $error = ($known && !$known['password_hash'])
-            ? "Ce profil n'est pas encore activé. Demande un code d'activation à un officier."
-            : 'Pseudo ou mot de passe incorrect.';
+        $error = 'Pseudo ou mot de passe incorrect.';
     }
 }
 page_header('Connexion', 'login');

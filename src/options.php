@@ -50,6 +50,8 @@ function option_extras(string $list, array $current = []): array
         $x['icon'] = save_uploaded_icon() ?? (valid_icon_name($picked) ? $picked : ($x['icon'] ?: FALLBACK_ICON));
     }
     if ($list === 'role') {
+        $picked = in_str('icon', 80);
+        $x['icon'] = save_uploaded_icon() ?? ($picked === '' ? null : (valid_icon_name($picked) ? $picked : $x['icon']));
         $color = in_str('color', 7);
         if (preg_match('/^#[0-9a-fA-F]{6}$/', $color)) $x['color'] = strtolower($color);
         $x['required'] = in_bool('required');
@@ -80,6 +82,10 @@ function option_save(string $list, int $id): string
             foreach (OPTION_LISTS[$list]['columns'] as [$table, $col]) {
                 $updated += q("UPDATE $table SET $col = ? WHERE $col = ?", [$value, $o['value']])->rowCount();
             }
+        }
+        if ($list === 'instance' && $value !== $o['value']) {
+            q('UPDATE dungeon_catalog SET subtitle=? WHERE instance_id=?', [$value, $id]);
+            q('UPDATE raid_catalog SET subtitle=? WHERE instance_id=?', [$value, $id]);
         }
         $x = option_extras($list, $o);
         q('UPDATE options SET value = ?, active = ?, icon = ?, color = ?, required = ?, updated_at = ? WHERE id = ?',

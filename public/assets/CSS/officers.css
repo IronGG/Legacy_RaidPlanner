@@ -1,0 +1,40 @@
+/* Officiers */
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .9em; color: var(--parchment); background: var(--abyss-3); padding: .05rem .35rem; border-radius: 4px; }
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.4rem; margin: 0 0 1.5rem; border-bottom: 1px solid var(--rule); }
+.tabs a { padding: .5rem 0; color: var(--mist); text-decoration: none; }
+.tabs a:hover { color: var(--parchment); }
+.tabs a[aria-current] { color: var(--parchment); box-shadow: inset 0 -2px 0 var(--gold); }
+.tabs-sub { margin-top: 1.5rem; }
+.tab-count { margin-left: .25rem; font-size: .8rem; color: var(--mist); font-variant-numeric: tabular-nums; }
+.tabs a[aria-current] .tab-count { color: var(--gold); }
+.opt-panel { padding: .4rem 1.1rem 1rem; }
+.opt-row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .9rem; padding: .7rem 0; border-top: 1px solid var(--rule); margin: 0; }
+.opt-row:first-child { border-top: 0; }
+.opt-row.is-hidden .opt-name { color: var(--mist); text-decoration: line-through; }
+.opt-row input.opt-name { width: 14rem; flex: none; padding: .45rem .6rem; }
+.opt-row select { width: auto; padding: .4rem .5rem; }
+.opt-row input[type="color"] { width: 2.4rem; height: 2.2rem; padding: 2px; border: 1px solid var(--rule); border-radius: var(--radius); background: #10152a; cursor: pointer; }
+.opt-row .check { display: flex; gap: .4rem; align-items: center; font-size: .9rem; cursor: pointer; }
+.opt-icon { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.file-pick { position: relative; font-size: .85rem; color: var(--aether); cursor: pointer; }
+.file-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.file-pick:focus-within { outline: 2px solid var(--aether); outline-offset: 2px; }
+.opt-usage { min-width: 7.5em; }
+.opt-actions { margin-left: auto; display: flex; gap: .3rem; }
+.mini:disabled { opacity: .35; cursor: not-allowed; }
+.opt-add { border-top: 1px dashed var(--rule); margin-top: .3rem; padding-top: 1rem; }
+
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem; }
+.panel { padding: 1.1rem 1.25rem; margin-bottom: 1rem; background: var(--abyss-2); border: 1px solid var(--rule); border-radius: var(--radius); }
+.panel form { margin: 0; }
+.code-box { padding: 1.1rem 1.25rem; margin-bottom: 1.5rem; border: 1px solid var(--gold); border-radius: var(--radius); background: rgba(227, 184, 102, .07); }
+.code { font: 700 1.8rem/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--gold); letter-spacing: .1em; user-select: all; }
+.access-list { list-style: none; margin: 0; padding: 0; columns: 2 320px; column-gap: 2rem; }
+.access-list li { display: flex; align-items: center; gap: .6rem; padding: .45rem 0; border-top: 1px solid var(--rule); break-inside: avoid; }
+.access-name { font-weight: 600; min-width: 7em; }
+.access-name a { color: var(--parchment); }
+.access-list form { margin-left: auto; }
+
+
+/* gestion des raids */
+.ra-panel{margin-top:1rem;color:var(--parchment)}.ra-panel>summary{cursor:pointer;color:var(--gold);padding:.4rem}.ra-status{float:right;color:var(--mist);font-size:.85rem}.ra-form{display:grid;gap:1rem;padding-top:1rem}.ra-section,.ra-switch{background:#171426;border:1px solid var(--rule);border-radius:10px;padding:1rem}.ra-section{display:grid;gap:.8rem}.ra-section h2,.ra-section h3{margin:0;color:var(--gold)}.ra-section h2{font-size:1.1rem}.ra-section h3{font-size:1rem}.ra-section label{display:grid;gap:.4rem}.ra-section small,.ra-switch small{color:var(--mist);display:block;line-height:1.5}.ra-grid,.ra-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.ra-lists{grid-template-columns:repeat(auto-fit,minmax(245px,1fr))}.ra-list{display:grid;align-content:start;gap:.6rem;min-width:0;background:#131121;padding:.8rem;border:1px solid var(--rule);border-radius:8px}.ra-option{display:flex;gap:.25rem;align-items:center;margin:.4rem 0}.ra-option input{min-width:0;flex:1}.ra-option button,.ra-add{background:#241d35;color:var(--gold);border:1px solid var(--rule);border-radius:6px;padding:.45rem;cursor:pointer;font:inherit}.ra-option button[data-action=remove]{color:#f19a9a}.ra-option button:disabled{opacity:.35;cursor:default}.ra-switch{display:flex;align-items:center;gap:1rem;cursor:pointer;position:relative}.ra-switch>span:first-child{flex:1}.ra-switch strong{display:block;margin-bottom:.25rem}.ra-switch input{position:absolute;opacity:0;width:1px;height:1px}.ra-track{width:46px;height:26px;flex:none;border-radius:20px;background:#51445e;padding:3px;box-sizing:border-box}.ra-track:after{content:'';display:block;width:20px;height:20px;background:#fff;border-radius:50%;transition:transform .15s}.ra-switch input:checked+.ra-track{background:#397653}.ra-switch input:checked+.ra-track:after{transform:translateX(20px)}.ra-switch input:focus-visible+.ra-track{outline:2px solid var(--gold);outline-offset:3px}.ra-preview{position:relative;overflow:hidden;height:140px;border:1px solid var(--gold);border-radius:9px;background:#211a30}.ra-preview img{width:100%;height:100%;object-fit:cover}.ra-preview img[hidden]{display:none}.ra-overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:end;padding:1rem;background:linear-gradient(transparent,#100d1ce8);color:white}.ra-overlay small{color:#d5c8e8}.ra-section .ra-remove-image{display:flex;align-items:center;gap:.5rem}.ra-actions{display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap}.ra-actions button{font:inherit;font-weight:700;border-radius:8px;padding:.75rem 1.15rem;cursor:pointer;min-height:44px}.ra-actions .ra-save{margin-left:auto;background:#dfc77e;color:#171525;border:1px solid #dfc77e}.ra-actions .ra-save:hover{background:#f0da96}.ra-actions .ra-delete{background:#321c29;color:#f3a6ae;border:1px solid #a64c58}.ra-actions .ra-delete:hover{background:#512634}.ra-actions button:focus-visible{outline:2px solid #fff;outline-offset:3px}@media(max-width:650px){.ra-grid,.ra-lists{grid-template-columns:1fr}.ra-section,.ra-switch{padding:.75rem}}

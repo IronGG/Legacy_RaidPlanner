@@ -1,0 +1,161 @@
+/* Liste des salles */
+.room-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) 384px auto; align-items: center; gap: 1rem 1.75rem;
+  padding: 1.1rem 1.25rem; margin-bottom: .75rem;
+  background: var(--abyss-2); border: 1px solid var(--rule); border-radius: var(--radius);
+}
+.room-card.phase-open { border-left: 3px solid var(--aether); }
+.room-card.phase-late { border-left: 3px solid var(--mist); }
+.room-card.is-mine { box-shadow: inset 0 0 0 1px rgba(114, 215, 232, .35); }
+.room-card h2 { font-size: 1.25rem; margin-bottom: .25rem; }
+.room-card h2 a { color: var(--parchment); text-decoration: none; }
+.room-card h2 a:hover { color: var(--aether); }
+.pips { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; max-width: 380px; }
+.pip { width: 32px; height: 32px; border-radius: 50%; border: 1.5px dashed var(--rule); display: grid; place-items: center; }
+.pip.filled { border: 0; }
+.rc-side { display: grid; grid-template-columns: 8.5em 11.5em; align-items: center; gap: 1rem; }
+.rc-stat p { margin: 0; }
+.rc-side .btn, .rc-side form { width: 100%; }
+.rc-side .btn { white-space: nowrap; padding-left: .6rem; padding-right: .6rem; }
+.rc-count { margin: 0; font-variant-numeric: tabular-nums; color: var(--mist); white-space: nowrap; }
+.rc-count strong { color: var(--parchment); font-size: 1.35rem; font-family: var(--serif); }
+.rc-count .muted { font-size: .8rem; margin-left: .3rem; }
+.timer { margin: 0; color: var(--aether); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.timer b { font-size: 1.1rem; }
+.timer-late { color: var(--mist); }
+
+.past-list { border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.past-row {
+  display: grid; grid-template-columns: 11em minmax(0, 2fr) 1fr 3.5em 8em; grid-template-areas: "date title etape count status";
+  gap: 1rem; padding: .65rem 1rem; color: var(--parchment); text-decoration: none; border-top: 1px solid var(--rule); align-items: baseline;
+}
+.past-row-wide { grid-template-columns: 4em minmax(0, 2fr) 1fr 1fr 3.5em 8em; grid-template-areas: "date title etape leader count status"; }
+.past-date { grid-area: date; font-variant-numeric: tabular-nums; }
+.past-title { grid-area: title; overflow-wrap: anywhere; }
+.past-etape { grid-area: etape; }
+.past-leader { grid-area: leader; }
+.past-count { grid-area: count; text-align: right; font-variant-numeric: tabular-nums; }
+.past-row .status { grid-area: status; }
+.history-link { margin: 1rem 0 0; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+.history-day { margin: 1.8rem 0 .5rem; font-size: 1.05rem; color: var(--mist); }
+.past-row:first-child { border-top: 0; }
+.past-row:hover { background: var(--abyss-2); color: var(--parchment); }
+.status { text-align: right; color: var(--mist); }
+.status-clear { color: var(--gold); }
+.status-cancelled { color: var(--ember); }
+
+/* Légion */
+.legion-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1px; margin: 0 0 .6rem; background: var(--rule); border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.legion-stats div { background: var(--abyss-2); padding: .8rem 1rem; }
+.legion-stats dt { color: var(--role, var(--mist)); font-size: .85rem; }
+.legion-stats dd { margin: .15rem 0 0; font-family: var(--serif); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.legion-stats small { font-size: .9rem; color: var(--mist); }
+.legion-top { margin: 0 0 2rem; }
+.legion-top h2 { font-size: 1.1rem; }
+
+/* Page d'une salle */
+.room-head h1 { font-size: 2.2rem; margin-bottom: .3rem; }
+.room-notes { margin-top: .8rem; max-width: 70ch; color: var(--parchment); white-space: normal; }
+.phase { margin: 1.4rem 0; padding: .9rem 1.1rem; border-radius: var(--radius); background: var(--abyss-2); border: 1px solid var(--rule); }
+.phase p { margin: 0; }
+.phase strong { margin-right: .5rem; }
+.phase-open { border-color: rgba(114, 215, 232, .45); }
+.phase-open strong, .phase-open b { color: var(--aether); }
+.phase-open b { font-size: 1.15rem; font-variant-numeric: tabular-nums; margin-right: .5rem; }
+.phase-done strong { color: var(--gold); }
+.phase-cancelled strong { color: var(--ember); }
+.bar { height: 4px; margin-top: .7rem; background: var(--abyss-3); border-radius: 2px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 100%; background: var(--aether); transition: width 1s linear; }
+
+.party-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.party-head h2 { margin: 0; }
+.comp { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; list-style: none; margin: 0; padding: 0; font-size: .9rem; }
+.comp li { display: flex; gap: .4rem; align-items: baseline; }
+.comp span { color: var(--role, var(--mist)); }
+.comp b { font-variant-numeric: tabular-nums; }
+.comp .missing b { color: var(--ember); }
+
+/* Le cœur visuel : les cadres de groupe, façon interface de raid */
+.slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; list-style: none; margin: 0 0 2rem; padding: 0; }
+.slot {
+  position: relative; display: flex; gap: .7rem; align-items: flex-start; min-height: 104px;
+  padding: .75rem .75rem .75rem .85rem; border-radius: var(--radius);
+  background: linear-gradient(180deg, var(--abyss-3), var(--abyss-2));
+  border: 1px solid var(--rule); border-left: 3px solid var(--role, var(--rule));
+}
+.slot.is-me { box-shadow: 0 0 0 1px var(--aether); }
+.slot-body { min-width: 0; }
+.slot-name { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.slot-sub { display: flex; flex-wrap: wrap; gap: 0 .45rem; margin: .1rem 0 .3rem; font-size: .85rem; color: var(--mist); }
+.slot-badges { margin: 0; line-height: 1.2; }
+.slot-actions { position: absolute; right: .5rem; bottom: .5rem; display: flex; gap: .3rem; opacity: 0; transition: opacity .15s; }
+.slot:hover .slot-actions, .slot:focus-within .slot-actions { opacity: 1; }
+.slot-actions form { margin: 0; }
+.slot-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .45rem;
+  background: transparent; border: 1.5px dashed var(--rule); color: var(--mist); font-size: .9rem; text-align: center;
+}
+.slot-empty.slot-wants { border-color: var(--role); border-left-width: 1.5px; }
+.slot-need { font-size: .85rem; color: var(--mist); }
+.slot-wants .slot-need { color: var(--role); font-weight: 600; }
+.slot-empty form { width: 100%; margin: 0; }
+.slot-join {
+  width: 100%; min-height: 44px; border: 0; border-radius: 4px; cursor: pointer;
+  background: rgba(227, 184, 102, .1); color: var(--gold); font: 700 .95rem var(--sans);
+}
+.slot-role summary { font-size: .75rem; color: var(--mist); cursor: pointer; list-style: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+.slot-role summary::-webkit-details-marker { display: none; }
+.slot-role summary:hover { color: var(--parchment); }
+.slot-role-menu {
+  position: absolute; left: .35rem; right: .35rem; bottom: .35rem; z-index: 5;
+  display: flex; flex-wrap: wrap; gap: .3rem; padding: .45rem;
+  background: var(--abyss); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.slot-role-menu button {
+  font: 600 .75rem/1 var(--sans); padding: .35rem .55rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--rule); background: transparent; color: var(--role, var(--parchment));
+}
+.slot-role-menu button[aria-pressed="true"] { border-color: currentColor; background: rgba(255, 255, 255, .06); }
+.pickable { cursor: grab; }
+.slot-num { position: absolute; top: .3rem; right: .45rem; font-size: .7rem; color: var(--mist); opacity: .7; font-variant-numeric: tabular-nums; }
+.room.picking [data-pos] { cursor: copy; }
+.is-picked { outline: 2px solid var(--gold); outline-offset: 2px; }
+.drop-hover { outline: 2px dashed var(--aether); outline-offset: 2px; }
+.reserve[data-reserve-drop].drop-hover { outline-offset: 6px; border-radius: var(--radius); }
+.manage-hint { margin: -.2rem 0 .8rem; max-width: 80ch; }
+.pip-role { border-color: var(--role); }
+.comp b small { font-weight: 400; color: var(--mist); }
+.toast {
+  position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 50; max-width: min(90vw, 560px);
+  margin: 0; padding: .75rem 1.1rem; border-radius: var(--radius); background: var(--abyss-3);
+  border-left: 3px solid var(--aether); box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
+}
+.toast-ok { border-left-color: var(--sage); }
+.toast-error { border-left-color: var(--ember); }
+.slot-join:hover { background: rgba(227, 184, 102, .2); }
+
+.room-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 2rem; align-items: start; }
+.reserve-list { list-style: none; margin: 0; padding: 0; counter-reset: res; }
+.reserve-list li { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-top: 1px solid var(--rule); counter-increment: res; flex-wrap: wrap; }
+.reserve-list li::before { content: counter(res); width: 1.4em; color: var(--mist); font-variant-numeric: tabular-nums; text-align: right; }
+.reserve-list li.is-me .reserve-name { color: var(--aether); }
+.reserve-name { font-weight: 600; min-width: 8em; }
+.reserve-actions { margin-left: auto; display: flex; gap: .3rem; }
+.reserve-actions form { margin: 0; }
+.side > section { padding: 1rem 1.1rem; margin-bottom: 1rem; background: var(--abyss-2); border: 1px solid var(--rule); border-radius: var(--radius); }
+.side h2 { font-size: 1.05rem; }
+.me-box .btn { width: 100%; }
+.me-box form + form { margin-top: .5rem; }
+.me-box .small { margin: .5rem 0; }
+.me-box p:last-child { margin-bottom: 0; }
+.manage-row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .5rem; }
+.manage-row form { margin: 0; }
+.manage-row .btn { width: 100%; padding: .6rem .5rem; font-size: .85rem; }
+.manage-row .span-2 { grid-column: 1 / -1; }
+.form-note { margin: -.3rem 0 1.1rem; }
+.form-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.journal ol { list-style: none; margin: 0; padding: 0; font-size: .875rem; max-height: 260px; overflow: auto; }
+.journal li { padding: .3rem 0; border-top: 1px solid var(--rule); color: var(--mist); }
+.journal li:first-child { border-top: 0; }
+.journal time { color: var(--parchment); font-variant-numeric: tabular-nums; margin-right: .35rem; }
+

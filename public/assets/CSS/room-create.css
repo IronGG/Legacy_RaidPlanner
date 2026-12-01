@@ -1,0 +1,19 @@
+.room-create-back{margin:0 0 12px}.room-create-back .btn{color:#e5ca82}
+.room-create-form{--create-accent:#e5ca82;max-width:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.room-create-form[data-kind="donjon"]{--create-accent:#a4c7f5}.room-create-form[data-kind="abyss"]{--create-accent:#d3a2ef}
+.room-create-form>*{grid-column:1/-1;min-width:0}.room-create-form>.room-create-half{grid-column:auto}
+.room-create-form>.field,.room-create-form>.room-form-section,.room-create-form>.form-actions{margin:0}
+.room-create-form .room-form-section{background:#211b2e;border-color:#594365;padding:18px;min-width:0}
+.room-create-form .room-form-section h2,.room-create-form .raid-composition>strong{color:var(--create-accent)}
+.room-create-form .room-kind-picker{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.room-create-form .room-kind-picker .room-kind-option span{display:grid;grid-template-columns:32px 1fr;gap:8px;min-height:70px;text-align:center;padding:12px;background:radial-gradient(ellipse at 90% 100%,#503367,transparent 75%),#211a30}
+.room-create-form .room-kind-picker .room-kind-option input:checked+span{border-color:var(--kind-color);box-shadow:inset 0 0 0 1px var(--kind-color)}
+.room-create-form .room-kind-picker b{text-align:center}
+.room-create-form .field-row{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.room-create-form .room-form-section .field{margin-bottom:12px}.room-create-form .room-form-section .field:last-child{margin-bottom:0}
+.room-create-form .abyss-fixed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.room-create-form .abyss-fixed>strong{grid-column:1/-1}
+.room-create-form .abyss-fixed-row{margin:0;padding:10px;border:1px solid #594365;border-radius:8px;flex-wrap:wrap}
+.room-create-form .abyss-role-visual{border-radius:50%}
+.room-create-form .form-actions .btn-gold{width:100%;min-height:48px;background:linear-gradient(145deg,#f4e5b1,#c6a05a);color:#392b19;border-color:#f4e5b1;font-weight:700;box-shadow:0 2px 10px #c6a05333}
+.room-create-form .form-actions .btn-gold:hover{box-shadow:0 0 16px #e5ca8266}
+@media(max-width:760px){.room-create-form{grid-template-columns:minmax(0,1fr)}.room-create-form .room-kind-picker .room-kind-option span{display:flex;flex-direction:column;padding:8px;min-height:64px}.room-create-form .abyss-fixed{grid-template-columns:minmax(0,1fr)}}

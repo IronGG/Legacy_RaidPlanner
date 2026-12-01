@@ -1,14 +1,20 @@
 <?php
 declare(strict_types=1);
 
-const MAX_AUTH_ATTEMPTS = 10;      // par IP
+const MAX_AUTH_ATTEMPTS = 20;      // par IP
+const MAX_ACCOUNT_ATTEMPTS = 10;
 const AUTH_WINDOW       = 15 * 60; // sur 15 minutes
 const ACTIVATION_TTL    = 7 * 86400;
 
 function is_https(): bool
 {
-    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    if (in_array(strtolower((string) ($_SERVER['HTTPS'] ?? '')), ['on', '1'], true)) {
+        return true;
+    }
+    // Ne faire confiance qu'aux adresses de proxy explicitement configurées.
+    $trusted = array_filter(array_map('trim', explode(',', (string) getenv('LEGACY_TRUSTED_PROXIES'))));
+    return in_array((string) ($_SERVER['REMOTE_ADDR'] ?? ''), $trusted, true)
+        && strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))) === 'https';
 }
 
 function send_security_headers(): void
@@ -16,7 +22,7 @@ function send_security_headers(): void
     if (is_https()) {
         header('Strict-Transport-Security: max-age=31536000');
     }
-    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://profileimg.plaync.com https://assets.playnccdn.com https://fizz-download.playnccdn.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
     header('X-Frame-Options: DENY');
@@ -26,6 +32,9 @@ function start_session(): void
 {
     $https = is_https();
     ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');
+    header('Cache-Control: no-store, private');
     ini_set('session.gc_maxlifetime', (string) (30 * 86400));
     session_name('guildraid');
     session_set_cookie_params([
@@ -53,7 +62,11 @@ function csrf_field(): string
 
 function csrf_check(): void
 {
-    if (!hash_equals((string) ($_SESSION['csrf'] ?? ''), (string) ($_POST['_csrf'] ?? ''))) {
+    $expected = $_SESSION['csrf'] ?? null;
+    $provided = $_POST['_csrf'] ?? null;
+    if (!is_string($expected) || $expected === ''
+        || !is_string($provided) || $provided === ''
+        || !hash_equals($expected, $provided)) {
         http_response_code(400);
         exit('Jeton de sécurité expiré. Recharge la page puis recommence.');
     }
@@ -76,6 +89,11 @@ function current_member(bool $refresh = false): ?array
     if ($id > 0) {
         $m = member_by_id($id);
         if ($m && $m['password_hash'] && hash_equals((string) ($_SESSION['pwv'] ?? ''), pw_fingerprint($m['password_hash']))) {
+            $now = time();
+            if (PHP_SAPI !== 'cli' && $now - (int)($m['last_seen_at'] ?? 0) >= 60) {
+                q('UPDATE members SET last_seen_at=? WHERE id=? AND last_seen_at<=?', [$now, $id, $now-60]);
+                $m['last_seen_at'] = $now;
+            }
             $cache = $m;
         } else {
             unset($_SESSION['mid'], $_SESSION['pwv']);
@@ -304,15 +322,61 @@ function attempt_login(string $pseudo, string $password): ?array
     return $m;
 }
 
+function auth_wait_seconds(string $key, int $limit, int $now): int
+{
+    $ts = q('SELECT ts FROM auth_attempts WHERE ip = ? AND ts > ? ORDER BY ts DESC LIMIT 1 OFFSET ?',
+        [$key, $now - AUTH_WINDOW, $limit - 1])->fetchColumn();
+    return $ts === false ? 0 : max(0, (int) $ts + AUTH_WINDOW - $now);
+}
+
 function rate_limited(): bool
 {
-    q('DELETE FROM auth_attempts WHERE ts < ?', [time() - AUTH_WINDOW]);
-    return (int) q('SELECT COUNT(*) FROM auth_attempts WHERE ip = ?', [client_ip()])->fetchColumn() >= MAX_AUTH_ATTEMPTS;
+    return auth_wait_seconds(client_ip(), MAX_AUTH_ATTEMPTS, time()) > 0;
 }
 
 function record_failed_attempt(): void
 {
     q('INSERT INTO auth_attempts (ip, ts) VALUES (?, ?)', [client_ip(), time()]);
+}
+
+/** Le préfixe distingue les compteurs de compte des adresses IP réelles. */
+function auth_account_key(string $pseudo): string
+{
+    $member = member_by_pseudo($pseudo);
+    return 'account:' . ($member ? 'id:' . (int) $member['id'] : 'unknown:' . hash('sha256', strtolower($pseudo)));
+}
+
+function guarded_login(string $pseudo, string $password): array
+{
+    $pdo = db();
+    // Sérialise le contrôle et l'enregistrement pour éviter les courses entre connexions.
+    $pdo->exec('BEGIN IMMEDIATE');
+    try {
+        $now = time();
+        q('DELETE FROM auth_attempts WHERE ts <= ?', [$now - AUTH_WINDOW]);
+        $ip = client_ip();
+        $account = auth_account_key($pseudo);
+        $wait = max(auth_wait_seconds($ip, MAX_AUTH_ATTEMPTS, $now),
+            auth_wait_seconds($account, MAX_ACCOUNT_ATTEMPTS, $now));
+        $member = null;
+        if ($wait === 0) {
+            $member = attempt_login($pseudo, $password);
+            if ($member) {
+                q('DELETE FROM auth_attempts WHERE ip = ?', [$account]);
+            } else {
+                foreach ([$ip, $account] as $key) {
+                    q('INSERT INTO auth_attempts (ip, ts) VALUES (?, ?)', [$key, $now]);
+                }
+                $wait = max(auth_wait_seconds($ip, MAX_AUTH_ATTEMPTS, $now),
+                    auth_wait_seconds($account, MAX_ACCOUNT_ATTEMPTS, $now));
+            }
+        }
+        $pdo->exec('COMMIT');
+        return ['member' => $member, 'wait' => $wait];
+    } catch (Throwable $e) {
+        $pdo->exec('ROLLBACK');
+        throw $e;
+    }
 }
 
 function validate_password(string $pw): ?string
@@ -337,8 +401,8 @@ function issue_activation_code(int $memberId): string
     for ($i = 0; $i < 10; $i++) {
         $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
     }
-    q('UPDATE members SET activation_hash = ?, activation_expires = ? WHERE id = ?',
-        [code_hash($code), time() + ACTIVATION_TTL, $memberId]);
+    q('UPDATE members SET password_hash = NULL, activation_hash = ?, activation_expires = ?, updated_at = ? WHERE id = ?',
+        [code_hash($code), time() + ACTIVATION_TTL, time(), $memberId]);
     return substr($code, 0, 5) . '-' . substr($code, 5);
 }
 

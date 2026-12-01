@@ -1,0 +1,19 @@
+/* Mobile */
+@media (max-width: 960px) {
+  .room-card { grid-template-columns: 1fr; }
+  .rc-side { grid-template-columns: 1fr 11.5em; }
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-grid { grid-template-columns: 1fr; }
+  .slot-actions { opacity: 1; position: static; margin-left: auto; flex-direction: column; }
+  .past-row, .past-row-wide { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title status" "date count"; gap: .15rem 1rem; }
+  .past-etape, .past-leader { display: none; }
+}
+@media (max-width: 520px) {
+  h1, .room-head h1 { font-size: 1.6rem; }
+  .slots { grid-template-columns: 1fr; }
+  .rc-side { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+

@@ -29,7 +29,7 @@ function room_by_slug(string $slug): ?array
 /** Raid (par défaut) ou donjon : un donjon n'a ni étape, ni objectif, ni délai d'inscription, ni clear de la semaine. */
 function room_is_raid(array $room): bool
 {
-    return ($room['kind'] ?? 'raid') !== 'donjon';
+    return ($room['kind'] ?? 'raid') === 'raid';
 }
 
 function room_phase(array $room, ?int $now = null): string
@@ -59,12 +59,14 @@ function room_members_of(array $roomIds): array
     $out = array_fill_keys($roomIds, []);
     if (!$roomIds) return $out;
     $in = implode(',', array_fill(0, count($roomIds), '?'));
-    $rows = q("SELECT rm.room_id, rm.slot, rm.position, rm.slot_since, rm.late, rm.voluntary, m.id, m.pseudo, m.classe, m.role, m.gs, m.cp,
+    $rows = q("SELECT rm.room_id, rm.slot, rm.position, rm.slot_since, rm.late, rm.voluntary, rm.character_id, m.perso, m.aion_avatar, m.aion_level, m.id, m.pseudo, m.classe, m.role, m.gs, m.cp,
                       m.connaissance, m.inscription, m.clear_semaine, m.helper, m.shot_caller, m.verifie, m.is_officer, m.is_raid_lead, m.is_leader
                FROM room_members rm JOIN members m ON m.id = rm.member_id
                WHERE rm.room_id IN ($in)
                ORDER BY rm.slot, rm.position, rm.slot_since, rm.rowid", array_values($roomIds))->fetchAll();
     foreach ($rows as $r) {
+        $c=selected_character(member_by_id((int)$r['id']), (int)$r['character_id']);
+        if($c) foreach(['character_name','classe','role','gs','cp','aion_avatar','aion_level'] as $k) $r[$k]=$c[$k]??null;
         $out[(int) $r['room_id']][] = $r;
     }
     return $out;
@@ -139,6 +141,46 @@ function auto_archive(): void
  * Peut-on rejoindre ? Utilisé à la fois par l'affichage (bouton ou raison) et par room_join (règle appliquée).
  * Retourne ['ok' => bool, 'reason' => string] ou ['ok' => true, 'slot' => main|reserve, 'late' => bool, 'label' => string].
  */
+function room_raid_catalog(int $id): ?array {
+    return q('SELECT * FROM raid_catalog WHERE id=?',[$id])->fetch() ?: null;
+}
+function room_catalog_troops(array $raid): int {
+    $settings = json_decode($raid['settings'], true) ?: [];
+    return max(1, min(8, (int)($settings['troop_count'] ?? 2)));
+}
+function room_troop_count(array $room): int {
+    $capacity = (int)$room['capacity'];
+    return room_is_raid($room) && $capacity >= 5 && $capacity % 5 === 0 ? intdiv($capacity, 5) : 0;
+}
+function room_raid_capacity(array $data, ?array $room = null): int {
+    if (!room_is_raid($data)) return (int)$data['capacity'];
+    if ($room && room_is_raid($room) && (int)$room['raid_id'] === (int)$data['raid_id']) return (int)$room['capacity'];
+    $raid = room_raid_catalog((int)$data['raid_id']);
+    return $raid ? room_catalog_troops($raid) * 5 : 10;
+}
+function room_raid_modes(array $raid): array {
+    $s=json_decode($raid['settings'],true) ?: [];
+    $out=[];
+    foreach ($s['difficulty_ids']??[] as $i=>$id) if(isset($s['difficulties'][$i])) $out[$id]=$s['difficulties'][$i];
+    return $out;
+}
+function room_validate_raid(array $room): void {
+    if (!room_is_raid($room)) return;
+    $raid=room_raid_catalog((int)($room['raid_id']??0));
+    if (!$raid || !$raid['enabled'] || $raid['upcoming']) throw new RoomError('Choisis un raid actif du catalogue.');
+    $modes=room_raid_modes($raid); $mode=(string)($room['difficulty_id']??'');
+    if ($modes ? !isset($modes[$mode]) : $mode!=='') throw new RoomError('Choisis une difficulté valide.');
+}
+function room_raid_eligibility(array $room,int $memberId,int $cid): ?string {
+    if (!room_is_raid($room)) return null;
+    try { room_validate_raid($room); } catch (RoomError $e) { return $e->getMessage(); }
+    $rid=(int)$room['raid_id']; $mode=(string)($room['difficulty_id']??'');
+    if (!$room['allow_cleared']) {
+        $clear=$mode!=='' ? q('SELECT 1 FROM raid_difficulty_clears WHERE member_id=? AND character_id=? AND raid_id=? AND difficulty_id=?',[$memberId,$cid,$rid,$mode])->fetchColumn() : q('SELECT clear_semaine FROM raid_progress WHERE member_id=? AND character_id=? AND raid_id=?',[$memberId,$cid,$rid])->fetchColumn();
+        if ($clear) return 'Ce personnage a déjà clear cette difficulté cette semaine.';
+    }
+    return null;
+}
 function join_check(array $room, array $me, array $members, ?array $slotRoles = null): array
 {
     $phase = room_phase($room);
@@ -157,9 +199,7 @@ function join_check(array $room, array $me, array $members, ?array $slotRoles = 
     if ($me['inscription'] === 'Indisponible') {
         return ['ok' => false, 'reason' => 'Ton statut est « Indisponible ». Change-le dans ton profil pour rejoindre une salle.'];
     }
-    if (room_is_raid($room) && (int) $me['clear_semaine'] === 1 && !(int) $room['allow_cleared']) {
-        return ['ok' => false, 'reason' => "Tu as déjà clear cette semaine et cette salle n'accepte pas les joueurs déjà clear."];
-    }
+    if ($reason=room_raid_eligibility($room,(int)$me['id'],(int)($me['character_id']??0))) return ['ok'=>false,'reason'=>$reason];
     if ($room['min_gs'] !== null && (int) ($me['gs'] ?? 0) < (int) $room['min_gs']) {
         return ['ok' => false, 'reason' => $me['gs'] === null
             ? 'Cette salle demande ' . fmt_gs($room['min_gs']) . ' de GS. Renseigne ton GS dans ton profil.'
@@ -201,24 +241,115 @@ function locked_room(string $slug, ?array $me = null, bool $manage = false, bool
     return $room;
 }
 
-function room_create(array $data, array $me, bool $joinSelf): string
+function room_troop_leaders(array $room): array
 {
+    if (!room_troop_count($room)) return [];
+    return q('SELECT troop, member_id FROM room_troop_leaders WHERE room_id=?', [$room['id']])->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+function room_set_troop_leader(string $slug, int $memberId, int $troop, array $me): string
+{
+    return tx(function (PDO $pdo) use ($slug, $memberId, $troop, $me) {
+        $room = locked_room($slug);
+        if ((int)$room['leader_id'] !== (int)$me['id']) throw new RoomError('Seul le chef de salle peut désigner les Raid Leaders.');
+        if ($troop < 1 || $troop > room_troop_count($room)) throw new RoomError('Troupe inconnue.');
+        if ($memberId === 0) {
+            q('DELETE FROM room_troop_leaders WHERE room_id=? AND troop=?', [$room['id'],$troop]);
+            $msg = 'Raid Leader retiré de la troupe '.$troop;
+        } else {
+            $member = q("SELECT rm.position,m.pseudo FROM room_members rm JOIN members m ON m.id=rm.member_id WHERE rm.room_id=? AND rm.member_id=? AND rm.slot='main'", [$room['id'],$memberId])->fetch();
+            if (!$member || $member['position'] === null || intdiv((int)$member['position'],5)+1 !== $troop) throw new RoomError('Ce joueur ne fait pas partie de cette troupe.');
+            q('INSERT INTO room_troop_leaders(room_id,troop,member_id) VALUES(?,?,?) ON CONFLICT(room_id,troop) DO UPDATE SET member_id=excluded.member_id', [$room['id'],$troop,$memberId]);
+            $msg = $member['pseudo'].' devient Raid Leader de la troupe '.$troop;
+        }
+        log_room($pdo,(int)$room['id'],$msg.'.');
+        return $msg.'.';
+    });
+}
+
+function room_dungeon_groups(array $dungeon): int
+{
+    $settings = json_decode($dungeon['settings'], true) ?: [];
+    return max(1,min(8,(int)($settings['group_count']??1)));
+}
+
+function room_dungeon_selection(array $v): array
+{
+    if ($v['dungeon_source']==='catalogue') {
+        $d=q("SELECT d.*, o.value AS instance_label FROM dungeon_catalog d JOIN options o ON o.id=d.instance_id AND o.list='instance' AND o.active=1 WHERE d.id=? AND d.enabled=1 AND d.upcoming=0",[$v['dungeon_id']])->fetch();
+        if (!$d) throw new RoomError('Choisis un donjon disponible.');
+        $modes=room_raid_modes($d); $mode=$v['dungeon_mode'];
+        if (($modes && !isset($modes[$mode])) || (!$modes && $mode!=='')) throw new RoomError('Choisis une difficulté valide.');
+        return ['capacity'=>room_dungeon_groups($d)*5,'dungeon_id'=>(int)$d['id'],'dungeon_name'=>$d['name'],'dungeon_instance'=>$d['instance_label'],'dungeon_difficulty'=>$modes[$mode]??null,'dungeon_difficulty_id'=>$mode?:null];
+    }
+    $instance = q("SELECT value FROM options WHERE list='instance' AND active=1 AND id=?",[$v['dungeon_instance_id']])->fetchColumn();
+    if (!$instance) throw new RoomError('Choisis une instance valide.');
+    if ($v['dungeon_name']==='' || !$v['dungeon_groups']) throw new RoomError('Indique le nom du donjon et le nombre de groupes.');
+    return ['capacity'=>$v['dungeon_groups']*5,'dungeon_id'=>null,'dungeon_name'=>$v['dungeon_name'],'dungeon_instance'=>$instance,'dungeon_difficulty'=>$v['dungeon_free_mode']?:null,'dungeon_difficulty_id'=>null];
+}
+
+function room_default_slot_role(array $data, int $position): ?string
+{
+    if (($data['kind'] ?? '') === 'abyss') {
+        $role = $data['abyss_roles'][$position] ?? null;
+        return is_string($role) && in_array($role, opts('role'), true) ? $role : null;
+    }
+    return (room_is_raid($data) || !empty($data['dungeon_name'])) ? ['Tank','Soin','DPS','DPS','DPS'][$position % 5] : null;
+}
+
+function room_abyss_activity_selection(array $ids): array
+{
+    $selected = [];
+    foreach ($ids as $id) {
+        if ((!is_int($id) && !is_string($id)) || !ctype_digit((string)$id) || (int)$id <= 0) {
+            throw new RoomError('Activité Abysses invalide.');
+        }
+        $id = (int)$id;
+        if (isset($selected[$id])) continue;
+        $activity = q('SELECT id, name FROM abyss_activities WHERE id=? AND active=1', [$id])->fetch();
+        if (!$activity) throw new RoomError('Une activité Abysses est indisponible.');
+        $selected[$id] = $activity;
+    }
+    if (!$selected) throw new RoomError('Choisis au moins une activité Abysses.');
+    return array_values($selected);
+}
+
+function room_create(array $data, array $me, bool $joinSelf, int $cid=0): string
+{
+    if (($data['kind'] ?? '') === 'abyss') {
+        $data['capacity'] = 20;
+        $data['reserve_capacity'] = 0;
+        $data['raid_id'] = $data['difficulty_id'] = $data['min_gs'] = null;
+        $data['allow_cleared'] = 1;
+        $data['join_until'] = null;
+    }
+    $data['capacity'] = room_raid_capacity($data);
     $slug = bin2hex(random_bytes(4));
+    room_validate_raid($data);
+    tx(function (PDO $pdo) use ($data, $me, $slug) {
+    $activities = ($data['kind'] === 'abyss') ? room_abyss_activity_selection($data['abyss_activities'] ?? []) : [];
     $now = time();
     q('INSERT INTO rooms (slug, kind, title, etape, objectif, leader_id, capacity, reserve_capacity, starts_at,
-                          join_opened_at, join_until, min_gs, allow_cleared, notes, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [
+                          join_opened_at, join_until, min_gs, allow_cleared, notes, created_at, raid_id, difficulty_id)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [
         $slug, $data['kind'], $data['title'], $data['etape'], $data['objectif'], (int) $me['id'], $data['capacity'], $data['reserve_capacity'],
-        $data['starts_at'], $now, $data['join_until'] ?? $now, $data['min_gs'], $data['allow_cleared'], $data['notes'], $now,
+        $data['starts_at'], $now, $data['join_until'] ?? $now, $data['min_gs'], $data['allow_cleared'], $data['notes'], $now, $data['raid_id'], $data['difficulty_id'],
     ]);
     $id = (int) db()->lastInsertId();
-    for ($i = 0; $i < (int) $data['capacity']; $i++) {
-        q('INSERT INTO room_slots (room_id, position) VALUES (?, ?)', [$id, $i]);
+    foreach ($activities as $activity) {
+        q('INSERT INTO room_abyss_activities (room_id, activity_id, activity_name) VALUES (?,?,?)', [$id, $activity['id'], $activity['name']]);
     }
-    log_room(db(), $id, $me['pseudo'] . ' a créé la salle.');
+    if ($data['kind'] === 'donjon' && isset($data['dungeon_name'])) {
+        q('UPDATE rooms SET dungeon_id=?, dungeon_name=?, dungeon_instance=?, dungeon_difficulty=?, dungeon_difficulty_id=? WHERE id=?',[$data['dungeon_id'],$data['dungeon_name'],$data['dungeon_instance'],$data['dungeon_difficulty'],$data['dungeon_difficulty_id'],$id]);
+    }
+    for ($i = 0; $i < (int) $data['capacity']; $i++) {
+        q('INSERT INTO room_slots (room_id, position, role) VALUES (?, ?, ?)', [$id, $i, room_default_slot_role($data,$i)]);
+    }
+    log_room($pdo, $id, $me['pseudo'] . ' a créé la salle.');
+    });
     if ($joinSelf) {
         try {
-            room_join($slug, $me);
+            room_join($slug, $me, false, $cid);
         } catch (RoomError $e) {
             flash('warn', 'Salle créée, mais tu n\'as pas pu la rejoindre : ' . $e->getMessage());
         }
@@ -234,9 +365,29 @@ function room_update(string $slug, array $data, array $me): string
 {
     return tx(function (PDO $pdo) use ($slug, $data, $me) {
         $room = locked_room($slug, $me, true);
+        if ($room['kind'] === 'abyss') {
+            if (($data['kind'] ?? '') !== 'abyss') throw new RoomError('Le type de salle ne peut pas être modifié.');
+            $activities = room_abyss_activity_selection($data['abyss_activities'] ?? []);
+            $counts = slot_counts(room_members_of([(int)$room['id']])[(int)$room['id']]);
+            $reserve = (int)$data['reserve_capacity'];
+            if ($reserve < $counts['reserve'] || $reserve > 30) throw new RoomError('Nombre de places en réserve invalide.');
+            q('UPDATE rooms SET title=?, starts_at=?, reserve_capacity=?, notes=? WHERE id=?', [$data['title'], $data['starts_at'], $reserve, $data['notes'], $room['id']]);
+            q('DELETE FROM room_abyss_activities WHERE room_id=?', [$room['id']]);
+            foreach ($activities as $activity) {
+                q('INSERT INTO room_abyss_activities (room_id, activity_id, activity_name) VALUES (?,?,?)', [$room['id'], $activity['id'], $activity['name']]);
+            }
+            log_room($pdo, (int)$room['id'], 'Paramètres Abysses modifiés par ' . $me['pseudo'] . '.');
+            return 'Salle modifiée.';
+        }
+        if (($data['kind'] ?? '') === 'abyss') throw new RoomError('Le type de salle ne peut pas être modifié vers Abysses.');
         $members = room_members_of([(int) $room['id']])[(int) $room['id']];
         $counts = slot_counts($members);
-        $cap = (int) $data['capacity'];
+        room_validate_raid($data);
+        $linkChanged=(int)($room['raid_id']??0)!==(int)($data['raid_id']??0) || (string)($room['difficulty_id']??'')!==(string)($data['difficulty_id']??'') || $room['kind']!==$data['kind'];
+        if ($linkChanged) foreach($members as $m) if($reason=room_raid_eligibility($data,(int)$m['id'],(int)$m['character_id'])) throw new RoomError($m['pseudo'].' : '.$reason);
+        $cap = room_raid_capacity($data, $room);
+        q('DELETE FROM room_troop_leaders WHERE room_id=? AND troop>?', [$room['id'], room_is_raid($data) ? intdiv($cap,5) : 0]);
+        if (!room_is_raid($data)) q('DELETE FROM room_troop_leaders WHERE room_id=?',[$room['id']]);
         $res = (int) $data['reserve_capacity'];
         if ($cap < $counts['main']) {
             throw new RoomError('Le groupe compte ' . plural($counts['main'], 'joueur') . ' : il faut au moins ' . plural($counts['main'], 'place') . ". Passe d'abord des joueurs en réserve.");
@@ -247,6 +398,7 @@ function room_update(string $slug, array $data, array $me): string
 
         // Ce qui change, pour le journal
         $changes = [];
+        if ($linkChanged) $changes[] = "raid ou difficulté modifié";
         if ($data['kind'] !== ($room['kind'] ?? 'raid')) $changes[] = $data['kind'] === 'donjon' ? 'devient un donjon' : 'devient un raid';
         if ($data['title'] !== $room['title']) $changes[] = 'nom « ' . $data['title'] . ' »';
         if ($data['etape'] !== $room['etape']) $changes[] = 'étape ' . ($data['etape'] ?? '—');
@@ -264,12 +416,24 @@ function room_update(string $slug, array $data, array $me): string
             $changes[] = $data['allow_cleared'] ? 'joueurs déjà clear acceptés' : 'joueurs déjà clear refusés';
         }
         if ($data['notes'] !== $room['notes']) $changes[] = 'notes';
+        $dungeonFields = ['dungeon_id','dungeon_name','dungeon_instance','dungeon_difficulty','dungeon_difficulty_id'];
+        $dungeonValues = [];
+        foreach ($dungeonFields as $field) {
+            $dungeonValues[] = room_is_raid($data) ? null : ($data[$field] ?? null);
+        }
+        foreach ($dungeonFields as $i => $field) {
+            if ((string)($room[$field] ?? '') !== (string)($dungeonValues[$i] ?? '')) {
+                $changes[] = 'configuration du donjon';
+                break;
+            }
+        }
         if (!$changes) return 'Rien à changer.';
 
         q('UPDATE rooms SET kind = ?, title = ?, etape = ?, objectif = ?, starts_at = ?, capacity = ?, reserve_capacity = ?,
-                            min_gs = ?, allow_cleared = ?, notes = ? WHERE id = ?',
+                            min_gs = ?, allow_cleared = ?, notes = ?, raid_id=?, difficulty_id=? WHERE id = ?',
             [$data['kind'], $data['title'], $data['etape'], $data['objectif'], $data['starts_at'], $cap, $res,
-             $data['min_gs'], $data['allow_cleared'], $data['notes'], $room['id']]);
+             $data['min_gs'], $data['allow_cleared'], $data['notes'], $data['raid_id'], $data['difficulty_id'], $room['id']]);
+        q('UPDATE rooms SET dungeon_id=?, dungeon_name=?, dungeon_instance=?, dungeon_difficulty=?, dungeon_difficulty_id=? WHERE id=?', [...$dungeonValues, $room['id']]);
         if ($data['join_until'] !== null) {
             q('UPDATE rooms SET join_opened_at = ?, join_until = ? WHERE id = ?', [time(), $data['join_until'], $room['id']]);
         }
@@ -277,7 +441,7 @@ function room_update(string $slug, array $data, array $me): string
         // Places du groupe
         $old = (int) $room['capacity'];
         for ($i = $old; $i < $cap; $i++) {
-            q('INSERT OR IGNORE INTO room_slots (room_id, position) VALUES (?, ?)', [$room['id'], $i]);
+            q('INSERT OR IGNORE INTO room_slots (room_id, position, role) VALUES (?, ?, ?)', [$room['id'], $i, room_default_slot_role($data,$i)]);
         }
         if ($cap < $old) {
             $slotRoles = array_slice(room_slot_roles($room), 0, $cap, true);
@@ -292,7 +456,8 @@ function room_update(string $slug, array $data, array $me): string
                 q('UPDATE room_members SET position = NULL WHERE room_id = ? AND member_id = ?', [$room['id'], $m['id']]);
             }
             foreach ($moving as $m) {
-                $pos = best_free_slot($slotRoles, $occupied, $m['role'] ?: null);
+                if (room_raid_eligibility($room,(int)$m['id'],(int)$m['character_id'])) continue;
+        $pos = best_free_slot($slotRoles, $occupied, $m['role'] ?: null);
                 if ($pos === null) { // aucune place de son rôle : n'importe quelle place libre (il y en a, $cap >= titulaires)
                     for ($pos = 0; isset($occupied[$pos]); $pos++);
                 }
@@ -313,27 +478,35 @@ function room_update(string $slug, array $data, array $me): string
 }
 
 /** $reserve = true : inscription volontaire en réserve, même s'il reste une place pour son rôle. */
-function room_join(string $slug, array $me, bool $reserve = false): string
+function room_join(string $slug, array $me, bool $reserve = false, int $cid=0, ?int $position=null): string
 {
-    return tx(function (PDO $pdo) use ($slug, $me, $reserve) {
+    return tx(function (PDO $pdo) use ($slug, $me, $reserve, $cid, $position) {
         $room = locked_room($slug);
-        $me = member_by_id((int) $me['id']);
+        $me = selected_character(member_by_id((int) $me['id']),$cid) ?? throw new RoomError('Personnage invalide.');
         $members = room_members_of([(int) $room['id']])[(int) $room['id']];
         $check = join_check($room, $me, $members);
         if (!$check['ok']) throw new RoomError($check['reason']);
+
+        if ($position !== null) {
+            $slots = room_slot_roles($room);
+            if ($reserve || $check['slot'] !== 'main' || !array_key_exists($position, $slots) || isset(occupied_positions($members)[$position]) || ($slots[$position] !== null && $slots[$position] !== ($me['role'] ?? null))) {
+                throw new RoomError('Cet emplacement n’est plus disponible pour ce personnage.');
+            }
+            $check['position'] = $position;
+        }
 
         if ($reserve) {
             if ($check['slot'] === 'main' && empty($check['can_reserve'])) {
                 throw new RoomError(room_phase($room) === 'open' ? 'La réserve est complète.' : "La réserve n'accepte plus d'inscriptions : le délai est passé.");
             }
-            q("INSERT INTO room_members (room_id, member_id, slot, position, slot_since, late, voluntary) VALUES (?, ?, 'reserve', NULL, ?, 0, 1)",
-                [$room['id'], $me['id'], time()]);
+            q("INSERT INTO room_members (room_id, member_id, slot, position, slot_since, late, voluntary, character_id) VALUES (?, ?, 'reserve', NULL, ?, 0, 1, ?)",
+                [$room['id'], $me['id'], time(), $cid]);
             log_room($pdo, (int) $room['id'], $me['pseudo'] . " s'inscrit en réserve (volontaire).");
             return "Tu es inscrit en réserve. Tu ne montes pas automatiquement : rejoins le groupe quand tu veux, ou le chef te fera monter s'il a besoin de toi.";
         }
 
-        q('INSERT INTO room_members (room_id, member_id, slot, position, slot_since, late) VALUES (?,?,?,?,?,?)',
-            [$room['id'], $me['id'], $check['slot'], $check['position'], time(), $check['late'] ? 1 : 0]);
+        q('INSERT INTO room_members (room_id, member_id, slot, position, slot_since, late, character_id) VALUES (?,?,?,?,?,?,?)',
+            [$room['id'], $me['id'], $check['slot'], $check['position'], time(), $check['late'] ? 1 : 0, $cid]);
         $what = $check['slot'] === 'reserve' ? 'la réserve' : ($check['late'] ? 'le groupe en remplacement' : 'le groupe');
         log_room($pdo, (int) $room['id'], $me['pseudo'] . ' a rejoint ' . $what . '.');
         return 'Tu as rejoint ' . $what . '.' . ($check['slot'] === 'reserve' && !empty($check['note']) ? ' ' . $check['note'] : '');
@@ -453,6 +626,7 @@ function room_move(string $slug, int $memberId, string $to, array $me): string
         if ($to === 'reserve' && $counts['reserve'] >= (int) $room['reserve_capacity']) throw new RoomError('La réserve est complète.');
         $pos = null;
         if ($to === 'main') {
+            if ($reason=room_raid_eligibility($room,$memberId,(int)$row['character_id'])) throw new RoomError($reason);
             $slotRoles = room_slot_roles($room);
             $occupied = occupied_positions($members);
             $pos = best_free_slot($slotRoles, $occupied, $row['role'] ?: null);
@@ -486,6 +660,7 @@ function room_place(string $slug, int $memberId, int $position, array $me): stri
             if ((int) $m['id'] === $memberId) $row = $m;
         }
         if (!$row) throw new RoomError("Ce joueur n'est pas dans la salle.");
+        if ($reason=room_raid_eligibility($room,$memberId,(int)$row['character_id'])) throw new RoomError($reason);
         $occupied = occupied_positions($members);
         $from = $row['slot'] === 'main' ? (int) $row['position'] : null;
         if ($from === $position) return 'Rien à changer.';
@@ -563,23 +738,50 @@ function room_close_join(string $slug, array $me): string
     });
 }
 
-/** Termine la salle. Si clear : les titulaires passent « Clear semaine = Oui » (comme l'étape 3 de l'Excel). */
-function room_finish(string $slug, bool $cleared, array $me): string
+/** Les responsables du raid doivent encore occuper leur troupe pour pouvoir valider. */
+function can_finish_raid(array $room, array $me): bool
 {
-    return tx(function (PDO $pdo) use ($slug, $cleared, $me) {
-        $room = locked_room($slug, $me, true);
-        $cleared = $cleared && room_is_raid($room); // le clear de la semaine ne concerne que le raid
-        q("UPDATE rooms SET status = 'done', outcome = ?, closed_at = ? WHERE id = ?", [$cleared ? 'clear' : 'no_clear', time(), $room['id']]);
-        $msg = 'Salle terminée.';
+    if (!room_is_raid($room) || $room['status'] !== 'active') return false;
+    if ((int)$room['leader_id'] === (int)$me['id']) return true;
+    if (!room_troop_count($room)) return false;
+    return (bool) q("SELECT 1 FROM room_troop_leaders l JOIN room_members rm ON rm.room_id=l.room_id AND rm.member_id=l.member_id WHERE l.room_id=? AND l.member_id=? AND rm.slot='main' AND rm.position >= 0 AND rm.position < ? AND l.troop=CAST(rm.position/5 AS INTEGER)+1", [$room['id'],$me['id'],$room['capacity']])->fetchColumn();
+}
+
+function room_finish(string $slug, bool $cleared, array $me, array $participants = []): string
+{
+    return tx(function (PDO $pdo) use ($slug, $cleared, $me, $participants) {
+        $room = locked_room($slug);
+        $raidRoom = room_is_raid($room);
+        if ($raidRoom ? !can_finish_raid($room,$me) : !can_manage_room($room,$me)) throw new RoomError('Tu ne peux pas terminer cette salle.');
+        $cleared = $cleared && $raidRoom;
+        $count = 0;
         if ($cleared) {
-            q("UPDATE members SET clear_semaine = 1, updated_at = ?
-                           WHERE id IN (SELECT member_id FROM room_members WHERE room_id = ? AND slot = 'main')", [time(), $room['id']]);
-            $msg = 'Bravo pour le clear ! Les titulaires sont marqués « clear cette semaine ».';
-            if ($left = leave_rooms_after_clear($pdo, $room)) {
-                $msg .= ' ' . names_list($left) . (count($left) > 1 ? ' quittent' : ' quitte') . " les autres salles qui n'acceptent pas les joueurs déjà clear.";
+            $raid = room_raid_catalog((int)($room['raid_id']??0));
+            if (!$raid) throw new RoomError('Associe la salle à un raid du catalogue avant de valider.');
+            $mode = (string)($room['difficulty_id']??'');
+            $modes = room_raid_modes($raid);
+            if ($modes ? !isset($modes[$mode]) : $mode !== '') throw new RoomError('La difficulté de cette salle est invalide.');
+            $settings = json_decode($raid['settings'],true) ?: [];
+            $eligible = [];
+            foreach (room_members_of([(int)$room['id']])[(int)$room['id']] as $member) {
+                if ($member['slot'] !== 'main') continue;
+                $eligible[$member['id'].':'.$member['character_id']] = $member;
+            }
+            if (!$participants) throw new RoomError('Sélectionne au moins un participant.');
+            foreach (array_unique($participants,SORT_REGULAR) as $key) {
+                if (!is_string($key) || !isset($eligible[$key])) throw new RoomError('La composition a changé. Actualise la salle.');
+                $m = $eligible[$key]; $id=(int)$m['id']; $cid=(int)$m['character_id']; $rid=(int)$raid['id'];
+                if (!selected_character(member_by_id($id),$cid)) throw new RoomError('Un personnage est introuvable.');
+                if (!empty($settings['clear_semaine'])) {
+                    if ($mode !== '') q('INSERT OR IGNORE INTO raid_difficulty_clears(member_id,character_id,raid_id,difficulty_id) VALUES(?,?,?,?)',[$id,$cid,$rid,$mode]);
+                    else q("INSERT INTO raid_progress(member_id,character_id,raid_id,data,clear_semaine) VALUES(?,?,?,'{}',1) ON CONFLICT(member_id,character_id,raid_id) DO UPDATE SET clear_semaine=1",[$id,$cid,$rid]);
+                    $count++;
+                }
             }
         }
-        log_room($pdo, (int) $room['id'], ($cleared ? 'Clear réussi' : 'Salle terminée sans clear') . ' (' . $me['pseudo'] . ').');
+        q("UPDATE rooms SET status='done', outcome=?, closed_at=? WHERE id=?",[$cleared?'clear':'no_clear',time(),$room['id']]);
+        $msg = $cleared ? 'Clear réussi — '.$count.' personnage(s) validé(s) pour le reset en cours.' : 'Salle terminée sans clear.';
+        log_room($pdo,(int)$room['id'],$msg.' ('.$me['pseudo'].').');
         return $msg;
     });
 }
@@ -608,6 +810,17 @@ function leave_rooms_after_clear(PDO $pdo, array $room): array
         if ($other = q('SELECT * FROM rooms WHERE id = ?', [$roomId])->fetch()) fill_from_reserve($pdo, $other);
     }
     return array_keys($who);
+}
+
+/** Supprime une salle et ses données dépendantes, sans modifier la progression. */
+function room_delete(string $slug, array $me): string
+{
+    if (!is_officer($me)) throw new RoomError('Suppression réservée aux officiers et administrateurs.');
+    return tx(function (PDO $pdo) use ($slug) {
+        $room = locked_room($slug, null, false, false);
+        q('DELETE FROM rooms WHERE id = ?', [(int) $room['id']]);
+        return 'Salle supprimée définitivement.';
+    });
 }
 
 function room_cancel(string $slug, array $me): string
@@ -691,4 +904,20 @@ function avg_gs(array $members): ?int
 {
     $gs = array_filter(array_map(fn($m) => $m['slot'] === 'main' ? $m['gs'] : null, $members), fn($v) => $v !== null);
     return $gs ? (int) round(array_sum($gs) / count($gs)) : null;
+}
+
+function room_change_character(string $slug,array $me,int $cid): string {
+ return tx(function() use($slug,$me,$cid){
+  $room=locked_room($slug); $c=selected_character($me,$cid)??throw new RoomError('Personnage invalide.');
+  if($room['starts_at'] && (int)$room['starts_at']<=time()) throw new RoomError('Le départ est passé.');
+  $members=room_members_of([(int)$room['id']])[(int)$room['id']]; $mine=null;
+  foreach($members as $m) if((int)$m['id']===(int)$me['id']) $mine=$m;
+  if(!$mine) throw new RoomError('Tu ne participes pas à cette salle.');
+  if($reason=room_raid_eligibility($room,(int)$me['id'],$cid)) throw new RoomError($reason);
+  if($room['min_gs']!==null && (int)$c['gs']<(int)$room['min_gs']) throw new RoomError('GS insuffisant.');
+  if($mine['slot']==='main'){ $want=room_slot_roles($room)[(int)$mine['position']]??null; if($want!==null && $want!==$c['role']) throw new RoomError('Ce personnage ne correspond pas au rôle de ta place.'); }
+  q('UPDATE room_members SET character_id=? WHERE room_id=? AND member_id=?',[$cid,$room['id'],$me['id']]);
+  log_room(db(),(int)$room['id'],$me['pseudo'].' joue désormais '.$c['character_name'].'.');
+  return 'Personnage modifié.';
+ });
 }

@@ -6,10 +6,10 @@ auto_archive();
 
 $type = in_choice('type', array_keys(ROOM_FILTERS), 'all', $_GET);
 $rooms = rooms_history();
-$count = ['all' => count($rooms), 'raid' => 0, 'donjon' => 0];
-foreach ($rooms as $r) $count[room_is_raid($r) ? 'raid' : 'donjon']++;
+$count = ['all' => count($rooms), 'raid' => 0, 'donjon' => 0, 'abyss' => 0];
+foreach ($rooms as $r) $count[$r['kind']]++;
 if ($type !== 'all') {
-    $rooms = array_filter($rooms, fn($r) => (room_is_raid($r) ? 'raid' : 'donjon') === $type);
+    $rooms = array_filter($rooms, fn($r) => ($r['kind']) === $type);
 }
 
 page_header('Historique des salles', 'rooms');

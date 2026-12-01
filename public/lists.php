@@ -2,7 +2,8 @@
 require __DIR__ . '/../src/bootstrap.php';
 $me = require_officer();
 
-$list = array_key_exists($_GET['l'] ?? '', OPTION_LISTS) ? (string) $_GET['l'] : 'etape';
+$visibleLists = array_intersect_key(OPTION_LISTS, array_flip(['classe','role','instance']));
+$list = array_key_exists($_GET['l'] ?? '', $visibleLists) ? (string) $_GET['l'] : 'classe';
 
 if (is_post()) {
     $id = (int) ($_POST['id'] ?? 0);
@@ -23,12 +24,13 @@ if (is_post()) {
 
 $rows = all_options()[$list];
 $usage = option_usage($list);
-$icons = $list === 'classe' ? available_icons() : [];
+$icons = available_icons();
 $action = 'lists.php?l=' . e(rawurlencode($list));
 
-function icon_select(array $icons, ?string $current): string
+function icon_select(array $icons, ?string $current, bool $optional = false): string
 {
     $h = '<select name="icon" aria-label="Icône">';
+    if ($optional) $h .= '<option value="">Aucune icône</option>';
     foreach ($icons as $i) {
         $label = str_starts_with($i, 'custom/') ? 'Image envoyée (' . substr($i, 7, 6) . '…)' : pathinfo($i, PATHINFO_FILENAME);
         $h .= '<option value="' . e($i) . '"' . ($i === $current ? ' selected' : '') . '>' . e($label) . '</option>';
@@ -43,7 +45,7 @@ admin_tabs('lists');
 <p class="lede">Les choix proposés dans les profils et à la création des salles. Renommer une option met à jour les profils et les salles qui l'utilisent. Une option masquée n'est plus proposée, mais reste affichée là où elle sert déjà.</p>
 
 <nav class="tabs tabs-sub" aria-label="Listes">
-  <?php foreach (OPTION_LISTS as $key => $def): ?>
+  <?php foreach ($visibleLists as $key => $def): ?>
     <a href="lists.php?l=<?= e($key) ?>"<?= $key === $list ? ' aria-current="page"' : '' ?>><?= e($def['label']) ?> <span class="muted"><?= count(all_options()[$key]) ?></span></a>
   <?php endforeach; ?>
 </nav>
@@ -53,10 +55,10 @@ admin_tabs('lists');
     <form method="post" action="<?= $action ?>" enctype="multipart/form-data" class="opt-row<?= (int) $o['active'] ? '' : ' is-hidden' ?>">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $o['id'] ?>">
       <?php if ($list === 'classe'): ?><?= class_icon($o['value'], 34) ?><?php endif; ?>
-      <?php if ($list === 'role'): ?><input type="color" name="color" value="<?= e($o['color'] ?: '#9aa2c0') ?>" aria-label="Couleur de <?= e($o['value']) ?>"><?php endif; ?>
+      <?php if ($list === 'role'): ?><?= role_icon($o['value'], 34) ?><input type="color" name="color" value="<?= e($o['color'] ?: '#9aa2c0') ?>" aria-label="Couleur de <?= e($o['value']) ?>"><?php endif; ?>
       <input class="opt-name" name="value" value="<?= e($o['value']) ?>" maxlength="40" required aria-label="Nom">
-      <?php if ($list === 'classe'): ?>
-        <span class="opt-icon"><?= icon_select($icons, $o['icon']) ?>
+      <?php if (in_array($list, ['classe','role'], true)): ?>
+        <span class="opt-icon"><?= icon_select($icons, $o['icon'], $list === 'role') ?>
           <label class="file-pick"><input type="file" name="icon_upload" accept="image/png,image/jpeg,image/webp,image/gif"><span>Envoyer une image</span></label></span>
       <?php endif; ?>
       <?php if ($list === 'role'): ?>
@@ -77,14 +79,14 @@ admin_tabs('lists');
     <?= csrf_field() ?><input type="hidden" name="do" value="add">
     <?php if ($list === 'role'): ?><input type="color" name="color" value="#9aa2c0" aria-label="Couleur"><?php endif; ?>
     <input class="opt-name" name="value" maxlength="40" required placeholder="Nouvelle option" aria-label="Nouvelle option">
-    <?php if ($list === 'classe'): ?>
-      <span class="opt-icon"><?= icon_select($icons, FALLBACK_ICON) ?>
+    <?php if (in_array($list, ['classe','role'], true)): ?>
+      <span class="opt-icon"><?= icon_select($icons, $list === 'role' ? null : FALLBACK_ICON, $list === 'role') ?>
         <label class="file-pick"><input type="file" name="icon_upload" accept="image/png,image/jpeg,image/webp,image/gif"><span>Envoyer une image</span></label></span>
     <?php endif; ?>
     <?php if ($list === 'role'): ?><label class="check"><input type="checkbox" name="required" value="1"> Alerte si absent d'un groupe</label><?php endif; ?>
     <button class="btn btn-gold" type="submit">Ajouter</button>
   </form>
-  <?php if ($list === 'classe'): ?>
+  <?php if (in_array($list, ['classe','role'], true)): ?>
     <p class="hint">Icônes : PNG, JPG, WebP ou GIF, 300 Ko maximum, idéalement carrées (64×64 ou plus).</p>
   <?php endif; ?>
 </section>

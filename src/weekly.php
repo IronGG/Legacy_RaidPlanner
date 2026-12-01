@@ -51,6 +51,9 @@ function weekly_reset_if_due(): void
         if (q("UPDATE kv SET value = ? WHERE key = 'weekly_reset_last' AND CAST(value AS INTEGER) < ?", [(string) $due, $due])->rowCount() !== 1) {
             return;
         }
+        q('UPDATE raid_progress SET clear_semaine=0 WHERE clear_semaine=1');
+        q('DELETE FROM raid_weekly_signups');
+        q('DELETE FROM raid_difficulty_clears');
         $n = q('UPDATE members SET clear_semaine = 0, updated_at = ? WHERE clear_semaine = 1', [time()])->rowCount();
         kv_set('weekly_reset_info', fmt_dt($due) . ' : ' . $n . ' joueur' . ($n > 1 ? 's' : '') . ' remis à « pas encore clear »');
     });

@@ -1,0 +1,38 @@
+/* Messages */
+.flash { padding: .7rem 1rem; border-radius: var(--radius); border-left: 3px solid var(--aether); background: var(--abyss-2); }
+.flash-ok { border-color: var(--sage); }
+.flash-error { border-color: var(--ember); }
+.flash-warn { border-color: var(--gold); }
+
+/* Boutons */
+.btn {
+  display: inline-block; font: 600 .95rem/1 var(--sans); padding: .7rem 1.1rem; border-radius: var(--radius);
+  border: 1px solid transparent; cursor: pointer; text-decoration: none; text-align: center; white-space: nowrap;
+}
+.btn-gold { background: var(--gold); color: var(--gold-ink); }
+.btn-gold:hover { background: #efc87c; color: var(--gold-ink); }
+.btn-ghost { background: transparent; color: var(--parchment); border-color: var(--rule); }
+.btn-ghost:hover { border-color: var(--mist); color: var(--parchment); }
+.btn-danger { background: transparent; color: var(--ember); border-color: #6b3a3a; }
+.btn-danger:hover { border-color: var(--ember); }
+.mini { white-space: nowrap; font: 600 .78rem/1 var(--sans); padding: .38rem .55rem; border-radius: 4px; border: 1px solid var(--rule); background: var(--abyss); color: var(--parchment); cursor: pointer; }
+.mini:hover { border-color: var(--mist); }
+.mini-danger { color: var(--ember); }
+
+/* Badges */
+.badge { display: inline-block; font-family: var(--sans); font-size: .72rem; font-weight: 600; padding: .12rem .45rem; border-radius: 999px; border: 1px solid var(--rule); color: var(--parchment); margin: 0 .25rem .2rem 0; vertical-align: middle; }
+.badge-gold { border-color: transparent; background: rgba(227, 184, 102, .16); color: var(--gold); }
+.badge-aether { border-color: transparent; background: rgba(114, 215, 232, .14); color: var(--aether); }
+.badge-muted { color: var(--mist); }
+.badge-officer { border-color: transparent; background: var(--gold); color: var(--gold-ink); }
+.badge-leader { border-color: transparent; background: linear-gradient(135deg, #f6dc9c, var(--gold) 60%, #c9953f); color: var(--gold-ink); box-shadow: 0 0 8px rgba(227, 184, 102, .45); }
+.badge-lead { border-color: var(--gold); color: var(--gold); }
+.badge-danger { color: var(--ember); border-color: #6b3a3a; }
+
+.meta { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; color: var(--mist); font-size: .9rem; margin: 0; }
+
+.emblem { display: block; flex: none; border-radius: 50%; }
+
+/* Rôles : la couleur de chaque rôle (--role) est définie dans theme.php, depuis Officiers > Listes */
+.role-tag { color: var(--role, var(--mist)); font-weight: 600; font-size: .85rem; }
+

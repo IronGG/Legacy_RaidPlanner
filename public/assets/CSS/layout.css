@@ -1,0 +1,8 @@
+.wrap { width: 100%; max-width: var(--page-max-width); box-sizing: border-box; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2.5rem) 4rem; }
+.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.lede { color: var(--mist); max-width: 62ch; margin: 0; }
+.back { margin-bottom: 1rem; font-size: .95rem; }
+.back a::before { content: "‹ "; }
+.section-title { margin-top: 2.5rem; }
+.empty { padding: 2rem; text-align: center; color: var(--mist); border: 1px dashed var(--rule); border-radius: var(--radius); }
+

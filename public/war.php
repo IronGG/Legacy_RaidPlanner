@@ -7,9 +7,9 @@ if (!isset($_GET['w'])) {
     wars_ensure_upcoming();
     page_header('War', 'war');
     ?>
-<section class="page-head">
+<section class="page-head war-index-hero">
   <div>
-    <h1>War</h1>
+    <h1><span aria-hidden="true">⚔</span> Wars de légion</h1>
     <p class="lede">Les wars de légion ont lieu <?= e(war_schedule_text()) ?>. Réponds pour chaque war : les officiers composent les troupes, puis publient la compo pour que chacun voie sa place.</p>
   </div>
 </section>
@@ -35,8 +35,9 @@ if (is_post()) {
     $int = fn(string $k) => (int) ($_POST[$k] ?? 0);
     try {
         $msg = match ((string) ($_POST['action'] ?? '')) {
-            'signup'        => war_signup($id, $me, (string) ($_POST['status'] ?? ''), $me),
-            'signup_for'    => war_signup($id, member_by_id($int('member_id')) ?? throw new WarError('Choisis un membre.'), (string) ($_POST['status'] ?? ''), $me),
+            'signup'        => war_signup($id, $me, (string) ($_POST['status'] ?? (isset($_POST['arrival_time']) ? 'present' : '')), $me, (int)($_POST['character_id']??0), isset($_POST['arrival_time']) ? in_str('arrival_time', 5) : null),
+            'arrival_options' => war_set_arrival_options($id, $me, in_str('arrival_options', 100)),
+            'signup_for'    => war_signup($id, member_by_id($int('member_id')) ?? throw new WarError('Choisis un membre.'), (string) ($_POST['status'] ?? ''), $me, null, in_str('arrival_time', 5)),
             'place'         => war_place($id, $int('member_id'), $int('group_id'), $int('slot'), $me),
             'unplace'       => war_unplace($id, $int('member_id'), $me),
             'group_add'     => war_group_add($id, $int('troop_id'), $me),
@@ -72,6 +73,9 @@ if (is_post()) {
 }
 
 if (isset($_GET['partial'])) {
+    header('Content-Type: text/html; charset=UTF-8');
+    header('X-Legacy-Fragment: 1');
+    header('Cache-Control: no-store');
     render_war_live($war, $me);
     exit;
 }

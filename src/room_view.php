@@ -12,9 +12,21 @@ function phase_label(array $room): string
     };
 }
 
-function room_meta(array $room): string
+function room_meta(array $room, bool $showImage = true): string
 {
-    $parts = ['<span class="kind">' . (room_is_raid($room) ? 'Raid' : 'Donjon') . '</span>'];
+    $parts = ['<span class="kind">' . (room_is_raid($room) ? 'Raid' : ($room['kind']==='abyss'?'Abysses':'Donjon')) . '</span>'];
+    if (room_is_raid($room) && ($raid=room_raid_catalog((int)($room['raid_id']??0)))) {
+        $mode=room_raid_modes($raid)[$room['difficulty_id']??'']??'';
+        $parts[]='<span>'.($showImage && !empty($raid['image'])?'<img src="'.e($raid['image']).'" alt="" width="32" height="24"> ':'').e($raid['name']).($mode!==''?' · '.e($mode):'').'</span>';
+    }
+    if (!room_is_raid($room)) {
+        foreach (['dungeon_name', 'dungeon_instance', 'dungeon_difficulty'] as $field) {
+            if (!empty($room[$field])) $parts[] = '<span>' . e($room[$field]) . '</span>';
+        }
+    }
+    if ($room['kind'] === 'abyss') {
+        foreach (q('SELECT activity_name FROM room_abyss_activities WHERE room_id=? ORDER BY activity_name', [(int)$room['id']])->fetchAll() as $activity) $parts[] = '<span class="abyss-activity">'.e($activity['activity_name']).'</span>';
+    }
     if ($room['etape']) $parts[] = '<span>' . e($room['etape']) . '</span>';
     if ($room['objectif']) $parts[] = '<span>Objectif ' . e(mb_strtolower($room['objectif'])) . '</span>';
     if ($room['starts_at']) $parts[] = '<span>Départ ' . e(fmt_dt($room['starts_at'])) . '</span>';
@@ -30,22 +42,23 @@ function join_form(array $room, array $check, string $btnClass = 'btn-gold'): st
 }
 
 /** Filtre de la liste des salles : 'all', 'raid' ou 'donjon'. */
-const ROOM_FILTERS = ['all' => 'Toutes', 'raid' => 'Raids', 'donjon' => 'Donjons'];
+const ROOM_FILTERS = ['all' => 'Toutes', 'raid' => 'Raids', 'donjon' => 'Donjons', 'abyss' => 'Abysses'];
 
 /** Onglets de filtre (avec le nombre de salles ouvertes) puis la liste filtrée. */
 function render_room_index(array $rooms, array $me, string $type): void
 {
     $open = array_filter($rooms, fn($r) => $r['status'] === 'active');
-    $count = ['all' => count($open), 'raid' => 0, 'donjon' => 0];
-    foreach ($open as $r) $count[room_is_raid($r) ? 'raid' : 'donjon']++;
-    echo '<nav class="tabs room-filter" aria-label="Type de salle">';
-    foreach (ROOM_FILTERS as $key => $label) {
-        echo '<a href="index.php?type=' . $key . '"' . ($key === $type ? ' aria-current="page"' : '') . '>' . e($label)
-            . ' <span class="tab-count">' . $count[$key] . '</span></a>';
+    $count = ['all' => count($open), 'raid' => 0, 'donjon' => 0, 'abyss' => 0];
+    foreach ($open as $r) $count[$r['kind']]++;
+    echo '<nav class="rooms-dashboard' . (can_create_room($me) ? ' has-create' : '') . '" aria-label="Type de salle">';
+    foreach (['all'=>'Salles ouvertes','raid'=>'Raids','donjon'=>'Donjons','abyss'=>'Abysses'] as $key=>$label) {
+        $symbol = ['all'=>'♟','raid'=>'⚔','donjon'=>'♜','abyss'=>'♢'][$key];
+        echo '<a class="rooms-stat" href="index.php?type='.$key.'"'.($key === $type ? ' aria-current="page"' : '').'><span class="rooms-stat-icon" aria-hidden="true">'.$symbol.'</span><span class="rooms-stat-copy"><strong>'.$count[$key].'</strong><span>'.e($label).'</span></span></a>';
     }
+    if (can_create_room($me)) echo '<a class="rooms-stat rooms-create" href="room_new.php'.($type!=='all'?'?kind='.$type:'').'"><span class="rooms-stat-icon" aria-hidden="true">⊕</span><span class="rooms-stat-copy">Créer une salle</span></a>';
     echo '</nav>';
     if ($type !== 'all') {
-        $rooms = array_filter($rooms, fn($r) => (room_is_raid($r) ? 'raid' : 'donjon') === $type);
+        $rooms = array_filter($rooms, fn($r) => ($r['kind']) === $type);
     }
     render_room_list($rooms, $me, $type);
 }
@@ -55,13 +68,13 @@ function render_room_list(array $rooms, array $me, string $type = 'all'): void
     $active = array_filter($rooms, fn($r) => $r['status'] === 'active');
     $past = array_filter($rooms, fn($r) => $r['status'] !== 'active');
     if (!$active) {
-        echo '<div class="empty"><p>' . match ($type) {
+        echo '<div class="empty rooms-empty"><span class="rooms-empty-mark" aria-hidden="true">✦</span><h2>La prochaine aventure vous attend</h2><p>' . match ($type) {
             'raid'   => 'Aucun raid ouvert pour le moment.',
             'donjon' => 'Aucun donjon ouvert pour le moment.',
             default  => 'Aucune salle ouverte pour le moment.',
         } . '</p>';
         if (can_create_room($me)) {
-            echo '<p><a class="btn btn-gold" href="room_new.php' . ($type === 'donjon' ? '?kind=donjon' : '') . '">'
+            echo '<p><a class="btn btn-gold" href="room_new.php' . ($type !== 'all' ? '?kind='.$type : '') . '">'
                 . ($type === 'donjon' ? 'Créer un donjon' : ($type === 'raid' ? 'Créer un raid' : 'Créer une salle')) . '</a></p>';
         }
         echo '</div>';
@@ -72,7 +85,7 @@ function render_room_list(array $rooms, array $me, string $type = 'all'): void
     if ($past) {
         usort($past, fn($a, $b) => [room_date($b), (int) $b['id']] <=> [room_date($a), (int) $a['id']]);
         $past = array_slice($past, 0, max(1, (int) (cfg('recent_rooms_max') ?? 10)));
-        echo '<h2 class="section-title">Salles récentes</h2><div class="past-list">';
+        echo '<div class="rooms-history-head"><h2 class="section-title">Salles récentes</h2><span class="muted small">'.(int)cfg('history_days').' derniers jours</span></div><div class="past-list">';
         foreach ($past as $room) {
             echo past_row($room, ucfirst(fmt_dt(room_date($room))));
         }
@@ -86,10 +99,22 @@ function render_room_list(array $rooms, array $me, string $type = 'all'): void
 function past_row(array $room, string $when, bool $withLeader = false): string
 {
     $c = slot_counts($room['members']);
-    return '<a class="past-row' . ($withLeader ? ' past-row-wide' : '') . '" href="room.php?r=' . e(rawurlencode($room['slug'])) . '">'
-        . '<span class="past-date muted">' . e($when) . '</span>'
+    $kind = $room['kind'] ?? 'raid';
+    $isRaid = $kind === 'raid';
+    $isAbyss = $kind === 'abyss';
+    $art = '';
+    if (!$withLeader) {
+        $catalog = $isRaid ? room_raid_catalog((int)($room['raid_id'] ?? 0)) : null;
+        if (!$isRaid && !$isAbyss && !empty($room['dungeon_id'])) {
+            $catalog = q('SELECT image FROM dungeon_catalog WHERE id=?', [(int)$room['dungeon_id']])->fetch() ?: null;
+        }
+        $image = $isAbyss ? 'assets/Background/abyss-background.webp' : ($catalog['image'] ?? '');
+        if ($image !== '') $art = '<img class="past-background" loading="lazy" src="'.e($image).'" alt="" aria-hidden="true">';
+    }
+    return '<a class="past-row' . ($withLeader ? ' past-row-wide' : ' past-row-illustrated past-kind-' . ($isAbyss ? 'abyss' : ($isRaid ? 'raid' : 'donjon'))) . '" href="room.php?r=' . e(rawurlencode($room['slug'])) . '">'
+        . $art . '<span class="past-date muted">' . e($when) . '</span>'
         . '<span class="past-title">' . e($room['title']) . '</span>'
-        . '<span class="past-etape muted">' . e(room_is_raid($room) ? ($room['etape'] ?? '') : 'Donjon') . '</span>'
+        . '<span class="past-etape muted">' . e($isAbyss ? 'Abysses' : ($isRaid ? ($room['etape'] ?? 'Raid') : 'Donjon')) . '</span>'
         . ($withLeader ? '<span class="past-leader muted">' . e($room['leader_pseudo'] ?? '—') . '</span>' : '')
         . '<span class="past-count muted">' . $c['main'] . '/' . (int) $room['capacity'] . '</span>'
         . '<span class="status status-' . e(room_phase($room)) . ($room['outcome'] === 'clear' ? ' status-clear' : '') . '">' . e(phase_label($room)) . '</span></a>';
@@ -104,19 +129,27 @@ function render_room_card(array $room, array $me): void
     $occupied = occupied_positions($members);
     $mine = (bool) array_filter($members, fn($m) => (int) $m['id'] === (int) $me['id']);
     $check = join_check($room, $me, $members, $slotRoles);
+    $choices=room_character_checks($room,$me,$members,$slotRoles);
+    if($choices) $check=reset($choices);
     $url = 'room.php?r=' . rawurlencode($room['slug']);
+    $isRaid = room_is_raid($room);
+    $catalog = $isRaid ? room_raid_catalog((int)($room['raid_id'] ?? 0)) : null;
+    if (!$isRaid && !empty($room['dungeon_id'])) {
+        $catalog = q('SELECT image FROM dungeon_catalog WHERE id=?', [(int)$room['dungeon_id']])->fetch() ?: null;
+    }
     ?>
-  <article class="room-card phase-<?= e($phase) ?><?= $mine ? ' is-mine' : '' ?>">
+  <article class="room-card phase-<?= e($phase) ?><?= $mine ? ' is-mine' : '' ?> raid-list-card<?= $room['kind'] === 'abyss' ? ' abyss-list-card' : (!$isRaid ? ' dungeon-list-card' : '') ?>">
+    <?php if (!empty($catalog['image'])): ?><img class="raid-list-art" src="<?= e($catalog['image']) ?>" alt=""><?php endif; ?>
     <div class="rc-head">
       <h2><a href="<?= e($url) ?>"><?= e($room['title']) ?></a><?= $mine ? ' <span class="badge badge-aether">Tu y es</span>' : '' ?></h2>
-      <?= room_meta($room) ?>
+      <?= room_meta($room, false) ?>
     </div>
     <ol class="pips" aria-label="<?= $counts['main'] ?> joueurs sur <?= (int) $room['capacity'] ?>">
       <?php for ($i = 0; $i < (int) $room['capacity']; $i++): $m = $occupied[$i] ?? null; $want = $slotRoles[$i] ?? null; ?>
         <?php if ($m): ?>
-          <li class="pip filled"><?= class_icon($m['classe'], 30) ?><span class="sr"><?= e($m['pseudo']) ?></span></li>
+          <li class="pip filled"><?= character_avatar($m,36) ?><span class="sr"><?= e($m['character_name']??$m['pseudo']) ?></span></li>
         <?php else: ?>
-          <li class="pip<?= $want ? ' pip-role ' . e(role_class($want)) : '' ?>" title="<?= e($want ? "Place libre : $want" : 'Place libre') ?>"><span class="sr"><?= e($want ? "Place libre : $want" : 'Place libre') ?></span></li>
+          <li class="pip<?= $want ? ' pip-role ' . e(role_class($want)) : '' ?>" title="<?= e($want ? "Place libre : $want" : 'Place libre') ?>"><?= role_icon($want, 22) ?><span class="sr"><?= e($want ? "Place libre : $want" : 'Place libre') ?></span></li>
         <?php endif; ?>
       <?php endfor; ?>
     </ol>
@@ -125,14 +158,14 @@ function render_room_card(array $room, array $me): void
         <p class="rc-count"><strong><?= $counts['main'] ?></strong>/<?= (int) $room['capacity'] ?>
           <?php if ($counts['reserve']): ?><span class="muted">+<?= $counts['reserve'] ?> en réserve</span><?php endif; ?></p>
         <?php if (!room_is_raid($room)): ?>
-          <p class="timer timer-late">Sans délai</p>
+          <p class="timer timer-late">Inscriptions ouvertes</p>
         <?php elseif ($phase === 'open'): ?>
-          <p class="timer" data-deadline="<?= (int) $room['join_until'] ?>">encore <b data-left><?= e(fmt_left((int) $room['join_until'] - time())) ?></b></p>
+          <div class="raid-list-timer" data-deadline="<?= (int) $room['join_until'] ?>" data-start="<?= (int) $room['join_opened_at'] ?>"><p class="timer">encore <b data-left><?= e(fmt_left((int) $room['join_until'] - time())) ?></b></p><div class="raid-list-bar"><i data-bar></i></div></div>
         <?php else: ?>
           <p class="timer timer-late">Remplacements</p>
         <?php endif; ?>
       </div>
-      <?= $check['ok'] ? join_form($room, $check) : '<a class="btn btn-ghost" href="' . e($url) . '">Voir la salle</a>' ?>
+      <a class="btn btn-ghost" href="<?= e($url) ?>">Voir la salle</a>
     </div>
   </article>
     <?php
@@ -153,11 +186,35 @@ function render_room_live(array $room, array $me): void
         if ((int) $m['id'] === (int) $me['id']) $mine = $m;
     }
     $check = join_check($room, $me, $members, $slotRoles);
+    $choices=room_character_checks($room,$me,$members,$slotRoles);
+    if($choices) $check=reset($choices);
+    $characters = character_choices($me);
+    $joinable = [];
+    foreach ($slotRoles as $position => $requiredRole) {
+        if (isset($occupied[$position])) continue;
+        foreach ($choices as $id => $eligibility) {
+            if ($eligibility['slot'] === 'main' && ($requiredRole === null || $requiredRole === ($characters[$id]['role'] ?? null))) {
+                $joinable[$position][] = $id;
+            }
+        }
+    }
     $manage = can_manage_room($room, $me) && $room['status'] === 'active';
     $roles = role_counts($members);
     $avg = avg_gs($members);
     $action = 'room.php?r=' . e(rawurlencode($room['slug']));
+    $isRaid = room_is_raid($room);
+    $isAbyss = ($room['kind'] ?? '') === 'abyss';
+    $raidLayout = true;
+    $catalog = $isRaid ? room_raid_catalog((int)($room['raid_id'] ?? 0)) : null;
+    if ($isAbyss) {
+        $catalog = ['image' => 'assets/Background/abyss-background.webp'];
+    } elseif (!$isRaid && !empty($room['dungeon_id'])) {
+        $catalog = q('SELECT image FROM dungeon_catalog WHERE id=?', [(int)$room['dungeon_id']])->fetch() ?: null;
+    }
     ?>
+  <?php if ($raidLayout): ?><div class="raid-room<?= $isAbyss ? ' abyss-room' : '' ?>"><div class="raid-room-banner">
+    <?php if (!empty($catalog['image'])): ?><img class="raid-room-art" src="<?= e($catalog['image']) ?>" alt=""><?php endif; ?>
+  <?php endif; ?>
   <header class="room-head">
     <div>
       <h1><?= e($room['title']) ?></h1>
@@ -168,7 +225,7 @@ function render_room_live(array $room, array $me): void
 
   <?php if ($phase === 'open' && !room_is_raid($room)): ?>
     <section class="phase phase-open">
-      <p><strong>Donjon</strong> On peut rejoindre tant que le chef n'a pas terminé la salle.</p>
+      <p><strong><?= $room['kind']==='abyss'?'Abysses':'Donjon' ?></strong> On peut rejoindre tant que le chef n'a pas terminé la salle.</p>
     </section>
   <?php elseif ($phase === 'open'): ?>
     <section class="phase phase-open" data-deadline="<?= (int) $room['join_until'] ?>" data-start="<?= (int) $room['join_opened_at'] ?>">
@@ -187,30 +244,46 @@ function render_room_live(array $room, array $me): void
     </section>
   <?php endif; ?>
 
+  <?php if ($raidLayout): ?></div><?php endif; ?>
   <section class="party" aria-label="Groupe">
     <div class="party-head">
-      <h2>Groupe <span class="muted"><?= $counts['main'] ?>/<?= (int) $room['capacity'] ?></span></h2>
+      <h2><?= $isAbyss ? 'Troupe' : 'Groupe' ?> <span class="muted"><?= $counts['main'] ?>/<?= (int) $room['capacity'] ?></span></h2>
       <ul class="comp">
         <?php foreach ($roles as $role => $n): ?>
           <?php $need = $needs[$role] ?? 0; $missing = ($need > 0 && $n < $need) || ($n === 0 && in_array($role, required_roles(), true)); ?>
-          <li class="<?= e(role_class($role)) ?><?= $missing ? ' missing' : '' ?>"><span><?= e($role) ?></span><b><?= $n ?><?= $need ? '<small>/' . $need . '</small>' : '' ?></b></li>
+          <li class="<?= e(role_class($role)) ?><?= $missing ? ' missing' : '' ?>"><span><?php if ($raidLayout): ?><span class="raid-counter-icon"><?= role_icon($role, 32) ?></span><?php endif; ?><?= e($role) ?></span><b><?= $n ?><?= $need ? '<small>/' . $need . '</small>' : '' ?></b></li>
         <?php endforeach; ?>
-        <li class="comp-gs"><span>GS moyen</span><b><?= e(fmt_gs($avg)) ?></b></li>
+        <li class="comp-gs"><span><?php if ($raidLayout): ?><span class="raid-counter-icon" aria-hidden="true"></span><?php endif; ?>GS moyen</span><b><?= e(fmt_gs($avg)) ?></b></li>
       </ul>
     </div>
     <?php if ($manage): ?>
       <p class="hint manage-hint">Glisse un joueur sur une place (ou clique sur lui puis sur la place) pour le déplacer ; sur une place occupée, les deux échangent.
         Clique sur une place libre pour choisir le rôle recherché.</p>
     <?php endif; ?>
-    <ol class="slots">
-      <?php for ($i = 0; $i < (int) $room['capacity']; $i++): $m = $occupied[$i] ?? null; $want = $slotRoles[$i]; ?>
+    <?php $troops = $isRaid ? room_troop_count($room) > 0 : (int)$room['capacity'] > 0; 
+          $leaders = room_troop_leaders($room);
+          $assign = $isRaid && $troops && $room['status']==='active' && (int)$room['leader_id']===(int)$me['id']; ?>
+    <?php for ($i = 0; $i < (int) $room['capacity']; $i++): $m = $occupied[$i] ?? null; $want = $slotRoles[$i]; ?>
+        <?php if ($i===0 || ($troops && $i%5===0)): $troop=intdiv($i,5)+1; ?>
+          <?php if ($i>0): ?></ol><?php if ($isAbyss): ?></section><?php endif; ?><?php endif; ?>
+          <?php if ($isAbyss): ?><section class="abyss-group" aria-label="Groupe <?= $troop ?>"><?php endif; ?>
+          <?php if ($troops): $group=array_filter($occupied,fn($p)=>intdiv((int)$p['position'],5)+1===$troop); $composition=role_counts(array_values($group)); ?>
+            <div class="party-head troop-head"><h3><?= $isRaid ? 'Troupe' : 'Groupe' ?> <?= $troop ?> <span class="muted"><?= count($group) ?>/<?= min(5, (int)$room['capacity'] - ($troop-1)*5) ?></span></h3>
+              <?php if ($isAbyss): ?><progress class="abyss-group-progress" max="5" value="<?= count($group) ?>" aria-label="Remplissage du groupe <?= $troop ?>"></progress><?php endif; ?>
+              <span class="muted">Tank <?= $composition['Tank']??0 ?> · Soin <?= $composition['Soin']??0 ?> · DPS <?= $composition['DPS']??0 ?></span>
+              <?php if ($isRaid && empty($leaders[$troop])): ?><span class="badge">Raid Leader à désigner</span><?php endif; ?>
+              <?php if ($assign): ?><form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="troop_leader"><input type="hidden" name="troop" value="<?= $troop ?>"><label>Raid Leader <select name="member_id"><option value="0">Aucun</option><?php foreach ($group as $p): ?><option value="<?= (int)$p['id'] ?>"<?= (int)($leaders[$troop]??0)===(int)$p['id']?' selected':'' ?>><?= e($p['character_name']??$p['pseudo']) ?></option><?php endforeach; ?></select></label> <button class="mini" type="submit">Valider</button></form><?php endif; ?>
+            </div>
+          <?php endif; ?>
+          <ol class="slots">
+        <?php endif; ?>
         <?php if ($m): $off = $want !== null && $want !== $m['role']; ?>
           <li class="slot <?= e(role_class($m['role'])) ?><?= (int) $m['id'] === (int) $me['id'] ? ' is-me' : '' ?><?= $manage ? ' pickable' : '' ?>" data-pos="<?= $i ?>"<?= $manage ? ' data-member="' . (int) $m['id'] . '" draggable="true"' : '' ?>>
             <span class="slot-num" aria-hidden="true"><?= $i + 1 ?></span>
-            <?= class_icon($m['classe'], 52) ?>
+            <?= character_avatar($m,$raidLayout ? 64 : 52) ?>
             <div class="slot-body">
-              <p class="slot-name"><?= e($m['pseudo']) ?><?= (int) $m['id'] === (int) $room['leader_id'] ? ' <span class="badge badge-gold">Chef</span>' : '' ?></p>
-              <p class="slot-sub"><span class="role-tag"><?= e($m['role'] ?? '—') ?></span> <span class="num"><?= e(fmt_gs($m['gs'])) ?></span></p>
+              <p class="slot-name"><?= e($m['character_name']??$m['pseudo']) ?><?= (int) $m['id'] === (int) $room['leader_id'] ? ' <span class="badge badge-gold">Chef</span>' : '' ?><?= $isRaid && $troops && (int)($leaders[intdiv($i,5)+1]??0)===(int)$m['id'] ? ' <span class="badge badge-gold">♛ Raid Leader</span>' : '' ?></p>
+              <p class="slot-sub"><span class="role-tag"><?= $raidLayout ? role_icon($m['role'], 18) : '' ?><?= e($m['role'] ?? '—') ?></span> <span class="num"><?= e(fmt_gs($m['gs'])) ?></span></p>
               <p class="slot-badges"><?= $off ? '<span class="badge badge-danger" title="Cette place demande : ' . e($want) . '">Place ' . e($want) . '</span>' : '' ?><?= (int) $m['late'] ? '<span class="badge badge-aether">Remplaçant</span>' : '' ?><?= member_badges($m) ?></p>
             </div>
             <?php if ($manage && (int) $m['id'] !== (int) $me['id']): ?>
@@ -223,9 +296,12 @@ function render_room_live(array $room, array $me): void
         <?php else: ?>
           <li class="slot slot-empty<?= $want ? ' slot-wants ' . e(role_class($want)) : '' ?>" data-pos="<?= $i ?>">
             <span class="slot-num" aria-hidden="true"><?= $i + 1 ?></span>
+            <?php if ($raidLayout): $watermark = role_icon($want, 112); ?>
+              <?php if ($watermark !== ''): ?><span class="raid-slot-watermark" aria-hidden="true"><?= $watermark ?></span><?php else: ?><span class="raid-slot-symbol" aria-hidden="true">+</span><?php endif; ?>
+            <?php endif; ?>
             <span class="slot-need"><?= $want ? e($want) . ' recherché' : 'Tous rôles' ?></span>
-            <?php if ($check['ok'] && $check['slot'] === 'main' && $check['position'] === $i): ?>
-              <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="join"><button class="slot-join" type="submit"><?= e($check['label']) ?></button></form>
+            <?php if (!empty($joinable[$i])): ?>
+              <button type="button" class="room-character-open" data-character-open="<?= $i ?>" data-role-label="<?= e($want ?? 'Tous rôles') ?>" data-character-ids="<?= e(implode(',', $joinable[$i])) ?>">Choisir un personnage</button>
             <?php endif; ?>
             <?php if ($manage): ?>
               <details class="slot-role">
@@ -233,7 +309,7 @@ function render_room_live(array $room, array $me): void
                 <form method="post" action="<?= $action ?>" class="slot-role-menu"><?= csrf_field() ?><input type="hidden" name="action" value="slot_role"><input type="hidden" name="position" value="<?= $i ?>">
                   <button type="submit" name="role" value=""<?= $want === null ? ' aria-pressed="true"' : '' ?>>Tous rôles</button>
                   <?php foreach (opts('role', $want) as $r): ?>
-                    <button type="submit" name="role" value="<?= e($r) ?>" class="<?= e(role_class($r)) ?>"<?= $want === $r ? ' aria-pressed="true"' : '' ?>><?= e($r) ?></button>
+                    <button type="submit" name="role" value="<?= e($r) ?>" class="<?= e(role_class($r)) ?>"<?= $want === $r ? ' aria-pressed="true"' : '' ?>><?= $raidLayout ? role_icon($r, 18) : '' ?><?= e($r) ?></button>
                   <?php endforeach; ?>
                 </form>
               </details>
@@ -242,6 +318,7 @@ function render_room_live(array $room, array $me): void
         <?php endif; ?>
       <?php endfor; ?>
     </ol>
+    <?php if ($isAbyss): ?></section><?php endif; ?>
   </section>
 
   <div class="room-grid">
@@ -253,9 +330,9 @@ function render_room_live(array $room, array $me): void
         <ol class="reserve-list">
           <?php foreach ($reserve as $m): ?>
             <li class="<?= (int) $m['id'] === (int) $me['id'] ? 'is-me' : '' ?><?= $manage ? ' pickable' : '' ?>"<?= $manage ? ' data-member="' . (int) $m['id'] . '" draggable="true"' : '' ?>>
-              <?= class_icon($m['classe'], 30) ?>
+              <?= character_avatar($m,30) ?>
               <span class="reserve-name"<?= (int) $m['voluntary'] ? ' title="En réserve volontairement : ne monte pas automatiquement"' : '' ?>><?= e($m['pseudo']) ?></span>
-              <span class="role-tag <?= e(role_class($m['role'])) ?>"><?= e($m['role'] ?? '—') ?></span>
+              <span class="role-tag <?= e(role_class($m['role'])) ?>"><?= $raidLayout ? role_icon($m['role'], 18) : '' ?><?= e($m['role'] ?? '—') ?></span>
               <span class="num"><?= e(fmt_gs($m['gs'])) ?></span>
               <?php if ($manage): ?>
                 <span class="reserve-actions">
@@ -274,7 +351,8 @@ function render_room_live(array $room, array $me): void
     </section>
 
     <aside class="side">
-      <section class="me-box">
+      <section class="me-box" id="character-join">
+        <?php if ($raidLayout): ?><h2>Ma participation</h2><?php endif; ?>
         <?php if ($mine): $active = $room['status'] === 'active'; ?>
           <?php if ($mine['slot'] === 'main'): ?>
             <p>Tu es dans le groupe.</p>
@@ -295,13 +373,13 @@ function render_room_live(array $room, array $me): void
             <?php endif; ?>
           <?php endif; ?>
           <?php if ($active): ?>
+            <?php if (!$room['starts_at'] || (int)$room['starts_at']>time()): ?><form method="post" action="<?= $action ?>"><?= csrf_field() ?><?= character_select($me,(int)$mine['character_id'],array_keys(array_filter(character_choices($me),fn($c)=>!room_raid_eligibility($room,(int)$me['id'],(int)$c['character_id'])))) ?><button class="btn btn-ghost" name="action" value="change_character">Changer de personnage</button></form><?php endif; ?>
             <form method="post" action="<?= $action ?>" data-confirm="Quitter la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="leave"><button class="btn btn-ghost" type="submit">Quitter la salle</button></form>
           <?php endif; ?>
         <?php elseif ($check['ok']): ?>
           <?php if (!empty($check['note'])): ?><p class="muted small"><?= e($check['note']) ?></p><?php endif; ?>
-          <?= join_form($room, $check) ?>
+          <form method="post" action="<?= $action ?>"><?= csrf_field() ?><?= character_select($me,null,array_keys($choices)) ?><button class="btn btn-gold" name="action" value="join">Rejoindre la salle</button><button class="btn btn-ghost" name="action" value="join_reserve">M’inscrire en réserve</button></form>
           <?php if (!empty($check['can_reserve'])): ?>
-            <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="join_reserve"><button class="btn btn-ghost" type="submit">M'inscrire en réserve</button></form>
             <p class="muted small">En réserve, tu ne prends pas de place : le chef te fait monter s'il a besoin de toi.</p>
           <?php endif; ?>
         <?php else: ?>
@@ -318,22 +396,55 @@ function render_room_live(array $room, array $me): void
           </div>
           <?php if (room_is_raid($room)): ?>
           <div class="manage-row">
-            <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="extend"><input type="hidden" name="minutes" value="30"><button class="btn btn-ghost" type="submit"><?= $phase === 'open' ? 'Prolonger de 30 min' : 'Rouvrir 30 min' ?></button></form>
+            <form<?= $phase !== 'open' ? ' class="span-2"' : '' ?> method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="extend"><input type="hidden" name="minutes" value="30"><button class="btn btn-ghost" type="submit"><?= $phase === 'open' ? 'Prolonger de 30 min' : 'Rouvrir 30 min' ?></button></form>
             <?php if ($phase === 'open'): ?>
               <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="close_join"><button class="btn btn-ghost" type="submit">Clore les inscriptions</button></form>
             <?php endif; ?>
           </div>
           <div class="manage-row">
-            <form class="span-2" method="post" action="<?= $action ?>" data-confirm="Marquer le clear ? Les titulaires seront notés « clear cette semaine »."><?= csrf_field() ?><input type="hidden" name="action" value="finish"><input type="hidden" name="cleared" value="1"><button class="btn btn-gold" type="submit">Clear réussi</button></form>
-            <form method="post" action="<?= $action ?>" data-confirm="Terminer la salle sans clear ?"><?= csrf_field() ?><input type="hidden" name="action" value="finish"><input type="hidden" name="cleared" value="0"><button class="btn btn-ghost" type="submit">Finir sans clear</button></form>
-            <form method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit">Annuler</button></form>
+            <form class="span-2" method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit">Annuler</button></form>
           </div>
           <?php else: ?>
           <div class="manage-row">
-            <form method="post" action="<?= $action ?>" data-confirm="Terminer le donjon ?"><?= csrf_field() ?><input type="hidden" name="action" value="finish"><input type="hidden" name="cleared" value="0"><button class="btn btn-gold" type="submit">Terminer</button></form>
+            <form method="post" action="<?= $action ?>" data-confirm="Terminer la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="finish"><input type="hidden" name="cleared" value="0"><button class="btn btn-gold" type="submit"><?= $room['kind'] === 'abyss' ? 'Terminer la sortie' : 'Terminer le donjon' ?></button></form>
             <form method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit">Annuler</button></form>
           </div>
           <?php endif; ?>
+          <?php if (can_finish_raid($room,$me)): ?><button class="btn btn-gold raid-finish-button" type="button" data-raid-finish-open>Terminer le raid</button><?php endif; ?>
+        </section>
+      <?php endif; ?>
+
+      <?php if (can_finish_raid($room,$me)): ?>
+        <?php if (!$manage): ?><section class="manage"><button class="btn btn-gold raid-finish-button" type="button" data-raid-finish-open>Terminer le raid</button></section><?php endif; ?>
+        <dialog class="raid-finish-dialog" aria-labelledby="raid-finish-title">
+          <div class="raid-dialog-head"><h2 id="raid-finish-title">Terminer le raid</h2><button type="button" class="btn btn-ghost" data-raid-finish-close aria-label="Fermer">×</button></div>
+          <form method="post" action="<?= $action ?>" data-confirm="Confirmer le résultat du raid ? Cette action clôture la salle.">
+            <?= csrf_field() ?><input type="hidden" name="action" value="finish">
+            <p>Le contenu a-t-il été clear ?</p>
+            <label><input type="radio" name="cleared" value="1" required> Oui</label>
+            <label><input type="radio" name="cleared" value="0" required> Non</label>
+            <div data-raid-finish-participants>
+            <p class="muted small">En cas de clear, confirme les personnages présents. Les réservistes sont exclus.</p>
+            <?php foreach ($members as $participant): if ($participant['slot'] !== 'main') continue; ?>
+              <p><label><input type="checkbox" name="participants[]" value="<?= e($participant['id'].':'.$participant['character_id']) ?>" checked> <?= e($participant['character_name']??$participant['pseudo']) ?></label></p>
+            <?php endforeach; ?>
+            </div>
+            <button class="btn btn-gold" type="submit">Confirmer la fin du raid</button>
+          </form>
+        </dialog>
+      <?php endif; ?>
+
+      <?php if (is_officer($me)): ?>
+        <section class="manage">
+          <h2>Administration</h2>
+          <p class="muted small">La suppression efface la salle, ses inscriptions et son journal. Les clears et la progression sont conservés.</p>
+          <div class="manage-row">
+            <form class="span-2" method="post" action="<?= $action ?>" data-confirm="Supprimer définitivement cette salle ? Cette action est irréversible.">
+              <?= csrf_field() ?>
+              <input type="hidden" name="action" value="delete">
+              <button class="btn btn-danger" type="submit">Supprimer définitivement la salle</button>
+            </form>
+          </div>
         </section>
       <?php endif; ?>
 
@@ -347,5 +458,26 @@ function render_room_live(array $room, array $me): void
       </section>
     </aside>
   </div>
+  <?php if ($joinable): ?>
+    <dialog class="raid-finish-dialog room-character-dialog" aria-labelledby="room-character-title">
+      <div class="raid-dialog-head"><h2 id="room-character-title">Choisir un personnage</h2><button type="button" class="btn btn-ghost" data-character-close aria-label="Fermer">×</button></div>
+      <p class="muted" data-character-context></p>
+      <form method="post" action="<?= $action ?>" data-character-form>
+        <?= csrf_field() ?><input type="hidden" name="action" value="join"><input type="hidden" name="position" value="">
+        <div class="room-character-list">
+          <?php foreach ($choices as $id => $eligibility): $c = $characters[$id]; ?>
+            <label class="room-character-card" data-character-card="<?= (int)$id ?>" hidden>
+              <input type="radio" name="character_id" value="<?= (int)$id ?>" required disabled>
+              <?= character_avatar($c, 64) ?>
+              <span class="room-character-info"><small><?= $id === 0 ? 'Personnage principal' : 'Personnage secondaire' ?></small><strong><?= e($c['character_name']) ?></strong><span><?= e($c['classe'] ?? '—') ?> · Niveau <?= e($c['aion_level'] ?? '—') ?></span><span class="<?= e(role_class($c['role'] ?? '')) ?>"><?= e($c['role'] ?? '—') ?></span><small>GS <?= e(fmt_gs($c['gs'] ?? null)) ?> · CP <?= e(fmt_cp($c['cp'] ?? null)) ?></small></span>
+            </label>
+          <?php endforeach; ?>
+        </div>
+        <p data-character-error role="alert" hidden></p>
+        <div class="room-character-actions"><button type="button" class="btn btn-ghost" data-character-close>Annuler</button><button type="submit" class="btn btn-gold">Confirmer l’inscription</button></div>
+      </form>
+    </dialog>
+  <?php endif; ?>
+  <?php if ($raidLayout): ?></div><?php endif; ?>
     <?php
 }

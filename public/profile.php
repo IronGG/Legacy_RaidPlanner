@@ -2,9 +2,10 @@
 require __DIR__ . '/../src/bootstrap.php';
 $me = require_login();
 $isOfficer = is_officer($me);
+$settings = defined("ACCOUNT_SETTINGS");
 
-// Un officier peut modifier n'importe quel membre via ?id= ; un raid lead peut le consulter sans rien modifier.
-$id = (int) ($_GET['id'] ?? $me['id']);
+// Un officier peut modifier un compte de rang inférieur ; un raid lead peut le consulter sans rien modifier.
+$id = $settings ? (int) $me['id'] : (int) ($_GET['id'] ?? $me['id']);
 if ($id !== (int) $me['id'] && !can_lead($me)) {
     redirect('profile.php');
 }
@@ -14,16 +15,140 @@ if (!$m) {
     redirect('members.php');
 }
 $self = (int) $m['id'] === (int) $me['id'];
-$selfUrl = 'profile.php' . ($self ? '' : '?id=' . (int) $m['id']);
-$readOnly = !$self && !$isOfficer; // raid lead sur le profil d'un autre
+$selfUrl = $settings ? 'account_settings.php' : 'profile.php' . ($self ? '' : '?id=' . (int) $m['id']);
+$readOnly = !$self && !can_act_on($me, $m);
 $errors = [];
+$passwordNotice = null;
+if ($self && !is_post()) {
+    $passwordNotice = $_SESSION['password_notice'] ?? null;
+    unset($_SESSION['password_notice']);
+}
 
 if (is_post() && $readOnly) {
-    flash('error', 'Seuls les officiers peuvent modifier le profil d\'un autre membre.');
+    flash('error', 'Modification réservée à un officier de rang supérieur.');
     redirect($selfUrl);
 }
 
-// Nommer un autre admin depuis son profil (confirmé dans le navigateur). Les admins actuels gardent leur rang.
+
+if (is_post() && in_array($_POST['form'] ?? '', ['avatar_upload','avatar_remove'], true)) {
+    if (!$self) { http_response_code(403); exit; }
+    try {
+        account_avatar_change((int)$me['id'], $_POST['form'] === 'avatar_remove' ? null : ($_FILES['avatar'] ?? []));
+        flash('ok','Avatar mis à jour.');
+    } catch (UserError $e) { flash('error',$e->getMessage()); }
+    redirect($selfUrl);
+}
+
+if (is_post() && ($_POST['form'] ?? '') === 'hero_role') {
+    $cid=(int)($_POST['character_id']??0);
+    $target=$cid===-1?$m:q('SELECT * FROM member_characters WHERE id=? AND member_id=?',[$cid,$id])->fetch();
+    if (!$target || $cid===0) { flash('error','Personnage introuvable.'); redirect($selfUrl); }
+    $role=in_choice('character_role',opts('role',$target['role']));
+    if ($role === null) { flash('error','Rôle invalide.'); redirect($selfUrl); }
+    if ($cid===-1) q('UPDATE members SET role=?,verifie=?,updated_at=? WHERE id=?',[$role,$isOfficer?$m['verifie']:0,time(),$id]);
+    else q('UPDATE member_characters SET role=? WHERE id=? AND member_id=?',[$role,$cid,$id]);
+    flash('ok','Rôle enregistré.'); redirect($selfUrl);
+}
+require __DIR__.'/../src/raid_progress.php';
+$maxExtras = 4;
+// Recherche et liaison des personnages secondaires.
+if (is_post() && in_array($_POST['form'] ?? '', ['alt_search','alt_link','alt_refresh'], true)) {
+    $action = $_POST['form'];
+    $cid = (int) ($_POST['character_id'] ?? 0);
+    try {
+        if ($cid < -1) throw new AionError('Personnage invalide.');
+        if ($cid === 0 && $action !== 'alt_refresh' && (int) q('SELECT COUNT(*) FROM member_characters WHERE member_id=?', [$id])->fetchColumn() >= $maxExtras) {
+            unset($_SESSION['alt_search'][$id]);
+            throw new AionError('Limite de 4 personnages secondaires atteinte.');
+        }
+        if (!aion_enabled()) throw new AionError('Synchronisation AION désactivée.');
+        $main = $cid === -1;
+        $old = $cid > 0 ? q('SELECT * FROM member_characters WHERE id=? AND member_id=?', [$cid,$id])->fetch() : null;
+        if ($cid > 0 && !$old) throw new AionError('Personnage introuvable.');
+        if ($action === 'alt_search') {
+            unset($_SESSION['alt_search'][$id]);
+            $name = in_str('alt_name',20);
+            if (!preg_match('/^[\p{L}\p{N}_-]{2,20}$/u',$name)) throw new AionError('Nom invalide.');
+            $rows = aion_search($name);
+            $_SESSION['alt_search'][$id] = ['rows'=>$rows,'cid'=>$cid];
+            if (!$rows) flash('warn','Aucun personnage trouvé.');
+        } else {
+            $pending = $_SESSION['alt_search'][$id] ?? [];
+            $key = $action === 'alt_refresh' ? (($main ? $m : $old)['aion_char_id'] ?? '') : (string) ($_POST['alt_key'] ?? '');
+            if ($action === 'alt_link' && (($pending['cid'] ?? -1) !== $cid || !in_array($key,array_column($pending['rows'] ?? [],'id'),true))) throw new AionError('Relance la recherche.');
+            if (!$key) throw new AionError('Personnage non lié.');
+            $info = aion_info($key);
+            if (!$info || !$info['name']) throw new AionError('Fiche indisponible.');
+            if (!$main && empty($m['character_removed']) && ($key === ($m['aion_char_id'] ?? '') || aion_fold($info['name']) === aion_fold(aion_char_name($m)))) throw new AionError('Ce personnage est déjà ton principal.');
+            foreach (q('SELECT * FROM member_characters WHERE member_id=? AND id<>?',[$id,$cid])->fetchAll() as $other) {
+                if ($key === ($other['aion_char_id'] ?? '') || aion_fold($info['name']) === aion_fold($other['name'])) throw new AionError('Ce personnage existe déjà.');
+            }
+            if ($key === (($main ? $m : $old)['aion_char_id'] ?? null)) { foreach (['gs'=>'gs','cp'=>'cp','avatar'=>'aion_avatar'] as $k=>$col) $info[$k] ??= ($main ? $m : $old)[$col] ?? null; }
+            $class = in_array($info['class'],opts('classe',null,true),true) ? $info['class'] : ($old['classe'] ?? 'Autre');
+            $v = [$info['name'],$class,$info['gs'],$info['cp'],$key,$info['avatar'],$info['level'],$info['legion'],time()];
+            if ($main) {
+                $perso = mb_strtolower($info['name']) === mb_strtolower($m['pseudo']) ? null : $info['name'];
+                $changed = $key !== ($m['aion_char_id'] ?? '');
+                q("UPDATE members SET perso=?,classe=?,gs=?,cp=?,aion_char_id=?,aion_avatar=?,aion_level=?,aion_legion=?,synced_at=?,sync_tried_at=?,sync_status='ok',sync_message=NULL,character_removed=0,verifie=?,updated_at=? WHERE id=?", [$perso,$class,$info['gs'],$info['cp'],$key,$info['avatar'],$info['level'],$info['legion'],time(),time(),$changed ? 0 : $m['verifie'],time(),$id]);
+            } elseif ($cid) q('UPDATE member_characters SET name=?,classe=?,gs=?,cp=?,aion_char_id=?,aion_avatar=?,aion_level=?,aion_legion=?,synced_at=? WHERE id=? AND member_id=?',[...$v,$cid,$id]);
+            else {
+                // Insertion conditionnelle atomique pour respecter la limite même en cas de requêtes simultanées.
+                $insert = q('INSERT INTO member_characters(name,classe,gs,cp,aion_char_id,aion_avatar,aion_level,aion_legion,synced_at,member_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM member_characters WHERE member_id=?) < ?',[...$v,$id,$id,$maxExtras]);
+                if ($insert->rowCount() !== 1) {
+                    unset($_SESSION['alt_search'][$id]);
+                    throw new AionError('Limite de 4 personnages secondaires atteinte.');
+                }
+            }
+            unset($_SESSION['alt_search'][$id]);
+            flash('ok','Personnage synchronisé.');
+        }
+    } catch (AionError $e) { flash('error',$e->getMessage()); }
+    redirect($selfUrl);
+}
+
+if (is_post() && in_array($_POST['form'] ?? '', ['character_save','character_delete','character_remove_main'], true)) {
+    $action = $_POST['form'];
+    $cid = (int) ($_POST['character_id'] ?? 0);
+    if (in_array($action,['character_remove_main','character_delete'],true)) {
+        $ref=$action==='character_remove_main'?0:$cid;
+        if(q("SELECT 1 FROM room_members rm JOIN rooms r ON r.id=rm.room_id WHERE rm.member_id=? AND rm.character_id=? AND r.status='active' UNION ALL SELECT 1 FROM war_signups WHERE member_id=? AND character_id=? LIMIT 1",[$id,$ref,$id,$ref])->fetchColumn()) {flash('error','Ce personnage est inscrit à une salle active ou une war.');redirect($selfUrl);}
+    }
+    if ($action === 'character_remove_main') {
+
+        q("UPDATE members SET character_removed=1, perso=NULL, aion_char_id=NULL, aion_avatar=NULL, aion_level=NULL, aion_legion=NULL, synced_at=NULL, sync_status=NULL, sync_message=NULL, sync_tried_at=NULL, classe='Autre', role=NULL, gs=NULL, cp=NULL, verifie=0, updated_at=? WHERE id=?", [time(), $id]);
+    } elseif ($action === 'character_delete') {
+        if ($cid <= 0 || !q('SELECT 1 FROM member_characters WHERE id=? AND member_id=?', [$cid,$id])->fetchColumn()) { flash('error','Personnage introuvable.'); redirect($selfUrl); }
+        q('DELETE FROM member_characters WHERE id=? AND member_id=?', [$cid,$id]);
+    } else {
+        $existing = $cid ? q('SELECT * FROM member_characters WHERE id=? AND member_id=?',[$cid,$id])->fetch() : null;
+        if ($cid && !$existing) { flash('error','Personnage introuvable.'); redirect($selfUrl); }
+        if (!$existing) { flash('error','Utilise la recherche AION 2.'); redirect($selfUrl); }
+        q('UPDATE member_characters SET role=? WHERE id=? AND member_id=?',[in_choice('character_role',opts('role',$existing['role'])),$cid,$id]);
+    }
+    if(in_array($action,['character_remove_main','character_delete'],true)) {
+        q('DELETE FROM raid_difficulty_clears WHERE member_id=? AND character_id=?',[$id,$ref]);
+        q('DELETE FROM raid_weekly_signups WHERE member_id=? AND character_id=?',[$id,$ref]);
+        q('UPDATE raid_progress SET clear_semaine=0 WHERE member_id=? AND character_id=?',[$id,$ref]);
+    }
+    flash('ok','Fiche personnage mise à jour.'); redirect($selfUrl);
+}
+
+if (is_post() && ($_POST['form'] ?? '') === 'account_permissions') {
+    if (!can_act_on($me, $m)) { http_response_code(403); exit('Modification des permissions non autorisée.'); }
+    $new=['verifie'=>in_bool('verifie'),'updated_at'=>time()];
+    $rank=in_str('rank',20);
+    if ($rank!=='' && can_act_on($me,$m)) {
+        if (!in_array($rank,['member','raid_lead','officer','leader'],true) || (in_array($rank,['officer','leader'],true)&&!can_grant_officer($me,$m)) || ($rank==='leader'&&!$m['password_hash'])) {flash('error','Rang non autorisé.');redirect($selfUrl);}
+        $new['is_raid_lead']=$rank==='raid_lead'?1:0;
+        if(can_grant_officer($me,$m)) $new['is_officer']=in_array($rank,['officer','leader'],true)?1:0;
+        if($rank==='leader') $new['is_leader']=1;
+    }
+    $set=implode(', ',array_map(fn($k)=>"$k = ?",array_keys($new)));
+    q("UPDATE members SET $set WHERE id = ?",[...array_values($new),$id]);
+    flash('ok','Permissions enregistrées.');redirect($selfUrl);
+}
+
+// Nommer un autre admin depuis son profil
 if (is_post() && ($_POST['form'] ?? '') === 'make_leader' && !$self) {
     if (!is_leader($me)) {
         flash('error', 'Seul un admin peut nommer un autre admin.');
@@ -36,18 +161,25 @@ if (is_post() && ($_POST['form'] ?? '') === 'make_leader' && !$self) {
     redirect($selfUrl);
 }
 
-if (is_post() && ($_POST['form'] ?? '') === 'delete' && $isOfficer && !$self) {
-    if (!can_act_on($me, $m)) {
-        flash('error', is_leader($m) ? 'Un admin ne peut pas être retiré de la légion depuis le site.'
-            : 'Seul un admin peut retirer un officier de la légion.');
-        redirect($selfUrl);
+if (is_post() && ($_POST['form'] ?? '') === 'delete') {
+    require_once __DIR__.'/../src/account_delete.php';
+    try {
+        if ($self && rate_limited()) throw new UserError('Trop de tentatives. Réessaie plus tard.');
+        delete_account((int)$me['id'], $id, (string)($_POST['delete_password'] ?? ''), (string)($_POST['delete_confirmation'] ?? ''));
+    } catch (UserError $ex) {
+        if ($self && $ex->getMessage()==='Mot de passe incorrect.') record_failed_attempt();
+        flash('error', $ex->getMessage()); redirect($selfUrl);
+    } catch (Throwable $ex) {
+        error_log('Legacy account deletion failed: '.$ex->getMessage());
+        flash('error','La suppression a échoué. Aucune modification enregistrée.'); redirect($selfUrl);
     }
-    q('DELETE FROM members WHERE id = ?', [$m['id']]);
-    flash('ok', $m['pseudo'] . ' a été retiré de la légion.');
-    redirect('members.php');
+    if ($self) {
+        $_SESSION=[]; session_regenerate_id(true); session_destroy(); redirect('login.php');
+    }
+    flash('ok','Compte supprimé.'); redirect('members.php');
 }
 
-// Compte Discord lié (bot des wars) : un officier le corrige, sur un rang inférieur au sien
+// Compte Discord lié
 if (is_post() && ($_POST['form'] ?? '') === 'discord' && !$self) {
     try {
         if (!can_act_on($me, $m)) throw new DiscordError('Seul un rang supérieur au sien peut changer le compte Discord de ce membre.');
@@ -59,18 +191,34 @@ if (is_post() && ($_POST['form'] ?? '') === 'discord' && !$self) {
 }
 
 if (is_post() && ($_POST['form'] ?? '') === 'password' && $self) {
-    $new = (string) ($_POST['new_password'] ?? '');
-    if (!pw_verify((string) ($_POST['current_password'] ?? ''), (string) $m['password_hash'])) $errors[] = 'Mot de passe actuel incorrect.';
-    elseif ($err = validate_password($new)) $errors[] = $err;
-    else {
-        q('UPDATE members SET password_hash = ?, updated_at = ? WHERE id = ?', [pw_hash($new), time(), $m['id']]);
-        login_member(member_by_id((int) $m['id'])); // garde cette session, invalide les autres
-        flash('ok', 'Mot de passe changé.');
-        redirect($selfUrl);
+    $current = $_POST['current_password'] ?? null;
+    $new = $_POST['new_password'] ?? null;
+    $confirm = $_POST['confirm_password'] ?? null;
+    $error = null;
+    if (!is_string($current) || !is_string($new) || !is_string($confirm)) {
+        $error = 'Formulaire invalide.';
+    } elseif (!pw_verify($current, (string) $m['password_hash'])) {
+        $error = 'Mot de passe actuel incorrect.';
+    } elseif ($new !== $confirm) {
+        $error = 'Les nouveaux mots de passe ne correspondent pas.';
+    } elseif ($err = validate_password($new)) {
+        $error = $err;
+    } else {
+        $hash = pw_hash($new);
+        $updated = q('UPDATE members SET password_hash = ?, updated_at = ? WHERE id = ? AND password_hash = ?', [$hash, time(), $m['id'], $m['password_hash']]);
+        if ($updated->rowCount() !== 1) {
+            $error = 'Le compte a changé entre-temps. Réessaie.';
+        } else {
+            login_member(member_by_id((int) $m['id']));
+        }
     }
+    $_SESSION['password_notice'] = $error === null
+        ? ['ok', 'Mot de passe modifié avec succès.']
+        : ['error', $error];
+    redirect($selfUrl);
 }
 
-// Lier le personnage en jeu et relire sa fiche officielle (GS, CP, classe)
+// Lier le personnage en jeu et relire sa fiche officielle (GS, CP, classe, portrait)
 if (is_post() && ($_POST['form'] ?? '') === 'sync' && aion_enabled()) {
     $perso = in_str('perso', 40);
     if ($perso !== '' && !preg_match('/^[\p{L}\p{N}_\-]{2,20}$/u', $perso)) {
@@ -83,8 +231,9 @@ if (is_post() && ($_POST['form'] ?? '') === 'sync' && aion_enabled()) {
         redirect($selfUrl);
     }
     if ($persoValue !== $m['perso']) {
-        q('UPDATE members SET perso = ?, aion_char_id = NULL, updated_at = ? WHERE id = ?', [$persoValue, time(), $m['id']]);
+        q('UPDATE members SET perso = ?, aion_char_id = NULL, verifie = 0, updated_at = ? WHERE id = ?', [$persoValue, time(), $m['id']]);
     }
+    q('UPDATE members SET character_removed=0 WHERE id=?', [$id]);
     $r = aion_sync_member(member_by_id((int) $m['id']));
     flash(match ($r['status']) { 'ok' => 'ok', 'not_found' => 'warn', default => 'error' }, ($r['status'] === 'ok' ? 'Fiche officielle lue. ' : '') . $r['message']);
     if (!empty($r['candidates'])) {
@@ -93,227 +242,169 @@ if (is_post() && ($_POST['form'] ?? '') === 'sync' && aion_enabled()) {
     redirect($selfUrl);
 }
 
-// GS, CP et classe lus en jeu : plus modifiables à la main tant que la fiche officielle est liée
 $synced = aion_enabled() && ($m['sync_status'] ?? '') === 'ok';
 
-if (is_post() && ($_POST['form'] ?? '') === 'profile') {
-    $cpRaw = in_str('cp', 20);
-    $new = [
-        'classe'          => in_choice('classe', opts('classe', $m['classe']), 'Autre'),
-        'role'            => in_choice('role', opts('role', $m['role'])),
-        'gs'              => in_int('gs', 0, 99999),
-        'cp'              => $cpRaw === '' ? null : parse_cp($cpRaw),
-        'connaissance'    => in_choice('connaissance', opts('connaissance', $m['connaissance'])),
-        'meilleure_etape' => in_choice('meilleure_etape', opts('etape', $m['meilleure_etape'])),
-        'objectif'        => in_choice('objectif', opts('objectif', $m['objectif'])),
-        'jours'           => implode(',', array_values(array_intersect(DAYS, (array) ($_POST['jours'] ?? [])))),
-        'creneau'         => in_str('creneau', 120) ?: null,
-        'helper'          => in_bool('helper'),
-        'inscription'     => in_choice('inscription', INSCRIPTION, 'À confirmer'),
-        'clear_semaine'   => in_bool('clear_semaine'),
-        'notes'           => in_str('notes', 600) ?: null,
-    ];
-    if ($synced) {
-        unset($new['classe'], $new['gs'], $new['cp']);
-    } elseif ($cpRaw !== '' && $new['cp'] === null) {
-        $errors[] = 'CP non reconnu : écris par exemple 174k, 190,5k ou 190500.';
-    }
-
-    $new['shot_caller'] = in_bool('shot_caller'); // choix du joueur, comme helper
-    if ($isOfficer) {
-        $new['verifie'] = in_bool('verifie');
-        // Jamais ses propres permissions. Raid lead : sur un rang inférieur au sien. Officier : un admin.
-        // Une case non modifiable n'est pas envoyée par le navigateur : on ne touche alors pas à la colonne.
-        if (can_act_on($me, $m)) {
-            $new['is_raid_lead'] = in_bool('is_raid_lead');
-        }
-        if (can_grant_officer($me, $m)) {
-            $new['is_officer'] = in_bool('is_officer');
-        }
-    } else {
-        // Comme la colonne « Vérifié » de l'Excel : changer ses stats demande une nouvelle vérification.
-        foreach (['classe', 'role', 'gs', 'cp', 'connaissance', 'meilleure_etape'] as $k) {
-            if (array_key_exists($k, $new) && (string) $new[$k] !== (string) $m[$k]) {
-                $new['verifie'] = 0;
-                break;
-            }
-        }
-    }
-
-    if (!$errors) {
-        $new['updated_at'] = time();
-        $set = implode(', ', array_map(fn($k) => "$k = ?", array_keys($new)));
-        q("UPDATE members SET $set WHERE id = ?", [...array_values($new), $m['id']]);
-        flash('ok', $self ? 'Profil enregistré.' : 'Profil de ' . $m['pseudo'] . ' enregistré.');
-        redirect($selfUrl);
-    }
-    $m = array_merge($m, $new);
+$activeDays = member_days($m);
+$roleOptions = opts('role', $m['role']);
+$currentRole = $m['role'] ?: ($roleOptions[0] ?? 'Tank');
+$charName = aion_enabled() ? aion_char_name($m) : $m['pseudo'];
+$avatarUrl = trim((string) ($m['aion_avatar'] ?? ''));
+$cands = aion_enabled() ? ($_SESSION['aion_candidates'][(int) $m['id']] ?? []) : [];
+if (aion_enabled()) {
+    unset($_SESSION['aion_candidates'][(int) $m['id']]);
 }
 
-page_header($self ? 'Mon profil' : $m['pseudo'], $self ? 'profile' : 'members');
+page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['pseudo']), $settings ? 'settings' : ($self ? 'profile' : 'members'));
 ?>
-<?php if (!$self): ?><p class="back"><a href="members.php">Membres</a></p><?php endif; ?>
-<div class="profile-head">
-  <?= class_icon($m['classe'], 64) ?>
-  <div>
-    <h1><?= e($m['pseudo']) ?></h1>
-    <p class="meta"><span><?= e($m['classe']) ?></span><?= $m['role'] ? '<span>' . e($m['role']) . '</span>' : '' ?>
-      <span><?= (int) $m['verifie'] ? 'Infos vérifiées par un officier' : 'Infos pas encore vérifiées' ?></span></p>
-  </div>
-</div>
-<?php foreach ($errors as $err): ?><p class="flash flash-error"><?= e($err) ?></p><?php endforeach; ?>
 
-<?php if (aion_enabled()):
-    $cands = $_SESSION['aion_candidates'][(int) $m['id']] ?? [];
-    unset($_SESSION['aion_candidates'][(int) $m['id']]); ?>
-  <section class="panel game-link">
-    <h2>Personnage en jeu</h2>
-    <?php if ($synced): ?>
-      <p class="meta game-line"><span><strong><?= e(aion_char_name($m)) ?></strong></span><span><?= e($m['classe']) ?> niveau <?= (int) $m['aion_level'] ?></span>
-        <span>Serveur <?= e(cfg('aion_server_name')) ?></span><span>Légion <?= e($m['aion_legion'] ?: 'aucune') ?></span></p>
-      <p class="game-stats"><span>GS <b><?= e(fmt_gs($m['gs'])) ?></b></span><span>CP <b><?= e(fmt_cp($m['cp'])) ?></b></span></p>
-      <?php if ($links = armory_links_html($m, 'armory armory-big')): ?><div class="armory-line"><span class="armory-label">Équipement détaillé</span><?= $links ?></div><?php endif; ?>
-      <p class="muted small">Lu sur le site officiel d'AION 2 <?= e(fmt_ago($m['synced_at'])) ?>, relu automatiquement toutes les <?= (int) cfg('aion_refresh_hours') ?> h.</p>
-      <?php if (aion_legion_mismatch($m)): ?><p class="flash flash-warn">En jeu, ce personnage n'est pas dans la légion <?= e(cfg('aion_legion')) ?>.</p><?php endif; ?>
-    <?php elseif (($m['sync_status'] ?? '') === 'not_found'): ?>
-      <p>Aucun personnage « <?= e(aion_char_name($m)) ?> » trouvé sur <?= e(cfg('aion_server_name')) ?>. Indique le nom exact de ton personnage en jeu.</p>
-    <?php elseif (($m['sync_status'] ?? '') === 'error'): ?>
-      <p>La dernière lecture a échoué : <?= e($m['sync_message']) ?> Nouvel essai automatique plus tard.</p>
-    <?php else: ?>
-      <p class="muted">Ton GS et ton CP seront lus sur le site officiel d'AION 2 à partir du nom de ton personnage.</p>
-    <?php endif; ?>
-    <?php if ($cands && !$readOnly): ?>
-      <p>Personnages proches sur <?= e(cfg('aion_server_name')) ?> :</p>
-      <ul class="cands">
-        <?php foreach ($cands as $c): ?>
-          <li><form method="post" action="<?= e($selfUrl) ?>"><?= csrf_field() ?><input type="hidden" name="form" value="sync"><input type="hidden" name="perso" value="<?= e($c['name']) ?>">
-            <button class="mini" type="submit">C'est moi</button></form><span><?= e($c['name']) ?></span><span class="muted small">niveau <?= (int) $c['level'] ?></span></li>
-        <?php endforeach; ?>
-      </ul>
-    <?php endif; ?>
-    <?php if (!$readOnly): ?>
-    <form method="post" action="<?= e($selfUrl) ?>" class="game-form">
-      <?= csrf_field() ?><input type="hidden" name="form" value="sync">
-      <label for="f-perso">Nom du personnage sur <?= e(cfg('aion_server_name')) ?></label>
-      <div class="inline-row">
-        <input id="f-perso" name="perso" value="<?= e(aion_char_name($m)) ?>" maxlength="20" autocomplete="off">
-        <button class="btn btn-ghost" type="submit"><?= $synced ? 'Relire maintenant' : 'Lier mon personnage' ?></button>
-      </div>
-    </form>
-    <?php endif; ?>
-  </section>
+
+
+<?php if (!$self): ?>
+  <p class="back"><a href="members.php">← Retour aux membres</a></p>
 <?php endif; ?>
 
-<?php if ($readOnly): ?><p class="flash flash-warn">Lecture seule : seuls les officiers peuvent modifier le profil d'un autre membre.</p><?php endif; ?>
-<form method="post" class="form" action="<?= e($selfUrl) ?>">
-  <?= csrf_field() ?><input type="hidden" name="form" value="profile">
-  <fieldset class="form-lock"<?= $readOnly ? ' disabled' : '' ?>>
-  <?php if ($synced): ?>
-    <div class="field"><p class="field-label">Classe <span class="opt">lue en jeu</span></p><p class="locked"><?= class_icon($m['classe'], 40) ?><span><?= e($m['classe']) ?></span></p></div>
-  <?php else: ?>
-    <fieldset class="field"><legend>Classe</legend><?= class_picker('classe', $m['classe']) ?></fieldset>
-  <?php endif; ?>
-  <fieldset class="field"><legend>Rôle</legend><?= chip_group('role', opts('role', $m['role']), $m['role']) ?></fieldset>
-  <div class="field-row">
-    <?php if ($synced): ?>
-      <div class="field"><label for="f-gs">GS <span class="opt">lu en jeu</span></label><input id="f-gs" value="<?= e(fmt_gs($m['gs'])) ?>" readonly></div>
-      <div class="field"><label for="f-cp">CP <span class="opt">lu en jeu</span></label><input id="f-cp" value="<?= e(fmt_cp($m['cp'])) ?>" readonly></div>
-    <?php else: ?>
-      <div class="field"><label for="f-gs">GS</label><input id="f-gs" name="gs" inputmode="numeric" value="<?= e($m['gs']) ?>" placeholder="2984"></div>
-      <div class="field"><label for="f-cp">CP</label><input id="f-cp" name="cp" value="<?= e($m['cp'] !== null ? fmt_cp($m['cp']) : '') ?>" placeholder="174k"></div>
-    <?php endif; ?>
-    <div class="field"><label for="f-connaissance">Connaissance du raid</label><?= select_field('connaissance', opts('connaissance', $m['connaissance']), $m['connaissance'], '—') ?></div>
-  </div>
-  <div class="field-row">
-    <div class="field"><label for="f-meilleure_etape">Meilleure étape</label><?= select_field('meilleure_etape', opts('etape', $m['meilleure_etape']), $m['meilleure_etape'], '—') ?></div>
-    <div class="field"><label for="f-objectif">Objectif</label><?= select_field('objectif', opts('objectif', $m['objectif']), $m['objectif'], '—') ?></div>
-  </div>
-  <fieldset class="field"><legend>Jours dispo</legend><?= chip_group('jours', DAYS, null, true, member_days($m)) ?></fieldset>
-  <div class="field"><label for="f-creneau">Créneau horaire</label><input id="f-creneau" name="creneau" maxlength="120" value="<?= e($m['creneau']) ?>" placeholder="21h - 00h, week-end 15h-18h"></div>
-  <fieldset class="field"><legend>Disponibilité cette semaine</legend><?= chip_group('inscription', INSCRIPTION, $m['inscription']) ?></fieldset>
-  <fieldset class="field checks">
-    <legend><?= $self ? 'Ce que je propose' : 'Ce que ' . e($m['pseudo']) . ' propose' ?></legend>
-    <label class="check"><input type="checkbox" name="helper" value="1"<?= (int) $m['helper'] ? ' checked' : '' ?>> Helper : <?= $self ? 'je peux' : 'peut' ?> aider des joueurs moins avancés</label>
-    <label class="check"><input type="checkbox" name="shot_caller" value="1"<?= (int) $m['shot_caller'] ? ' checked' : '' ?>> Shot caller : <?= $self ? 'je peux' : 'peut' ?> mener le raid et faire les annonces</label>
-    <label class="check"><input type="checkbox" name="clear_semaine" value="1"<?= (int) $m['clear_semaine'] ? ' checked' : '' ?>> <?= $self ? "J'ai déjà clear cette semaine" : 'A déjà clear cette semaine' ?></label>
-  </fieldset>
-  <div class="field"><label for="f-notes">Notes / contraintes</label><textarea id="f-notes" name="notes" rows="3" maxlength="600"><?= e($m['notes']) ?></textarea></div>
-  <?php if ($isOfficer):
-      $canRank = can_act_on($me, $m);
-      $canOfficer = can_grant_officer($me, $m); ?>
-    <section class="officer-box" aria-labelledby="perm-title">
-      <h2 id="perm-title">Permissions <span class="opt">visible seulement des officiers</span></h2>
-      <?php if (is_leader($m)): ?><p><span class="badge badge-leader">Admin</span> Tous les droits d'un officier ; seuls les admins donnent ou retirent le rang d'officier et nomment d'autres admins.</p><?php endif; ?>
-      <div class="checks">
-        <label class="check"><input type="checkbox" name="is_officer" value="1"<?= is_officer($m) ? ' checked' : '' ?><?= $canOfficer ? '' : ' disabled' ?>> Officier : gère les salles, les membres, les accès et les listes du site</label>
-        <label class="check"><input type="checkbox" name="is_raid_lead" value="1"<?= is_raid_lead($m) ? ' checked' : '' ?><?= $canRank ? '' : ' disabled' ?>> Raid lead : gère toutes les salles et consulte les profils, sans les modifier</label>
-      </div>
-      <?php if ($self && is_leader($m)): ?><p class="hint">Pour nommer un autre admin, ouvre son profil depuis la page Membres.</p>
-      <?php elseif ($self): ?><p class="hint">Seul un admin peut changer tes permissions.</p>
-      <?php elseif (is_leader($m)): ?><p class="hint">Un admin ne peut pas retirer le rang d'un autre admin depuis le site.</p>
-      <?php elseif (!$canRank): ?><p class="hint">Seul un admin peut changer les permissions d'un officier.</p>
-      <?php elseif (!$canOfficer): ?><p class="hint">Seul un admin donne ou retire le rang d'officier.</p><?php endif; ?>
-      <h3>Vérification</h3>
-      <div class="checks">
-        <label class="check"><input type="checkbox" name="verifie" value="1"<?= (int) $m['verifie'] ? ' checked' : '' ?>> Infos vérifiées par un officier</label>
-      </div>
-    </section>
-  <?php endif; ?>
-  <?php if (!$isOfficer && $self): ?><p class="hint">Changer ton rôle, ta connaissance ou ta meilleure étape<?= $synced ? '' : ', ta classe, ton GS ou ton CP' ?> remet tes infos en attente de vérification par un officier.</p><?php endif; ?>
-  <?php if (!$readOnly): ?><p><button class="btn btn-gold" type="submit">Enregistrer le profil</button></p><?php endif; ?>
-  </fieldset>
-</form>
+<?php foreach ($errors as $err): ?>
+  <p class="flash flash-error"><?= e($err) ?></p>
+<?php endforeach; ?>
 
-<?php if ($self || can_lead($me)): ?>
-  <section class="form form-narrow discord-link">
-    <h2>Compte Discord</h2>
-    <?php if ($m['discord_id']): ?>
-      <p>Lié à <strong><?= e($m['discord_name'] ?: 'ID ' . $m['discord_id']) ?></strong><?= $m['discord_name'] ? ' <span class="muted small">(ID ' . e($m['discord_id']) . ')</span>' : '' ?>.
-        <?= $self ? 'Tes clics sur les boutons des wars sur Discord comptent comme tes réponses ici.' : 'Ses clics sur les boutons des wars sur Discord comptent comme ses réponses.' ?></p>
+<?php if ($readOnly): ?>
+  <p class="flash flash-warn">Lecture seule : modification réservée à un officier de rang supérieur.</p>
+<?php endif; ?>
+
+<?php if ($settings): ?>
+<div class="account-settings-page">
+<h1>Paramètres du compte</h1>
+<?php $rank=member_rank($m)??'member'; $ranks=['member'=>['♙','Membre'],'raid_lead'=>['⚔','Raid lead'],'officer'=>['🛡','Officier'],'leader'=>['♛','Admin']]; $canDelete = $self; ?>
+<section class="card settings-identity">
+  <div class="settings-avatar"><?php if ($avatar = account_avatar_url($m)): ?><img src="<?= e($avatar) ?>" alt="Avatar" width="76" height="76"><?php else: ?><svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg><?php endif; ?></div>
+  <div class="settings-info"><h2><?= e($m['pseudo']) ?></h2><div class="account-status"><span class="account-rank"><?= e($ranks[$rank][1]) ?></span><span class="account-verified<?= !empty($m['verifie']) ? ' is-verified' : '' ?>"><?= !empty($m['verifie'])?'✓ Vérifié':'Non vérifié' ?></span></div></div>
+  <button type="button" class="account-action" data-account-open="account-avatar">Modifier l’avatar</button>
+</section>
+<h2 class="settings-heading">Compte et sécurité</h2>
+<section class="card settings-list">
+  <div class="settings-row"><span class="settings-icon" aria-hidden="true">◈</span><div class="settings-info"><strong>Discord</strong><small><?= $m['discord_id'] ? 'Lié' : 'Non lié' ?></small></div><button type="button" class="account-action" data-account-open="account-discord">Consulter</button></div>
+  <div class="settings-row"><span class="settings-icon" aria-hidden="true">🔒</span><div class="settings-info"><strong>Mot de passe</strong><small>Sécurité de votre compte</small></div><button type="button" class="account-action" data-account-open="account-password">Modifier</button></div>
+  <div class="settings-row"><span class="settings-icon" aria-hidden="true">⚙</span><div class="settings-info"><strong>Permissions</strong><small>Vos droits d’accès</small></div><button type="button" class="account-action" data-account-open="account-permissions">Consulter</button></div>
+</section>
+<section class="card settings-danger"><h2>Zone dangereuse</h2><div class="settings-row"><div class="settings-info"><strong>Suppression du compte</strong><small>Cette action est définitive.</small></div><button type="button" class="account-action btn-danger" data-account-open="account-delete">Supprimer mon compte</button></div></section>
+<p><a href="profile.php" class="btn btn-back">← Retour au profil</a></p>
+</div>
+<?php else: ?>
+<!-- Bannière identité du compte -->
+<section class="card account-banner">
+  <div class="card-body account-identity">
+    <div class="account-avatar-layout">
+    <div class="account-avatar-frame">
+      <?php if ($avatar = account_avatar_url($m)): ?><img src="<?= e($avatar) ?>" alt="Avatar" width="100" height="100"><?php else: ?><svg viewBox="0 0 24 24" width="46" height="46" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg><?php endif; ?>
+      <?php if ($settings): ?><button type="button" class="avatar-edit" data-account-open="account-avatar" aria-label="Modifier mon avatar" title="Modifier mon avatar">📷</button><?php endif; ?>
+    </div><div class="account-avatar-text">
+    <span class="account-subtitle">Profil membre • Légion Legacy</span>
+    <h1 id="account-pseudo-display"><?= e($m['pseudo']) ?></h1>
+<?php $rank=member_rank($m)??'member'; $ranks=['member'=>['♙','Membre'],'raid_lead'=>['⚔','Raid lead'],'officer'=>['🛡','Officier'],'leader'=>['♛','Admin']]; ?>
+    <div class="account-status"><span class="account-rank"><?= e($ranks[$rank][1]) ?></span><span class="account-verified<?= !empty($m['verifie']) ? ' is-verified' : '' ?>"><?= !empty($m['verifie'])?'✓ Vérifié':'Non vérifié' ?></span></div>
+    </div></div>
+  </div>
+  <div class="card-body hero-branding">
+    <div class="game-logo">
+      <span class="game-title">AION 2</span>
+      <span class="game-subtitle">UN NOUVEAU CIEL NOUS ATTEND</span>
+    </div>
+    <blockquote class="hero-quote">
+      « Plus loin que les frontières,<br>ensemble vers l'éternité. »
+    </blockquote>
+  </div>
+ <?php if ($settings || !$self): ?><div class="account-actions">
+<?php if ($self || can_lead($me)): ?><button type="button" class="account-action" data-account-open="account-discord"><span aria-hidden="true">◈</span>Discord <small><?= $m['discord_id'] ? 'Lié' : 'Non lié' ?></small></button>
+<?php endif; ?>
+<?php if ($self): ?><button type="button" class="account-action" data-account-open="account-password"><span aria-hidden="true">🔒</span>Mot de passe</button>
+<?php endif; ?>
+<?php if (can_act_on($me,$m) || $settings): ?><button type="button" class="account-action" data-account-open="account-permissions"><span aria-hidden="true">⚙</span>Permissions</button>
+<?php endif; ?>
+<?php $canDelete = $self || (is_leader($me) && can_act_on($me,$m)); ?>
+<?php if ($canDelete): ?><button type="button" class="account-action btn-danger" data-account-open="account-delete">🗑 <?= $self?'Supprimer mon compte':'Supprimer le compte' ?></button><?php endif; ?>
+</div><?php endif; ?></section>
+<?php endif; ?>
+<?php if ($settings || !$self): ?>
+<?php if ($self): ?><dialog class="account-dialog" id="account-avatar" aria-labelledby="account-avatar-title"><div class="account-dialog-header"><h2 id="account-avatar-title">Mon avatar</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body">
+<form method="post" enctype="multipart/form-data" action="<?= e($selfUrl) ?>" class="form form-narrow"><?= csrf_field() ?><input type="hidden" name="form" value="avatar_upload"><label>Image (JPEG, PNG, WebP · 2 Mo maximum)<input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required></label><p>Recadrage carré automatique.</p><button class="btn" type="submit">Enregistrer</button></form>
+<?php if (account_avatar_url($m)): ?><form method="post" action="<?= e($selfUrl) ?>"><?= csrf_field() ?><input type="hidden" name="form" value="avatar_remove"><button class="btn btn-danger" type="submit">Supprimer mon avatar</button></form><?php endif; ?>
+</div></dialog><?php endif; ?>
+<?php if ($canDelete): ?><dialog class="account-dialog" id="account-delete" aria-labelledby="account-delete-title"><div class="account-dialog-header"><h2 id="account-delete-title">Supprimer <?= $self?'mon compte':e($m['pseudo']) ?></h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body"><p class="flash flash-warn">Action définitive : le compte, ses personnages, progressions, checklists et inscriptions seront supprimés.</p><form method="post" action="<?= e($selfUrl) ?>" class="form form-narrow"><?= csrf_field() ?><input type="hidden" name="form" value="delete">
+<?php if ($self): ?><div class="field"><label for="delete-password">Mot de passe actuel</label><input id="delete-password" name="delete_password" type="password" required autocomplete="current-password"></div><?php endif; ?>
+<div class="field"><label for="delete-confirmation">Écris SUPPRIMER pour confirmer</label><input id="delete-confirmation" name="delete_confirmation" required pattern="SUPPRIMER" autocomplete="off"></div><p><button type="button" class="btn btn-ghost" data-account-close>Annuler</button> <button type="submit" class="btn btn-danger">Supprimer définitivement</button></p></form></div></dialog><?php endif; ?>
+<?php if ($self || can_lead($me)): ?><dialog class="account-dialog" id="account-discord" aria-labelledby="account-discord-title"><div class="account-dialog-header"><h2 id="account-discord-title">Compte Discord</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body">    <?php if ($m['discord_id']): ?>
+      <p>Lié à <strong><?= e($m['discord_name'] ?: 'ID ' . $m['discord_id']) ?></strong><?= $m['discord_name'] ? ' <span class="muted small">(ID ' . e($m['discord_id']) . ')</span>' : '' ?>.</p>
     <?php else: ?>
-      <p class="muted"><?= $self ? 'Pas encore lié. Clique sur un bouton sous un message de war sur Discord : ton compte se lie tout seul à ce profil si ton pseudo Discord correspond.'
-          : 'Pas encore lié. Il se lie tout seul au premier clic sur un bouton de war, si son pseudo Discord correspond.' ?></p>
+      <p class="muted">Pas encore lié.</p>
     <?php endif; ?>
     <?php if (!$self && can_act_on($me, $m)): ?>
-      <form method="post" action="<?= e($selfUrl) ?>" class="discord-form"><?= csrf_field() ?><input type="hidden" name="form" value="discord">
-        <label for="f-discord" class="small muted">Identifiant Discord (mode développeur : clic droit sur la personne > Copier l'identifiant)</label>
-        <div class="inline-fields"><input id="f-discord" name="discord_id" inputmode="numeric" maxlength="21" value="<?= e($m['discord_id']) ?>" placeholder="123456789012345678">
+      <form method="post" action="<?= e($selfUrl) ?>" class="discord-form">
+        <?= csrf_field() ?><input type="hidden" name="form" value="discord">
+        <div class="inline-fields">
+          <input id="f-discord" name="discord_id" inputmode="numeric" maxlength="21" value="<?= e($m['discord_id']) ?>" placeholder="123456789012345678">
           <button class="btn btn-ghost" type="submit">Lier</button>
-          <?php if ($m['discord_id']): ?><button class="btn btn-danger" type="submit" name="unlink" value="1" data-confirm="Délier le compte Discord de <?= e($m['pseudo']) ?> ?">Délier</button><?php endif; ?></div>
+          <?php if ($m['discord_id']): ?>
+            <button class="btn btn-danger" type="submit" name="unlink" value="1" data-confirm="Délier le compte Discord de <?= e($m['pseudo']) ?> ?">Délier</button>
+          <?php endif; ?>
+        </div>
       </form>
     <?php endif; ?>
-  </section>
+</div></dialog>
+<?php endif; ?>
+<?php if ($self): ?><dialog class="account-dialog" id="account-password"<?= $passwordNotice ? ' data-password-result' : '' ?> aria-labelledby="account-password-title"><div class="account-dialog-header"><h2 id="account-password-title">Changer de mot de passe</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body">
+    <?php if ($passwordNotice): ?><p class="flash flash-<?= e($passwordNotice[0]) ?>" role="<?= $passwordNotice[0] === 'ok' ? 'status' : 'alert' ?>"><?= e($passwordNotice[1]) ?></p><?php endif; ?>
+    <form method="post" class="form form-narrow" action="<?= e($selfUrl) ?>" data-password-form>
+      <?= csrf_field() ?><input type="hidden" name="form" value="password">
+      <div class="field"><label for="f-cur">Mot de passe actuel</label><input id="f-cur" type="password" name="current_password" required autocomplete="current-password"></div>
+      <div class="field"><label for="f-new">Nouveau mot de passe</label><input id="f-new" type="password" name="new_password" required minlength="8" autocomplete="new-password"></div>
+      <div class="field"><label for="f-confirm">Confirmer le nouveau mot de passe</label><input id="f-confirm" type="password" name="confirm_password" required minlength="8" autocomplete="new-password"></div>
+      <p><button class="btn btn-gold" type="submit">Changer le mot de passe</button></p>
+    </form>
+</div></dialog>
+<?php endif; ?>
+<?php if (can_act_on($me,$m) || $settings): ?><dialog class="account-dialog" id="account-permissions" aria-labelledby="account-permissions-title"><div class="account-dialog-header"><h2 id="account-permissions-title">Permissions & vérification</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body"><?php if ($settings): ?><p>Grade : <?= e($ranks[$rank][1]) ?></p><p><?= !empty($m["verifie"]) ? "Compte vérifié" : "Compte non vérifié" ?></p><?php else: ?><form method="post" action="<?= e($selfUrl) ?>" class="account-permission-form"><?= csrf_field() ?><input type="hidden" name="form" value="account_permissions"><div class="account-rank-grid">
+<?php foreach($ranks as $key=>[$icon,$label]): $allowed=can_act_on($me,$m)&&(!in_array($key,['officer','leader'],true)||can_grant_officer($me,$m))&&($key!=='leader'||$m['password_hash']); ?><label><input type="radio" name="rank" value="<?= e($key) ?>"<?= $rank===$key?' checked':'' ?><?= $allowed?'':' disabled' ?>><span><?= e($icon.' '.$label) ?></span></label><?php endforeach; ?></div>
+<label class="account-switch"><input type="checkbox" name="verifie" value="1"<?= !empty($m['verifie'])?' checked':'' ?>><span>Compte vérifié</span></label><button class="btn btn-gold">Enregistrer les permissions</button></form><?php endif; ?></div></dialog>
 <?php endif; ?>
 
-<?php if (!$self && is_leader($me) && !is_leader($m)): ?>
-  <form method="post" class="form form-narrow" action="<?= e($selfUrl) ?>"
-        data-confirm="<?= e('Nommer ' . $m['pseudo'] . " admin ?\n\n" . $m['pseudo'] . " aura les mêmes droits que toi, et aucun admin ne pourra lui retirer ce rang depuis le site.") ?>">
-    <?= csrf_field() ?><input type="hidden" name="form" value="make_leader">
-    <h2>Admin</h2>
-    <?php if ($m['password_hash']): ?>
-      <p class="hint">Nomme <?= e($m['pseudo']) ?> admin : mêmes droits que toi, et tu gardes ton rang.</p>
-      <p><button class="btn btn-gold" type="submit">Nommer admin</button></p>
-    <?php else: ?>
-      <p class="hint"><?= e($m['pseudo']) ?> doit d'abord activer son profil avant de pouvoir être nommé admin.</p>
-      <p><button class="btn btn-gold" type="submit" disabled>Nommer admin</button></p>
-    <?php endif; ?>
-  </form>
 <?php endif; ?>
+<?php if (!$settings): ?>
+<!-- 1 personnage actif lié au membre -->
+<div id="added-heroes-container" class="added-heroes-stack">
+  <?php if (empty($m['character_removed'])): ?>
+  <?php $hero=$m; $heroMain=true; include __DIR__.'/../src/profile_hero.php'; ?>
+<?php elseif (!$readOnly && aion_enabled()): ?>
+<section class="card character-search-card"><h2>Ajouter le personnage principal</h2><?php $searchCid=-1; $searchName=''; include __DIR__.'/../src/profile_character_search.php'; ?></section>
+<?php endif; ?>
+<?php $extras = q('SELECT * FROM member_characters WHERE member_id=? ORDER BY id',[$id])->fetchAll(); ?>
+<?php if (!$readOnly && !empty($_SESSION['alt_search'][$id]['rows']) && ((int)($_SESSION['alt_search'][$id]['cid'] ?? 0) !== 0 || count($extras) < $maxExtras)): $pending=$_SESSION['alt_search'][$id]; ?>
+<section class="hero-banner-card"><h2>Résultats AION 2 · <?= (int)$pending['cid'] === -1 ? 'Personnage principal' : 'Personnage secondaire' ?></h2><?php foreach ($pending['rows'] as $r): ?><form method="post" action="<?= e($selfUrl) ?>"><?= csrf_field() ?><input type="hidden" name="form" value="alt_link"><input type="hidden" name="character_id" value="<?= (int)$pending['cid'] ?>"><input type="hidden" name="alt_key" value="<?= e($r['id']) ?>"><button class="btn">Ajouter / lier <?= e($r['name']) ?> (niveau <?= (int)$r['level'] ?>)</button></form><?php endforeach; ?></section><?php endif; ?>
 
-<?php if ($self): ?>
-  <form method="post" class="form form-narrow">
-    <?= csrf_field() ?><input type="hidden" name="form" value="password">
-    <h2>Changer de mot de passe</h2>
-    <div class="field"><label for="f-cur">Mot de passe actuel</label><input id="f-cur" type="password" name="current_password" required autocomplete="current-password"></div>
-    <div class="field"><label for="f-new">Nouveau mot de passe</label><input id="f-new" type="password" name="new_password" required minlength="8" autocomplete="new-password"></div>
-    <p><button class="btn btn-ghost" type="submit">Changer le mot de passe</button></p>
-  </form>
-<?php elseif ($isOfficer && can_act_on($me, $m)): ?>
-  <form method="post" class="form form-narrow" action="<?= e($selfUrl) ?>" data-confirm="Retirer <?= e($m['pseudo']) ?> de la légion ? Son profil et ses inscriptions seront supprimés.">
-    <?= csrf_field() ?><input type="hidden" name="form" value="delete">
-    <p><button class="btn btn-danger" type="submit">Retirer de la légion</button></p>
-  </form>
-<?php elseif ($isOfficer): ?>
-  <p class="hint"><?= is_leader($m) ? 'Un admin ne peut pas être retiré de la légion depuis le site.' : 'Seul un admin peut retirer un officier de la légion.' ?></p>
+<?php foreach ($extras as $ch): ?>
+<?php $hero=$ch; $heroMain=false; include __DIR__.'/../src/profile_hero.php'; ?>
+<?php endforeach; ?>
+<?php if (!$readOnly): ?>
+<section class="card character-search-card">
+  <div class="alt-capacity"><div><h2>Personnages secondaires</h2>
+  <div class="alt-slots" aria-label="<?= count($extras) ?> sur <?= $maxExtras ?> emplacements occupés">
+  <?php for ($slot=0; $slot<$maxExtras; $slot++): ?><svg class="alt-slot<?= $slot<count($extras)?' occupied':'' ?>" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><?php endfor; ?>
+  <strong><?= count($extras) ?> / <?= $maxExtras ?></strong></div>
+  <p class="muted"><?= count($extras)<$maxExtras ? ($maxExtras-count($extras)).' emplacement(s) disponible(s)' : 'Tous les emplacements sont occupés' ?></p></div>
+  <?php if (count($extras) < $maxExtras): ?>
+  <details class="alt-add"><summary>+ Ajouter un Alt</summary><?php $editChar=[]; include __DIR__.'/../src/profile_character_form.php'; ?></details>
+  <?php endif; ?></div>
+</section>
 <?php endif; ?>
+</div>
+
+
+<?php if (!$self && can_lead($me)): ?><p><a class="btn btn-ghost" href="raid_progress.php?id=<?= (int)$id ?>">Consulter la progression raid</a></p><?php endif; ?>
+<?php endif; ?>
+<?php if (!$settings): ?><footer class="profile-actions-bar">
+<a href="<?= $settings ? 'profile.php' : ($self ? 'index.php' : 'members.php') ?>" class="btn btn-back">← Retour</a>
+<p class="footer-motto">Des cieux plus vastes, une même légion.</p>
+</footer><?php endif; ?>
+
+<script src="<?= e(asset_url('assets/JS/profile.js')) ?>"></script>
+
 <?php page_footer();

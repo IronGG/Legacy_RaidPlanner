@@ -1,0 +1,27 @@
+.registration-page.auth {width:100%;max-width:780px;margin:24px auto 48px;}
+.registration-heading{text-align:center;margin-bottom:28px;}
+.registration-kicker{font-size:.72rem;letter-spacing:.18em;color:var(--gold);font-weight:700;}
+.registration-heading h1{margin:10px 0 6px;font-size:clamp(1.8rem,4vw,2.5rem);}
+.registration-heading p{margin:0;color:var(--mist);}
+#registration-form{display:grid;gap:18px;max-width:none;margin:0;}
+#registration-form .registration-panel{padding:24px;margin:0;border:1px solid var(--rule);border-radius:14px;background:linear-gradient(145deg,#1c162b,#131121);box-shadow:0 10px 28px #09071340;}
+.registration-panel h2{display:flex;align-items:center;gap:12px;font-size:1.2rem;margin:0 0 20px;}
+.registration-panel h2 span{display:grid;place-items:center;width:32px;height:32px;border:1px solid #766344;border-radius:8px;color:var(--gold);font:600 .8rem var(--sans);background:#e6ca800b;}
+#registration-form .field-row{gap:16px;grid-template-columns:repeat(2,minmax(0,1fr));}
+#registration-form .field{margin:0;}
+#registration-form input:not([type=radio]):not([type=checkbox]){box-sizing:border-box;min-height:46px;background:#111020;}
+#registration-form .character-search-form{max-width:none;margin:0;gap:12px;}
+#registration-form .character-search-form .btn{min-height:42px;}
+.registration-result{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:22px 0;padding:18px;border:1px solid #786746;border-radius:12px;background:linear-gradient(110deg,#30263b,#181425);}
+.registration-identity{flex:1;min-width:100px;}
+.registration-identity strong{font-size:1.2rem;color:var(--gold);}
+.registration-result p{margin:4px 0 0;color:var(--mist);}
+.registration-found{font-size:.78rem;color:#9cdbb5;}
+#registration-form fieldset legend{margin-bottom:10px;}
+#registration-form .chips{gap:8px;}
+.registration-actions{display:grid;gap:10px;text-align:center;}
+.registration-actions p{margin:0;color:var(--mist);font-size:.85rem;}
+.registration-actions .btn{width:100%;min-height:46px;font-weight:700;}
+.registration-actions a{font-size:.85rem;color:var(--mist);}
+#registration-form button:disabled{opacity:.45;cursor:not-allowed;}
+@media(max-width:580px){.registration-page.auth{margin-top:8px;}#registration-form .registration-panel{padding:16px;}#registration-form .field-row{grid-template-columns:1fr;}.registration-found{flex-basis:100%;}}

@@ -1,0 +1,9 @@
+.admin-fold.panel { padding: 0; }
+.admin-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; cursor: pointer; list-style: none; color: var(--gold); font-weight: 600; font-size: 1.1rem; }
+.admin-fold > summary::-webkit-details-marker { display: none; }
+.admin-fold > summary::after { content: ""; width: .55rem; height: .55rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); flex: none; margin-right: .25rem; }
+.admin-fold[open] > summary::after { transform: rotate(225deg); }
+.admin-fold > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; border-radius: var(--radius); }
+.admin-fold[open] > summary { border-bottom: 1px solid var(--rule); }
+.admin-fold-body { padding: 1rem 1.25rem; }
+@media (max-width: 600px) { .admin-fold > summary, .admin-fold-body { padding: .85rem; } .admin-fold .access-list li { flex-wrap: wrap; } }

@@ -1,18 +1,28 @@
 <?php
 declare(strict_types=1);
 
+// Les erreurs techniques restent dans les journaux, jamais dans la réponse HTTP.
+if (PHP_SAPI !== 'cli') {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+}
+
 define('APP_ROOT', dirname(__DIR__));
 $GLOBALS['config'] = require APP_ROOT . '/config.php';
 
 require __DIR__ . '/helpers.php';
+require __DIR__ . '/performance.php';
+perf_start();
 require __DIR__ . '/lists.php';
 require __DIR__ . '/db.php';
 require __DIR__ . '/auth.php';
+require __DIR__ . '/account_avatar.php';
 require __DIR__ . '/rooms.php';
 require __DIR__ . '/wars.php';
 require __DIR__ . '/discord.php';
 require __DIR__ . '/options.php';
 require __DIR__ . '/aion.php';
+require __DIR__ . '/characters.php';
 require __DIR__ . '/backup.php';
 require __DIR__ . '/background.php';
 require __DIR__ . '/weekly.php';

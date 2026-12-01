@@ -6,6 +6,7 @@ services:
     environment:
       - TZ=Europe/Paris
     volumes:
+      - .:/var/www/app
       - guildraid-data:/var/www/app/data   # la base SQLite survit aux reconstructions
     restart: unless-stopped
 

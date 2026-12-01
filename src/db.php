@@ -106,7 +106,7 @@ function migrate(PDO $pdo): void
         $pdo->exec('COMMIT');
     }
     if ($version < 2) {
-        // v2 : listes déroulantes en base, éditables depuis le site
+        // listes déroulantes en base, éditables depuis le site
         $pdo->exec('BEGIN IMMEDIATE');
         $pdo->exec(<<<SQL
             CREATE TABLE options (
@@ -127,7 +127,7 @@ function migrate(PDO $pdo): void
         $pdo->exec('COMMIT');
     }
     if ($version < 3) {
-        // v3 : lien avec le personnage en jeu (lecture automatique du GS et du CP)
+        // lien avec le personnage en jeu (lecture automatique du GS et du CP)
         $pdo->exec('BEGIN IMMEDIATE');
         foreach ([
             'perso TEXT',             // nom du personnage en jeu, si différent du pseudo
@@ -147,7 +147,7 @@ function migrate(PDO $pdo): void
         $pdo->exec('COMMIT');
     }
     if ($version < 4) {
-        // v4 : places numérotées dans le groupe, avec un rôle recherché par place (NULL = tous rôles)
+        // places numérotées dans le groupe, avec un rôle recherché par place (NULL = tous rôles)
         $pdo->exec('BEGIN IMMEDIATE');
         $pdo->exec(<<<SQL
             CREATE TABLE room_slots (
@@ -266,6 +266,319 @@ function migrate(PDO $pdo): void
             SQL);
         $pdo->exec('PRAGMA user_version = 10');
         $pdo->exec('COMMIT');
+    }
+    if ($version < 11) {
+        $pdo->beginTransaction();
+        $cols = $pdo->query('PRAGMA table_info(members)')->fetchAll();
+        if (!in_array('aion_avatar', array_column($cols, 'name'), true)) $pdo->exec('ALTER TABLE members ADD COLUMN aion_avatar TEXT');
+        $pdo->exec('ALTER TABLE members ADD COLUMN character_removed INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec("CREATE TABLE member_characters (id INTEGER PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, name TEXT NOT NULL COLLATE NOCASE, classe TEXT NOT NULL, role TEXT, gs INTEGER, cp INTEGER, UNIQUE(member_id,name))");
+        $pdo->exec('PRAGMA user_version = 11');
+        $pdo->commit();
+    }
+
+    if ($version < 12) {
+        $pdo->beginTransaction();
+        foreach (['aion_char_id TEXT','aion_avatar TEXT','aion_level INTEGER','aion_legion TEXT','synced_at INTEGER'] as $column) {
+            $pdo->exec('ALTER TABLE member_characters ADD COLUMN ' . $column);
+        }
+        $pdo->exec('PRAGMA user_version = 12');
+        $pdo->commit();
+    }
+
+    if ($version < 13) {
+        $pdo->beginTransaction();
+        $pdo->exec("CREATE TABLE raid_catalog (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, subtitle TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1, settings TEXT NOT NULL)");
+        $pdo->exec("CREATE TABLE raid_progress (member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, character_id INTEGER NOT NULL DEFAULT 0, raid_id INTEGER NOT NULL REFERENCES raid_catalog(id), data TEXT NOT NULL, clear_semaine INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(member_id,character_id,raid_id))");
+        $settings = json_encode(['connaissance'=>DEFAULT_OPTIONS['connaissance'],'meilleure_etape'=>DEFAULT_OPTIONS['etape'],'objectif'=>DEFAULT_OPTIONS['objectif'],'helper'=>true,'shot_caller'=>true,'clear_semaine'=>true], JSON_THROW_ON_ERROR);
+        $pdo->prepare('INSERT INTO raid_catalog(id,name,subtitle,description,settings) VALUES(1,?,?,?,?)')->execute(['Ludra','Forge abyssale',"Ludra de la Tempête, un ancien dragon rebelle ressuscité par l’énergie des Abysses.",$settings]);
+        $insert = $pdo->prepare('INSERT INTO raid_progress VALUES(?,0,1,?,?)');
+        foreach ($pdo->query('SELECT * FROM members WHERE character_removed=0')->fetchAll() as $row) {
+            $data = array_intersect_key($row,array_flip(['connaissance','meilleure_etape','objectif','helper','shot_caller']));
+            $insert->execute([$row['id'],json_encode($data,JSON_THROW_ON_ERROR),$row['clear_semaine']]);
+        }
+        $pdo->exec('PRAGMA user_version = 13');
+        $pdo->commit();
+    }
+
+    if ($version < 14) {
+        $pdo->beginTransaction();
+        // Conserver les lignes existantes : privilégier la progression principale, puis compléter avec les personnages secondaires.
+        $rows=$pdo->query('SELECT * FROM raid_progress ORDER BY member_id,raid_id,character_id')->fetchAll();
+        $merged=[];
+        foreach ($rows as $r) {
+            $k=$r['member_id'].':'.$r['raid_id'];
+            if (!isset($merged[$k])) $merged[$k]=[$r['member_id'],$r['raid_id'],[],0];
+            foreach ((json_decode($r['data'],true) ?: []) as $field=>$value) {
+                if (!isset($merged[$k][2][$field]) || $merged[$k][2][$field]==='') $merged[$k][2][$field]=$value;
+            }
+            $merged[$k][3]=max($merged[$k][3],(int)$r['clear_semaine']);
+        }
+        $st=$pdo->prepare('INSERT INTO raid_progress VALUES(?,0,?,?,?) ON CONFLICT(member_id,character_id,raid_id) DO UPDATE SET data=excluded.data,clear_semaine=excluded.clear_semaine');
+        foreach ($merged as [$member,$raid,$data,$clear]) $st->execute([$member,$raid,json_encode($data,JSON_THROW_ON_ERROR),$clear]);
+        $pdo->exec('PRAGMA user_version = 14');
+        $pdo->commit();
+    }
+
+    if ($version < 15) {
+        $pdo->beginTransaction();
+        $pdo->exec("ALTER TABLE raid_catalog ADD COLUMN image TEXT NOT NULL DEFAULT ''");
+        $pdo->exec("ALTER TABLE raid_catalog ADD COLUMN position INTEGER NOT NULL DEFAULT 0");
+        $pdo->exec("ALTER TABLE raid_catalog ADD COLUMN upcoming INTEGER NOT NULL DEFAULT 0");
+        $pdo->exec("UPDATE raid_catalog SET position=id");
+        $pdo->exec("UPDATE raid_catalog SET image='assets/Background/raid-ludra.jpg' WHERE id=1");
+        $pdo->exec('PRAGMA user_version = 15');
+        $pdo->commit();
+    }
+    if ($version < 16) {
+        $pdo->beginTransaction();
+        $pdo->exec('ALTER TABLE room_members ADD COLUMN character_id INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec('ALTER TABLE war_signups ADD COLUMN character_id INTEGER NOT NULL DEFAULT 0');
+        $pdo->exec('PRAGMA user_version = 16');
+        $pdo->commit();
+    }
+    if ($version < 17) {
+        $pdo->beginTransaction();
+        $pdo->exec('CREATE TABLE IF NOT EXISTS raid_weekly_signups (member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, character_id INTEGER NOT NULL, raid_id INTEGER NOT NULL REFERENCES raid_catalog(id) ON DELETE CASCADE, PRIMARY KEY(member_id,character_id,raid_id))');
+        $pdo->exec('PRAGMA user_version = 17');
+        $pdo->commit();
+    }
+
+    if ($version < 18) {
+        $pdo->beginTransaction();
+        $pdo->exec("CREATE TABLE checklist_tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, frequency TEXT NOT NULL CHECK(frequency IN ('daily','weekly')), label TEXT NOT NULL, position INTEGER NOT NULL)");
+        $pdo->exec("CREATE TABLE checklist_checks (member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, character_id INTEGER NOT NULL, task_id INTEGER NOT NULL REFERENCES checklist_tasks(id) ON DELETE CASCADE, period INTEGER NOT NULL, PRIMARY KEY(member_id,character_id,task_id))");
+        $pdo->exec('PRAGMA user_version = 18');
+        $pdo->commit();
+    }
+
+    if ($version < 19) {
+        $pdo->beginTransaction();
+        $pdo->exec('CREATE TABLE raid_difficulty_clears (member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE, character_id INTEGER NOT NULL, raid_id INTEGER NOT NULL REFERENCES raid_catalog(id) ON DELETE CASCADE, difficulty_id TEXT NOT NULL, PRIMARY KEY(member_id,character_id,raid_id,difficulty_id))');
+        $update=$pdo->prepare('UPDATE raid_catalog SET settings=? WHERE id=?');
+        foreach($pdo->query('SELECT id,settings FROM raid_catalog')->fetchAll() as $raid) {
+            $settings=json_decode($raid['settings'],true) ?: [];
+            $settings['difficulty_ids']=array_map(fn($label)=>bin2hex(random_bytes(16)), $settings['difficulties']??[]);
+            $update->execute([json_encode($settings,JSON_THROW_ON_ERROR),$raid['id']]);
+        }
+        $pdo->exec('PRAGMA user_version = 19');
+        $pdo->commit();
+    }
+    if ($version < 20) {
+        $pdo->beginTransaction();
+        $pdo->exec('ALTER TABLE rooms ADD COLUMN raid_id INTEGER');
+        $pdo->exec('ALTER TABLE rooms ADD COLUMN difficulty_id TEXT');
+        $pdo->exec('PRAGMA user_version = 20');
+        $pdo->commit();
+    }
+    if ($version < 21) {
+        $pdo->beginTransaction();
+        $pdo->exec("CREATE TABLE room_troop_leaders (
+            room_id INTEGER NOT NULL,
+            troop INTEGER NOT NULL CHECK(troop IN (1,2)),
+            member_id INTEGER NOT NULL,
+            PRIMARY KEY(room_id,troop), UNIQUE(room_id,member_id),
+            FOREIGN KEY(room_id,member_id) REFERENCES room_members(room_id,member_id) ON DELETE CASCADE
+        )");
+        $pdo->exec("CREATE TRIGGER room_troop_leader_move AFTER UPDATE OF slot, position ON room_members
+            WHEN NEW.slot <> 'main' OR NEW.position IS NULL OR NEW.position / 5 <> OLD.position / 5
+            BEGIN DELETE FROM room_troop_leaders WHERE room_id=NEW.room_id AND member_id=NEW.member_id; END");
+        $pdo->exec('PRAGMA user_version = 21');
+        $pdo->commit();
+    }
+    if ($version < 22) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('DROP TRIGGER room_troop_leader_move');
+            $pdo->exec('ALTER TABLE room_troop_leaders RENAME TO room_troop_leaders_old');
+            $pdo->exec("CREATE TABLE room_troop_leaders (
+                room_id INTEGER NOT NULL, troop INTEGER NOT NULL CHECK(troop > 0), member_id INTEGER NOT NULL,
+                PRIMARY KEY(room_id,troop), UNIQUE(room_id,member_id),
+                FOREIGN KEY(room_id,member_id) REFERENCES room_members(room_id,member_id) ON DELETE CASCADE
+            )");
+            $pdo->exec('INSERT INTO room_troop_leaders SELECT * FROM room_troop_leaders_old');
+            $pdo->exec('DROP TABLE room_troop_leaders_old');
+            $pdo->exec("CREATE TRIGGER room_troop_leader_move AFTER UPDATE OF slot, position ON room_members
+                WHEN NEW.slot <> 'main' OR NEW.position IS NULL OR NEW.position / 5 <> OLD.position / 5
+                BEGIN DELETE FROM room_troop_leaders WHERE room_id=NEW.room_id AND member_id=NEW.member_id; END");
+            $pdo->exec('PRAGMA user_version = 22');
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+    if ($version < 23) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("CREATE TABLE dungeon_catalog (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                subtitle TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+                enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+                settings TEXT NOT NULL DEFAULT '{}', image TEXT NOT NULL DEFAULT '',
+                position INTEGER NOT NULL DEFAULT 0,
+                upcoming INTEGER NOT NULL DEFAULT 0 CHECK(upcoming IN (0,1))
+            )");
+            $pdo->exec('PRAGMA user_version = 23');
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+    if ($version < 24) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("ALTER TABLE dungeon_catalog ADD COLUMN instance_id INTEGER REFERENCES options(id) ON DELETE RESTRICT");
+            $pdo->exec("INSERT OR IGNORE INTO options(list,value,position,updated_at) VALUES ('instance','Expédition',0,0),('instance','Transcendance',1,0)");
+            $pdo->exec("INSERT OR IGNORE INTO options(list,value,position,updated_at) SELECT DISTINCT 'instance',trim(subtitle),2,0 FROM dungeon_catalog WHERE trim(subtitle)<>''");
+            $pdo->exec("UPDATE dungeon_catalog SET instance_id=(SELECT id FROM options WHERE list='instance' AND value=trim(dungeon_catalog.subtitle) COLLATE NOCASE)");
+            $pdo->exec('PRAGMA user_version = 24');
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    if ($version < 25) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("ALTER TABLE raid_catalog ADD COLUMN instance_id INTEGER REFERENCES options(id) ON DELETE RESTRICT");
+            $pdo->exec("INSERT OR IGNORE INTO options(list,value,position,updated_at) SELECT DISTINCT 'instance',trim(subtitle),2,0 FROM raid_catalog WHERE trim(subtitle)<>''");
+            $pdo->exec("UPDATE raid_catalog SET instance_id=(SELECT id FROM options WHERE list='instance' AND value=trim(raid_catalog.subtitle) COLLATE NOCASE)");
+            $pdo->exec('PRAGMA user_version = 25');
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    if ($version < 26) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("ALTER TABLE rooms ADD COLUMN dungeon_id INTEGER REFERENCES dungeon_catalog(id) ON DELETE SET NULL");
+            $pdo->exec("ALTER TABLE rooms ADD COLUMN dungeon_name TEXT");
+            $pdo->exec("ALTER TABLE rooms ADD COLUMN dungeon_instance TEXT");
+            $pdo->exec("ALTER TABLE rooms ADD COLUMN dungeon_difficulty TEXT");
+            $pdo->exec("ALTER TABLE rooms ADD COLUMN dungeon_difficulty_id TEXT");
+            $pdo->exec('PRAGMA user_version = 26');
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    }
+
+    if ($version < 27) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('ALTER TABLE members ADD COLUMN last_seen_at INTEGER NOT NULL DEFAULT 0');
+            $pdo->exec('PRAGMA user_version = 27');
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    }
+
+    if ($version < 28) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec('CREATE TABLE roadmap_state (id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1)');
+            $pdo->exec('PRAGMA user_version = 28');
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    }
+
+    if ($version < 29) {
+        $pdo->beginTransaction();
+        try {
+            $pdo->exec("ALTER TABLE members ADD COLUMN avatar_key TEXT NOT NULL DEFAULT ''");
+            $pdo->exec('PRAGMA user_version = 29');
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    }
+
+    if ($version < 30) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 30) {
+                $pdo->exec("CREATE TABLE abyss_activities (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    description TEXT NOT NULL DEFAULT '',
+                    active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+                    position INTEGER NOT NULL DEFAULT 0
+                )");
+                $st = $pdo->prepare('INSERT INTO abyss_activities (name, position) VALUES (?, ?)');
+                foreach (['Farm abyssal', 'PvP de groupe', 'Boss des Abysses', 'Capture d’objectifs'] as $i => $name) {
+                    $st->execute([$name, $i]);
+                }
+                $pdo->exec('PRAGMA user_version = 30');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 31) {
+        $pdo->exec('PRAGMA foreign_keys = OFF');
+        try {
+            $pdo->exec('BEGIN IMMEDIATE');
+            try {
+                if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 31) {
+                    $schema = $pdo->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='rooms'")->fetchColumn();
+                    $schema = str_replace("CHECK (kind IN ('raid','donjon'))", "CHECK (kind IN ('raid','donjon','abyss'))", $schema, $changed);
+                    if ($changed !== 1) { throw new RuntimeException('Unexpected rooms schema'); }
+                    $schema = preg_replace('/^CREATE TABLE rooms\s*\(/i', 'CREATE TABLE rooms_new (', $schema, 1, $renamed);
+                    if ($renamed !== 1) { throw new RuntimeException('Unexpected rooms table name'); }
+                    $objects = $pdo->query("SELECT sql FROM sqlite_master WHERE tbl_name='rooms' AND type IN ('index','trigger') AND sql IS NOT NULL")->fetchAll(PDO::FETCH_COLUMN);
+                    $pdo->exec($schema);
+                    $pdo->exec('INSERT INTO rooms_new SELECT * FROM rooms');
+                    $pdo->exec('DROP TABLE rooms');
+                    $pdo->exec('ALTER TABLE rooms_new RENAME TO rooms');
+                    foreach ($objects as $sql) { $pdo->exec($sql); }
+                    $pdo->exec("CREATE TABLE room_abyss_activities (
+                        room_id INTEGER NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+                        activity_id INTEGER REFERENCES abyss_activities(id) ON DELETE SET NULL,
+                        activity_name TEXT NOT NULL,
+                        PRIMARY KEY(room_id, activity_name)
+                    )");
+                    if ($pdo->query('PRAGMA foreign_key_check')->fetch()) { throw new RuntimeException('Foreign key check failed'); }
+                    $pdo->exec('PRAGMA user_version = 31');
+                }
+                $pdo->exec('COMMIT');
+            } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+        } finally { $pdo->exec('PRAGMA foreign_keys = ON'); }
+    }
+
+    if ($version < 32) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 32) {
+                $pdo->exec("CREATE TABLE personal_checklist_tasks (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+                    character_id INTEGER NOT NULL,
+                    label TEXT NOT NULL CHECK(length(label) BETWEEN 1 AND 160),
+                    frequency TEXT NOT NULL CHECK(frequency IN ('daily','weekly','none')),
+                    done_period INTEGER
+                )");
+                $pdo->exec('CREATE INDEX personal_checklist_owner ON personal_checklist_tasks(member_id,character_id)');
+                $pdo->exec("CREATE TRIGGER personal_checklist_character_delete AFTER DELETE ON member_characters BEGIN DELETE FROM personal_checklist_tasks WHERE member_id=OLD.member_id AND character_id=OLD.id; END");
+                $pdo->exec("CREATE TRIGGER personal_checklist_main_remove AFTER UPDATE OF character_removed ON members WHEN NEW.character_removed=1 AND OLD.character_removed<>1 BEGIN DELETE FROM personal_checklist_tasks WHERE member_id=NEW.id AND character_id=0; END");
+                $pdo->exec('PRAGMA user_version = 32');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 33) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int)$pdo->query('PRAGMA user_version')->fetchColumn() < 33) {
+                $pdo->exec("ALTER TABLE war_signups ADD COLUMN arrival_time TEXT");
+                $pdo->exec("ALTER TABLE wars ADD COLUMN arrival_options TEXT NOT NULL DEFAULT '20:00,20:30,20:45'");
+                $pdo->exec('PRAGMA user_version = 33');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
     }
 }
 

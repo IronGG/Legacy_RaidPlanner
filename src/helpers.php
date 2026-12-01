@@ -41,7 +41,9 @@ function take_flashes(): array
 function in_str(string $key, int $max = 200, ?array $src = null): string
 {
     $src ??= $_POST;
-    $v = trim((string) ($src[$key] ?? ''));
+    $raw = $src[$key] ?? '';
+    if (!is_scalar($raw)) return '';
+    $v = trim((string) $raw);
     $v = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $v) ?? '';
     return mb_substr($v, 0, $max);
 }
@@ -50,7 +52,9 @@ function in_str(string $key, int $max = 200, ?array $src = null): string
 function in_int(string $key, ?int $min = null, ?int $max = null, ?array $src = null): ?int
 {
     $src ??= $_POST;
-    $v = preg_replace("/[\s'’\x{202F}\x{00A0}]/u", '', (string) ($src[$key] ?? '')) ?? '';
+    $raw = $src[$key] ?? '';
+    if (!is_scalar($raw)) return null;
+    $v = preg_replace("/[\s'’\x{202F}\x{00A0}]/u", '', (string) $raw) ?? '';
     if ($v === '' || !preg_match('/^-?\d{1,9}$/', $v)) {
         return null;
     }
@@ -64,7 +68,9 @@ function in_int(string $key, ?int $min = null, ?int $max = null, ?array $src = n
 function in_choice(string $key, array $allowed, ?string $default = null, ?array $src = null): ?string
 {
     $src ??= $_POST;
-    $v = (string) ($src[$key] ?? '');
+    $raw = $src[$key] ?? '';
+    if (!is_scalar($raw)) return $default;
+    $v = (string) $raw;
     return in_array($v, $allowed, true) ? $v : $default;
 }
 

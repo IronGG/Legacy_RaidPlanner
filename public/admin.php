@@ -5,7 +5,8 @@ $me = require_officer();
 if (is_post()) {
     switch ($_POST['form'] ?? '') {
         case 'weekly_reset':
-            $n = q('UPDATE members SET clear_semaine = 0, updated_at = ? WHERE clear_semaine = 1', [time()])->rowCount();
+            q('UPDATE raid_progress SET clear_semaine=0 WHERE clear_semaine=1');
+        $n = q('UPDATE members SET clear_semaine = 0, updated_at = ? WHERE clear_semaine = 1', [time()])->rowCount();
             flash('ok', "Reset hebdomadaire fait : $n joueur" . ($n > 1 ? 's' : '') . ' remis à « pas encore clear ».');
             break;
         case 'aion_sync':
@@ -18,16 +19,16 @@ if (is_post()) {
                 . ($sum['remaining'] ? " Il en reste {$sum['remaining']} : relance pour continuer." : ''));
             break;
         case 'code':
-            $m = member_by_id((int) ($_POST['member_id'] ?? 0));
-            if ($m && !can_act_on($me, $m)) {
-                // Un code permet de choisir un nouveau mot de passe, donc de prendre le compte : jamais sur son rang ou au-dessus.
-                flash('error', (int) $m['id'] === (int) $me['id'] ? 'Change ton mot de passe dans « Mon profil ».'
-                    : (is_leader($m) ? "L'accès d'un admin se réinitialise en ligne de commande (php bin/install.php)."
-                    : "Seul un admin peut réinitialiser l'accès d'un officier."));
-            } elseif ($m) {
-                $code = issue_activation_code((int) $m['id']);
-                // Affiché une seule fois : seul le hash est stocké.
-                $_SESSION['last_code'] = ['pseudo' => $m['pseudo'], 'code' => $code];
+            $result = tx(function () {
+                $actor = current_member(true);
+                $m = member_by_id((int) ($_POST['member_id'] ?? 0));
+                if (!$actor || !$m || !can_act_on($actor, $m)) return null;
+                return ['pseudo' => $m['pseudo'], 'code' => issue_activation_code((int) $m['id'])];
+            });
+            if ($result === null) {
+                flash('error', 'Réinitialisation non autorisée.');
+            } else {
+                $_SESSION['last_code'] = $result;
             }
             break;
     }
@@ -51,12 +52,13 @@ admin_tabs('admin');
   <section class="code-box" role="status">
     <p>Code d'activation pour <strong><?= e($lastCode['pseudo']) ?></strong>, valable 7 jours :</p>
     <p class="code"><?= e($lastCode['code']) ?></p>
-    <p class="muted small">Envoie-le en message privé avec le lien de la page « Activer mon profil ». Il ne sera plus affiché ensuite.</p>
+    <p class="muted small">Envoie-le en message privé avec le lien de la page « Activer mon profil ». Il ne sera plus affiché ensuite. L’ancien mot de passe et les anciennes sessions ne sont plus valides.</p>
   </section>
 <?php endif; ?>
 
-<section class="panel">
-    <h2>Reset hebdomadaire</h2>
+<details class="panel admin-fold">
+  <summary><span>Reset hebdomadaire</span></summary>
+  <div class="admin-fold-body">
     <p><?= $stats['cleared'] ?> joueur<?= $stats['cleared'] > 1 ? 's ont' : ' a' ?> clear cette semaine.
       <?php if (weekly_reset_enabled()): ?>
         Tout le monde repasse automatiquement à « pas encore clear » chaque semaine. Prochain reset : <?= e(fmt_dt(weekly_reset_next())) ?>.
@@ -68,21 +70,25 @@ admin_tabs('admin');
       <?= csrf_field() ?><input type="hidden" name="form" value="weekly_reset">
       <button class="btn <?= weekly_reset_enabled() ? 'btn-ghost' : 'btn-gold' ?>" type="submit">Faire le reset maintenant</button>
     </form>
-</section>
+  </div>
+</details>
 
 <?php if ((int) cfg('backup_every_hours') > 0): ?>
-<section class="panel">
-  <h2>Sauvegardes automatiques</h2>
+<details class="panel admin-fold">
+  <summary><span>Sauvegardes automatiques</span></summary>
+  <div class="admin-fold-body">
   <p>Toutes les <?= (int) cfg('backup_every_hours') ?> h, dans <code>data/backups/</code> sur le serveur (hors du site : à récupérer par SFTP).
     <?= $backups['count'] ?> sauvegarde<?= $backups['count'] > 1 ? 's' : '' ?> conservée<?= $backups['count'] > 1 ? 's' : '' ?> sur <?= (int) cfg('backup_keep') ?>,
     dernière <?= e(fmt_ago($backups['last'])) ?>.</p>
   <?php if ($backups['error']): ?><p class="flash flash-error">Dernier échec : <?= e($backups['error']) ?></p><?php endif; ?>
-</section>
+  </div>
+</details>
 <?php endif; ?>
 
 <?php if (aion_enabled()): ?>
-<section class="panel">
-  <h2>GS et CP lus en jeu</h2>
+<details class="panel admin-fold">
+  <summary><span>GS et CP lus en jeu</span></summary>
+  <div class="admin-fold-body">
   <p>Les fiches sont lues sur le site officiel d'AION 2 (serveur <?= e(cfg('aion_server_name')) ?>) et relues toutes les <?= (int) cfg('aion_refresh_hours') ?> h, en arrière-plan.
     <?= $aion['ok'] ?> à jour, <?= $aion['not_found'] ?> introuvable<?= $aion['not_found'] > 1 ? 's' : '' ?>, <?= $aion['error'] ?> en erreur, <?= $aion['never'] ?> jamais lue<?= $aion['never'] > 1 ? 's' : '' ?>.
     Dernière lecture : <?= e(fmt_ago($aion['last'])) ?>.</p>
@@ -98,11 +104,13 @@ admin_tabs('admin');
       <?php endforeach; ?>
     </ul>
   <?php endif; ?>
-</section>
+  </div>
+</details>
 <?php endif; ?>
 
-<section class="panel">
-  <h2>Accès des membres</h2>
+<details class="panel admin-fold">
+  <summary><span>Accès des membres</span></summary>
+  <div class="admin-fold-body">
   <p class="muted">Les profils importés de l'Excel n'ont pas encore de mot de passe. Génère un code pour qu'un joueur active son profil, ou pour réinitialiser l'accès d'un joueur qui a oublié son mot de passe.</p>
   <ul class="access-list">
     <?php foreach ($members as $m): ?>
@@ -112,7 +120,7 @@ admin_tabs('admin');
         <span class="muted small"><?= ($m['active'] ? 'Compte actif' : 'Pas encore activé')
             . (($m['activation_expires'] && $m['activation_expires'] > time()) ? ', code en attente jusqu\'au ' . e(fmt_dt($m['activation_expires'])) : '') ?></span>
         <?php if (can_act_on($me, $m)): ?>
-        <form method="post" class="inline"<?= $m['active'] ? ' data-confirm="Générer un code de réinitialisation pour ' . e($m['pseudo']) . ' ?"' : '' ?>>
+        <form method="post" class="inline"<?= $m['active'] ? ' data-confirm="Couper immédiatement les accès et générer un code de réinitialisation pour ' . e($m['pseudo']) . ' ?"' : '' ?>>
           <?= csrf_field() ?><input type="hidden" name="form" value="code"><input type="hidden" name="member_id" value="<?= (int) $m['id'] ?>">
           <button class="mini" type="submit"><?= $m['active'] ? 'Réinitialiser l\'accès' : 'Générer un code' ?></button>
         </form>
@@ -122,5 +130,6 @@ admin_tabs('admin');
       </li>
     <?php endforeach; ?>
   </ul>
-</section>
+  </div>
+</details>
 <?php page_footer();

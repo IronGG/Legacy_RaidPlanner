@@ -63,7 +63,7 @@ function aion_get(string $url, array $query): array
     if ($code !== 200) {
         throw new AionError("Le site officiel d'AION 2 a répondu avec le code $code.", $code);
     }
-    $data = json_decode((string) $body, true);
+    $data = json_decode((string) $body, true, 512, JSON_BIGINT_AS_STRING);
     if (!is_array($data)) {
         throw new AionError("Réponse inattendue du site officiel d'AION 2.");
     }
@@ -103,13 +103,39 @@ function aion_search(string $name): array
         }
         foreach ($d['list'] as $r) {
             if ((int) ($r['serverId'] ?? 0) !== (int) cfg('aion_server_id') || empty($r['characterId'])) continue;
-            $rows[] = ['id' => rawurldecode((string) $r['characterId']), 'name' => aion_clean_name((string) ($r['name'] ?? '')), 'level' => (int) ($r['level'] ?? 0)];
+            $rows[] = ['id' => rawurldecode((string) $r['characterId']), 'name' => aion_clean_name((string) ($r['name'] ?? '')), 'level' => (int) ($r['level'] ?? 0), 'charKey' => aion_portrait_key($r)];
         }
         $found = array_filter($rows, fn($r) => mb_strtolower($r['name']) === mb_strtolower($name));
         if ($found || $page >= (int) ($d['pagination']['endPage'] ?? 1)) break;
         usleep(AION_PAUSE_US);
     }
     return $rows;
+}
+
+/** Clé numérique du portrait, jamais l'identifiant chiffré du profil. */
+function aion_portrait_key(array $source): ?string
+{
+    foreach (['charKey', 'characterKey'] as $field) {
+        $v = $source[$field] ?? null;
+        if ((is_int($v) || is_string($v)) && preg_match('/^[0-9]{1,25}$/D', (string)$v)) return (string)$v;
+    }
+    foreach (['profileImageUrl','characterImageUrl','imageUrl','avatarUrl','profileImage'] as $field) {
+        $url = $source[$field] ?? null;
+        if (is_string($url) && parse_url($url, PHP_URL_HOST) === 'profileimg.plaync.com') {
+            parse_str((string)parse_url($url, PHP_URL_QUERY), $q);
+            if (isset($q['charKey']) && is_string($q['charKey']) && preg_match('/^[0-9]{1,25}$/D', $q['charKey'])) return $q['charKey'];
+        }
+    }
+    return null;
+}
+function aion_portrait_url(int $server, string $key): string
+{
+    return 'https://profileimg.plaync.com/game_profile_images/aion2global/images?' . http_build_query(['gameServerKey'=>$server,'charKey'=>$key]);
+}
+function aion_class_emblem(?string $class): ?string
+{
+    $slug = ['Gladiateur'=>'gladiator','Templier'=>'templar','Assassin'=>'assassin','Rôdeur'=>'ranger','Sorcier'=>'sorcerer','Spiritualiste'=>'spiritmaster','Clerc'=>'cleric','Aède'=>'chanter'][$class ?? ''] ?? null;
+    return $slug ? 'https://assets.playnccdn.com/static-aion2/characters/img/class/class_icon_'.$slug.'.png' : null;
 }
 
 /** Fiche officielle d'un personnage, ou null s'il n'existe pas (ou plus). */
@@ -130,6 +156,19 @@ function aion_info(string $characterId): ?array
     foreach ($d['stat']['statList'] ?? [] as $s) {
         if (($s['type'] ?? '') === 'ItemLevel') $itemLevel = (int) $s['value'];
     }
+
+    $serverId = (int) cfg('aion_server_id');
+    $charKey = aion_portrait_key($p) ?: aion_portrait_key($d);
+    // La recherche peut fournir la clé numérique absente de la fiche.
+    if (!$charKey && !empty($p['characterName'])) {
+        try {
+            foreach (aion_search((string) $p['characterName']) as $row) {
+                if ($row['id'] === rawurldecode($characterId)) { $charKey = $row['charKey']; break; }
+            }
+        } catch (AionError $e) { /* Les statistiques restent utilisables. */ }
+    }
+    $avatarUrl = $charKey ? aion_portrait_url($serverId, $charKey) : null;
+
     return [
         'name'   => (string) ($p['characterName'] ?? ''),
         'cp'     => isset($p['combatPower']) ? (int) $p['combatPower'] : null,
@@ -137,6 +176,7 @@ function aion_info(string $characterId): ?array
         'level'  => (int) ($p['characterLevel'] ?? 0),
         'class'  => (string) ($p['className'] ?? ''),
         'legion' => (string) ($p['regionName'] ?? ''), // NCSOFT range le nom de légion dans « regionName »
+        'avatar' => $avatarUrl,
     ];
 }
 
@@ -150,6 +190,16 @@ function aion_char_name(array $m): string
  * Liens vers les sites qui détaillent l'équipement du personnage (kisk.app, shugo.gg…), libellé => URL.
  * Seulement pour un personnage trouvé en jeu : un nom inconnu mènerait à une page vide.
  */
+function aion_safe_portrait(mixed $raw): string
+{
+    if (!is_string($raw)) return '';
+    $url = str_replace('/aion2global/images/game?', '/aion2global/images?', $raw);
+    if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) || !filter_var($url, FILTER_VALIDATE_URL)) return '';
+    $p = parse_url($url);
+    if (!$p || strtolower($p['scheme'] ?? '') !== 'https' || isset($p['user']) || isset($p['pass']) || (isset($p['port']) && $p['port'] !== 443)) return '';
+    return in_array(strtolower($p['host'] ?? ''), ['profileimg.plaync.com','assets.playnccdn.com','fizz-download.playnccdn.com'], true) ? $url : '';
+}
+
 function aion_armory_links(array $m): array
 {
     if (aion_enabled() && ($m['sync_status'] ?? '') !== 'ok') return [];
@@ -164,7 +214,9 @@ function aion_armory_links(array $m): array
     $links = [];
     foreach ((array) cfg('aion_armory_links') as $label => $tpl) {
         if (str_contains((string) $tpl, '{id}') && $vars['{id}'] === '') continue; // pas encore lié au site officiel
-        $links[(string) $label] = strtr((string) $tpl, $vars);
+        $url = strtr((string) $tpl, $vars);
+        if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['https','http'], true)) continue;
+        $links[(string) $label] = $url;
     }
     return $links;
 }
@@ -183,7 +235,7 @@ function armory_links_html(array $m, string $class = 'armory'): string
 }
 
 /**
- * Lit la fiche officielle d'un membre et met à jour GS, CP, classe et niveau.
+ * Lit la fiche officielle d'un membre et met à jour GS, CP, classe, niveau et portrait.
  * Retourne ['status' => ok|not_found|error, 'message' => ..., 'candidates' => [...]].
  */
 function aion_sync_member(array $m): array
@@ -230,9 +282,10 @@ function aion_sync_member(array $m): array
         $classe = in_array($info['class'], opts('classe', null, true), true) ? $info['class'] : $m['classe'];
         // On garde l'orthographe exacte du jeu si elle diffère du pseudo (accents, majuscules…)
         $perso = mb_strtolower($info['name']) === mb_strtolower((string) $m['pseudo']) ? null : $info['name'];
-        q("UPDATE members SET gs = ?, cp = ?, classe = ?, perso = ?, aion_char_id = ?, aion_level = ?, aion_legion = ?,
+        $avatar = $info['avatar'] ?? ($m['aion_avatar'] ?? null);
+        q("UPDATE members SET gs = ?, cp = ?, classe = ?, perso = ?, aion_char_id = ?, aion_level = ?, aion_legion = ?, aion_avatar = ?,
                               synced_at = ?, sync_status = 'ok', sync_message = NULL, sync_tried_at = ? WHERE id = ?",
-            [$info['gs'] ?? $m['gs'], $info['cp'] ?? $m['cp'], $classe, $perso, $charId, $info['level'], $info['legion'] ?: null, $now, $now, $m['id']]);
+            [$info['gs'] ?? $m['gs'], $info['cp'] ?? $m['cp'], $classe, $perso, $charId, $info['level'], $info['legion'] ?: null, $avatar, $now, $now, $m['id']]);
         return ['status' => 'ok', 'message' => $info['name'] . ' : GS ' . fmt_gs($info['gs']) . ', CP ' . fmt_cp($info['cp']) . '.', 'info' => $info];
     } catch (AionError $e) {
         q("UPDATE members SET sync_status = 'error', sync_message = ?, sync_tried_at = ? WHERE id = ?", [$e->getMessage(), $now, $m['id']]);
@@ -244,13 +297,13 @@ function aion_sync_member(array $m): array
 function aion_due_members(int $limit, bool $all = false): array
 {
     if ($all) {
-        return q('SELECT * FROM members ORDER BY sync_tried_at IS NOT NULL, sync_tried_at, id LIMIT ?', [$limit])->fetchAll();
+        return q('SELECT * FROM members WHERE character_removed = 0 ORDER BY sync_tried_at IS NOT NULL, sync_tried_at, id LIMIT ?', [$limit])->fetchAll();
     }
     $fresh = time() - (int) cfg('aion_refresh_hours') * 3600;
     return q("SELECT * FROM members
-              WHERE sync_tried_at IS NULL
+              WHERE character_removed = 0 AND (sync_tried_at IS NULL
                  OR (sync_status = 'error' AND sync_tried_at < ?)
-                 OR (sync_status <> 'error' AND sync_tried_at < ?)
+                 OR (sync_status <> 'error' AND sync_tried_at < ?))
               ORDER BY sync_tried_at IS NOT NULL, sync_tried_at, id LIMIT ?", [time() - AION_RETRY_ERR, $fresh, $limit])->fetchAll();
 }
 

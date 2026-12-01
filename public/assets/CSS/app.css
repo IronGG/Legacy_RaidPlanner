@@ -1,0 +1,41 @@
+@import url("variables.css?v=ddb40afb607a");
+@import url("base.css");
+@import url("header.css?v=5ddca47e874c");
+@import url("layout.css?v=6bf963d8f112");
+@import url("components.css");
+@import url("raids.css");
+@import url("forms.css?v=dcdddbf627");
+@import url("game.css");
+@import url("members.css");
+@import url("officers.css");
+@import url("responsive.css");
+@import url("war.css?v=23f6b8740bcd");
+@import url("raid-room.css?v=afbfbbcdc4");
+.raid-admin-preview{display:block;width:100%;max-width:600px;height:110px;object-fit:cover;border-radius:8px}.raid-admin-form{padding:16px;gap:12px}.raid-admin-form button{color:#e6ca80}
+
+.room-kind-picker{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:10px}
+.room-kind-picker .room-kind-option{--kind-color:#e5ce85;display:block;margin:0;min-width:0}
+.room-kind-picker .room-kind-donjon{--kind-color:#a4c7f5}
+.room-kind-picker .room-kind-abyss{--kind-color:#d3a2ef}
+.room-kind-picker .room-kind-option span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px;box-sizing:border-box;border:1px solid #594365;border-radius:10px;background:#211b2e;color:var(--kind-color);padding:10px;text-align:center}
+.room-kind-picker .room-kind-option b{font-size:25px;line-height:1.1}
+.room-kind-picker .room-kind-option small{font-size:11px;font-weight:normal}
+.room-kind-picker .room-kind-option input:checked+span{border-color:var(--kind-color);background:#34283f;color:var(--kind-color);box-shadow:inset 0 0 0 1px var(--kind-color)}
+.room-kind-picker .room-kind-option input:focus-visible+span{outline:2px solid var(--kind-color);outline-offset:3px}
+
+.abyss-activity-section h2{color:#d3a2ef}
+.abyss-activity-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.abyss-activity-option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #594365;border-radius:10px;background:#211b2e;cursor:pointer}
+.abyss-activity-option:has(input:checked){border-color:#d3a2ef;background:#39254b}
+.abyss-activity-option input{accent-color:#d3a2ef;flex:none;margin-top:4px}
+.abyss-activity-option span{display:grid;gap:4px;overflow-wrap:anywhere}
+.abyss-activity-option small{color:#b9a7d6}
+
+ .abyss-fixed-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.abyss-fixed-slots{display:flex;gap:4px;flex:none}
+.abyss-role-slot{position:relative;display:block;width:30px;height:30px;margin:0;cursor:pointer}
+.abyss-role-visual{display:grid;place-items:center;width:100%;height:100%;border-radius:5px;background:#30263e;color:#b9a7d6;font-size:17px;overflow:hidden}
+.abyss-role-visual img{width:26px;height:26px;object-fit:contain}
+.abyss-role-slot select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;min-width:0}
+.abyss-role-slot:focus-within{outline:2px solid #d3a2ef;outline-offset:2px;border-radius:5px}
+.abyss-role-slot:hover .abyss-role-visual{background:#49365c}

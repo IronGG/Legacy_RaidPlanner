@@ -1,0 +1,23 @@
+
+* { box-sizing: border-box; }
+/* Fond d'écran global Légion Legacy appliqué sur TOUTES les pages du site */
+body {
+  margin: 0;
+  background: var(--abyss);
+  color: var(--parchment);
+  font: 16px/1.5 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--aether); text-underline-offset: 3px; }
+a:hover { color: #a6e8f3; }
+h1, h2 { font-family: var(--serif); font-weight: 600; line-height: 1.2; margin: 0 0 .4em; }
+h1 { font-size: 2rem; letter-spacing: .01em; }
+h2 { font-size: 1.3rem; }
+p { margin: 0 0 .8em; }
+.muted { color: var(--mist); }
+.small { font-size: .875rem; }
+.num { font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 2px solid var(--aether); outline-offset: 2px; }
+

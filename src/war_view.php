@@ -62,21 +62,27 @@ function render_war_index(array $me): void
     if (!$current) {
         echo '<div class="empty"><p>Aucune war prévue pour le moment.</p></div>';
     } else {
-        echo '<div class="war-list">';
+        echo '<div class="war-index-heading"><h2>Prochaines wars</h2><span>' . e(plural(count($current), 'événement')) . '</span></div><div class="war-list war-index-list">';
+        $months = ['JANV', 'FÉVR', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
+        $days = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'];
+        $stats = ['present' => ['✓', 'Présents'], 'late' => ['◷', 'Retards'], 'tentative' => ['?', 'Provisoires'], 'bench' => ['▤', 'Banc'], 'absent' => ['×', 'Absents']];
         foreach ($current as $w) {
             $id = (int) $w['id'];
             $c = $counts[$id];
             $my = $mine[$id] ?? null;
-            echo '<a class="war-card' . ((int) $w['cancelled'] ? ' is-cancelled' : '') . '" href="war.php?w=' . $id . '">'
-                . '<div class="war-card-main"><h2>' . e(ucfirst(fmt_dt($w['starts_at']))) . '</h2>'
-                . '<p class="meta">' . war_phase_html($w) . '<span>' . plural($c['in'], 'inscrit') . ($c['bench'] ? ' (+' . $c['bench'] . ' au banc)' : '') . '</span>'
-                . ($c['absent'] ? '<span>' . plural($c['absent'], 'absent') . '</span>' : '') . '</p>'
+            $d = local_dt((int) $w['starts_at']);
+            $day = (int) $d->format('N');
+            echo '<a class="war-card war-index-card' . ((int) $w['cancelled'] ? ' is-cancelled' : '') . '" href="war.php?w=' . $id . '">'
+                . '<div class="war-index-top"><div class="war-calendar"><span>' . e($days[$day - 1]) . '</span><strong>' . e($d->format('j')) . '</strong><span>' . e($months[(int) $d->format('n') - 1]) . '</span></div>'
+                . '<div class="war-card-main"><h2>War du ' . e(WAR_DAY_NAMES[$day]) . '</h2><p class="war-index-time">◷ ' . e($d->format('H\hi')) . '</p><p class="meta">' . war_phase_html($w) . '</p>'
                 . ($w['message'] ? '<p class="war-card-msg">' . e($w['message']) . '</p>' : '') . '</div>'
                 . '<div class="war-card-side">'
-                . ($my ? '<span class="war-my war-my-' . e($my) . '">' . e(WAR_STATUSES[$my]) . '</span>'
-                       : ((int) $w['cancelled'] ? '' : '<span class="war-my war-my-none">Pas encore répondu</span>'))
-                . ($w['published_at'] ? '<span class="badge badge-aether">Compo publiée</span>' : '')
-                . '</div></a>';
+                . ($my ? '<span class="war-my war-my-' . e($my) . '">' . e(WAR_STATUSES[$my]) . '</span>' : ((int) $w['cancelled'] ? '' : '<span class="war-my war-my-none">Pas encore répondu</span>'))
+                . '<span class="war-index-pub">' . ($w['published_at'] ? 'Compo publiée' : 'Compo non publiée') . '</span><span class="war-index-cta">Voir la war ›</span></div></div><div class="war-index-stats">';
+            foreach ($stats as $key => [$symbol, $label]) {
+                echo '<div class="war-index-stat war-index-stat-' . e($key) . '"><strong><span aria-hidden="true">' . e($symbol) . '</span> ' . (int) $c[$key] . '</strong><span>' . e($label) . '</span></div>';
+            }
+            echo '</div></a>';
         }
         echo '</div>';
     }
@@ -95,10 +101,24 @@ function render_war_index(array $me): void
 }
 
 /** Formulaire de réponse du membre connecté (hors de la zone rafraîchie, pour ne pas perdre son choix). */
+function war_arrival_html(array $s): string
+{
+    return !empty($s['arrival_time']) ? '<span class="war-arrival">' . e(str_replace(':', 'h', $s['arrival_time'])) . '</span>' : '';
+}
+
+function war_arrival_select(array $war, ?string $selected = null): string
+{
+    $html = '<label class="war-arrival-choice">Heure de présence<select name="arrival_time"><option value="">À préciser</option>';
+    foreach (war_arrival_options($war) as $hour) $html .= '<option value="' . e($hour) . '"' . ($selected === $hour ? ' selected' : '') . '>' . e(str_replace(':', 'h', $hour)) . '</option>';
+    return $html . '</select></label>';
+}
+
 function render_war_answer(array $war, array $me): void
 {
     $s = war_signup_of((int) $war['id'], (int) $me['id']);
-    $role = war_role_for_class($me['classe']);
+    $characters = character_choices($me);
+    $selected = (int) ($s['character_id'] ?? 0);
+    if (!isset($characters[$selected])) $selected = array_key_first($characters);
     ?>
   <section class="panel war-answer" aria-labelledby="answer-title">
     <h2 id="answer-title">Ta réponse
@@ -107,13 +127,36 @@ function render_war_answer(array $war, array $me): void
     </h2>
     <form method="post" action="war.php?w=<?= (int) $war['id'] ?>">
       <?= csrf_field() ?><input type="hidden" name="action" value="signup">
-      <p class="war-role-info"><?= class_icon($me['classe'], 26) ?><span>Rôle en war : <strong class="role-tag <?= e(role_class($role)) ?>"><?= e($role) ?></strong>
-        <span class="muted">d'après ta classe (<?= e($me['classe'] ?: 'Autre') ?>) · CP <?= e(fmt_cp($me['cp'])) ?></span></span></p>
+      <fieldset class="war-character-field">
+        <legend>Choisir ton personnage</legend>
+        <div class="war-character-list">
+          <?php foreach ($characters as $cid => $c): $role = war_role_for_class($c['classe']); ?>
+            <label class="war-character-card">
+              <input type="radio" name="character_id" value="<?= (int) $cid ?>" <?= $selected === $cid ? 'checked' : '' ?>>
+              <?= character_avatar($c, 64) ?>
+              <span class="war-character-info">
+                <small><?= $cid === 0 ? '★ Principal' : 'Secondaire' ?></small>
+                <strong><?= e($c['character_name']) ?></strong>
+                <span><?= e($c['classe']) ?> · <span class="<?= e(role_class($role)) ?>"><?= e($role) ?></span></span>
+                <small>GS <?= e(fmt_gs($c['gs'] ?? null)) ?> · CP <?= e(fmt_cp($c['cp'] ?? null)) ?></small>
+              </span>
+            </label>
+          <?php endforeach; ?>
+        </div>
+      </fieldset>
       <div class="war-status-btns">
         <?php foreach (WAR_STATUSES as $key => $label): ?>
           <button class="btn war-btn war-btn-<?= e($key) ?><?= ($s['status'] ?? '') === $key ? ' is-current' : '' ?>" type="submit" name="status" value="<?= e($key) ?>"><?= e($label) ?></button>
         <?php endforeach; ?>
       </div>
+      <?php if (($s['status'] ?? '') === 'present'): ?>
+        <div class="war-answer-hours" role="group" aria-label="Heure de présence">
+          <span class="war-hour-icon" title="Heure de présence" aria-hidden="true">◷</span>
+          <?php foreach (war_arrival_options($war) as $hour): $active = ($s['arrival_time'] ?? null) === $hour; ?>
+            <button type="submit" name="arrival_time" value="<?= e($hour) ?>" class="btn war-hour-btn<?= $active ? ' is-current' : '' ?>" aria-pressed="<?= $active ? 'true' : 'false' ?>"><?= e(str_replace(':', 'h', $hour)) ?></button>
+          <?php endforeach; ?>
+        </div>
+      <?php endif; ?>
       <p class="hint">Clique sur ta réponse ; tu peux la changer jusqu'à la fin de la war. Si ta classe est fausse, corrige-la dans Mon profil.</p>
     </form>
   </section>
@@ -131,6 +174,12 @@ function render_war_live(array $war, array $me): void
     $layout = war_layout($id);
     $published = (bool) $war['published_at'];
 
+    $counts = war_counts($signups);
+    echo '<div class="war-counts">';
+    foreach (['in' => 'Inscrits', 'present' => 'Présents', 'late' => 'En retard', 'tentative' => 'Provisoires', 'bench' => 'Banc', 'absent' => 'Absents'] as $key => $label) {
+        echo '<div class="war-count war-count-' . e($key) . '"><strong>' . (int) $counts[$key] . '</strong><span>' . e($label) . '</span></div>';
+    }
+    echo '</div>';
     if ($war['message']) echo '<p class="war-message">' . nl2br(e($war['message'])) . '</p>';
     if ($manage) render_war_tools($war, $signups, $me);
 
@@ -178,6 +227,13 @@ function render_war_tools(array $war, array $signups, array $me): void
       <?php endif; ?>
       <form method="post" data-ajax data-confirm="Remettre tous les joueurs dans « À placer » ? Les troupes et les groupes restent."><?= csrf_field() ?><input type="hidden" name="action" value="clear"><button class="mini" type="submit">Tout remettre à placer</button></form>
       <details class="war-pop">
+        <summary class="mini">Horaires de présence</summary>
+        <form method="post" data-ajax class="war-pop-body"><?= csrf_field() ?><input type="hidden" name="action" value="arrival_options">
+          <label>Horaires séparés par des virgules<input name="arrival_options" value="<?= e($war['arrival_options']) ?>" required maxlength="100"></label>
+          <button class="mini" type="submit">Enregistrer</button>
+        </form>
+      </details>
+      <details class="war-pop">
         <summary class="mini">Message</summary>
         <form method="post" data-ajax class="war-pop-body"><?= csrf_field() ?><input type="hidden" name="action" value="message">
           <label for="f-war-msg" class="small muted">Affiché en haut de la war, pour tout le monde</label>
@@ -194,6 +250,7 @@ function render_war_tools(array $war, array $signups, array $me): void
               <option value="<?= (int) $m['id'] ?>"><?= e($m['pseudo']) ?><?= isset($answers[(int) $m['id']]) ? ' (' . e($answers[(int) $m['id']]) . ')' : '' ?></option>
             <?php endforeach; ?>
           </select>
+          <?= war_arrival_select($war) ?>
           <span class="war-status-btns">
             <?php foreach (WAR_STATUSES as $key => $label): ?><button class="mini war-btn-<?= e($key) ?>" type="submit" name="status" value="<?= e($key) ?>"><?= e($label) ?></button><?php endforeach; ?>
           </span>
@@ -223,10 +280,13 @@ function render_war_board(array $war, array $layout, array $byMember, array $me,
 {
     $placed = $layout['placed'];
     echo '<div class="war-board' . ($edit ? ' war-editing' : '') . '"' . ($edit ? ' data-editor' : '') . '>';
-    if ($edit) render_war_pool($byMember, $placed);
+    if ($edit) render_war_pool($byMember, $placed, $war);
     echo '<div class="war-troops">';
     if (!$layout['troops']) echo '<p class="empty">Aucune troupe. Ajoute-en une pour commencer.</p>';
     $tcount = count($layout['troops']);
+    $roles = war_roles_order();
+    $roleIcons = [];
+    foreach ($roles as $role) $roleIcons[$role] = role_icon($role, 18);
     foreach ($layout['troops'] as $ti => $t) {
         $cap = array_sum(array_map(fn($g) => (int) $g['size'], $t['groups']));
         $filled = array_sum(array_map(fn($g) => count($g['slots']), $t['groups']));
@@ -247,7 +307,12 @@ function render_war_board(array $war, array $layout, array $byMember, array $me,
                 . war_mini_form('troop_delete', ['troop_id' => $tid], 'Supprimer', 'Supprimer la troupe', 'Supprimer « ' . $t['name'] . ' » ? Ses joueurs repassent dans « À placer ».', true)
                 . '</div>';
         }
-        echo '</header><div class="war-groups">';
+        echo '</header><div class="war-troop-roles">';
+        $roleCounts = array_count_values(array_column($inTroop, 'role'));
+        foreach (array_unique(array_merge($roles, array_keys($roleCounts))) as $role) {
+            echo '<span class="war-role-count ' . e(role_class($role)) . '" title="' . e($role) . '">' . ($roleIcons[$role] ?? '') . '<span>' . e($role) . '</span> <b>' . (int) ($roleCounts[$role] ?? 0) . '</b></span>';
+        }
+        echo '</div><div class="war-groups">';
         foreach ($t['groups'] as $g) {
             $gid = (int) $g['id'];
             echo '<section class="war-group"><header><h3>Groupe ' . (int) $g['number'] . ' <small>' . count($g['slots']) . '/' . (int) $g['size'] . '</small></h3>';
@@ -267,8 +332,8 @@ function render_war_board(array $war, array $layout, array $byMember, array $me,
                     echo '<li class="war-slot ' . e(role_class($s['role'])) . ($isMe ? ' is-me' : '') . ($edit ? ' pickable' : '') . '"'
                         . ' data-group="' . $gid . '" data-slot="' . $i . '"' . ($edit ? ' data-member="' . $mid . '" draggable="true"' : '')
                         . ' title="' . e($s['pseudo'] . ' · ' . $s['classe'] . ' · ' . $s['role'] . ' · CP ' . fmt_cp($s['cp']) . ' · ' . WAR_STATUSES[$s['status']]) . '">'
-                        . class_icon($s['classe'], 24) . '<span class="war-name">' . e($s['pseudo']) . '</span>'
-                        . war_status_badge($s['status']) . war_cp_html($s['cp']) . '</li>';
+                        . character_avatar($s,24) . '<span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>'
+                        . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</li>';
                 } else {
                     echo '<li class="war-slot war-slot-empty" data-group="' . $gid . '" data-slot="' . $i . '"><span class="sr">Place libre</span></li>';
                 }
@@ -300,22 +365,22 @@ function war_cmp_cp(array $a, array $b): int
 }
 
 /** Joueurs inscrits pas encore placés, par rôle ; on y dépose un joueur pour le sortir de sa troupe. */
-function render_war_pool(array $byMember, array $placed): void
+function render_war_pool(array $byMember, array $placed, array $war): void
 {
     $todo = array_filter($byMember, fn($s) => in_array($s['status'], WAR_PLACEABLE, true) && !isset($placed[(int) $s['member_id']]));
     usort($todo, 'war_cmp_cp');
     $byRole = [];
     foreach ($todo as $s) $byRole[$s['role']][] = $s;
     $roles = war_roles_order();
-    echo '<aside class="war-pool" data-pool-drop aria-label="Joueurs à placer"><h2>À placer <small>' . count($todo) . '</small></h2>'
+    echo '<aside class="war-pool" data-pool-drop aria-label="Joueurs à placer"><h2>À placer <small>' . count($todo) . '</small></h2>' . '<label class="war-arrival-choice">Disponibles à<select data-war-hour><option value="">Tous</option>' . implode('', array_map(fn($h) => '<option value="' . e($h) . '">' . e(str_replace(':', 'h', $h)) . '</option>', war_arrival_options($war))) . '</select></label>'
         . '<p class="hint">Glisse un joueur sur une place, ou clique sur lui puis sur la place. Sur une place occupée, les deux échangent. Pour sortir un joueur de sa troupe, lâche-le ici ou n\'importe où hors des groupes.</p>';
     if (!$todo) echo '<p class="muted small">Tous les inscrits sont placés.</p>';
     foreach ($roles as $role) {
         if (empty($byRole[$role])) continue;
-        echo '<h3 class="' . e(role_class($role)) . '">' . e($role) . ' <small>' . count($byRole[$role]) . '</small></h3><ul class="war-chips">';
+        echo '<h3 class="' . e(role_class($role)) . '">' . role_icon($role, 18) . e($role) . ' <small>' . count($byRole[$role]) . '</small></h3><ul class="war-chips">';
         foreach ($byRole[$role] as $s) {
-            echo '<li class="war-chip ' . e(role_class($s['role'])) . ' pickable" data-member="' . (int) $s['member_id'] . '" draggable="true" title="' . e($s['classe']) . '">'
-                . class_icon($s['classe'], 22) . '<span class="war-name">' . e($s['pseudo']) . '</span>' . war_status_badge($s['status']) . war_cp_html($s['cp']) . '</li>';
+            echo '<li class="war-chip ' . e(role_class($s['role'])) . ' pickable" data-arrival="' . e($s['arrival_time'] ?? '') . '" data-member="' . (int) $s['member_id'] . '" draggable="true" title="' . e($s['classe']) . '">'
+                . character_avatar($s,22) . '<span class="war-chip-info"><span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>' . '<span class="war-chip-meta">' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</span></span></li>';
         }
         echo '</ul>';
     }
@@ -336,7 +401,7 @@ function render_war_summary(array $war, array $signups, bool $manage): void
         else $byRole[$s['role']][] = $s;
     }
     $roles = war_roles_order();
-    $name = fn($s) => '<li title="' . e($s['classe']) . '">' . class_icon($s['classe'], 20) . '<span>' . e($s['pseudo']) . '</span>' . war_status_badge($s['status']) . war_cp_html($s['cp']) . '</li>';
+    $name = fn($s) => '<li title="' . e($s['classe']) . '">' . character_avatar($s,20) . '<span>' . e($s['character_name']??$s['pseudo']) . '</span>' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</li>';
     echo '<section class="war-summary"><h2>Réponses <small>' . plural($c['in'], 'inscrit') . ($c['bench'] ? ' (+' . $c['bench'] . ' au banc)' : '')
         . ($c['late'] ? ' · ' . $c['late'] . ' en retard' : '') . ($c['tentative'] ? ' · ' . plural($c['tentative'], 'provisoire') : '') . '</small></h2>';
     if (!$signups) echo '<p class="muted">Personne n\'a encore répondu.</p>';

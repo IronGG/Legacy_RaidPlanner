@@ -1,11 +1,9 @@
 # Légion Legacy : salles de raid (Aion 2)
 
-Petite app web PHP pour organiser les raids de la légion, construite à partir du classeur
-`organisation_ludra_legion_LEGACY.xlsx` :
+Application web PHP pour organiser les activités de la légion.
 
 - **Recensement** : les colonnes de l'onglet « Membres » (classe, rôle, GS, CP, connaissance, meilleure étape,
-  objectif, jours, créneau, helper, inscription, clear semaine, shot caller, notes, vérifié). Les 22 membres de l'Excel
-  sont importés au premier lancement.
+  objectif, jours, créneau, helper, inscription, clear semaine, shot caller, notes, vérifié). Un import facultatif est disponible au premier lancement.
 - **Profils** : chaque membre s'inscrit ou active son profil importé, puis modifie ses infos. Changer ses stats
   remet « Vérifié » à non jusqu'à validation par un officier.
 - **Salles** (comme des rooms de jeu en ligne) : un membre crée une salle avec une durée d'inscription
@@ -13,6 +11,15 @@ Petite app web PHP pour organiser les raids de la légion, construite à partir 
 - **Classes avec emblème** partout (grille de groupe, liste des salles, roster, choix de classe).
 - **Salles récentes** (les 10 dernières des 3 derniers jours, avec leur date) sous la liste, et **Historique complet** (`history.php`) : toutes
   les salles terminées ou annulées des 30 derniers jours, par jour (`recent_rooms_max`, `recent_rooms_days` et `history_days` dans `config.php`).
+
+## Fonctionnalités récentes
+
+- Inscription avec recherche AION 2 et personnage principal obligatoire ; la recherche ne prouve pas la propriété du personnage.
+- Personnages secondaires, progression par raid, inscriptions et clears hebdomadaires par personnage.
+- Checklists journalières et hebdomadaires administrables par les officiers.
+- Suppression de compte avec confirmation et contrôles de permissions.
+
+Les règles historiques des salles ci-dessous restent à vérifier en situation réelle, notamment leur intégration avec les clears par personnage.
 
 ## Règles des salles
 
@@ -22,7 +29,7 @@ Petite app web PHP pour organiser les raids de la légion, construite à partir 
 | Remplacements (délai passé) | La salle reste ouverte. Si quelqu'un part, le premier réserviste dont le rôle convient à la place monte. S'il n'y a personne en réserve, n'importe qui peut prendre la place libre (badge « Remplaçant »). La réserve n'accepte plus de nouveaux. |
 | Terminée / annulée | Le chef de salle (ou un raid lead, ou un officier) clique « Clear réussi » (les titulaires passent « clear cette semaine »), « Finir sans clear » ou « Annuler ». Sans action, la salle s'archive 12 h après le départ, jamais tant que les inscriptions sont ouvertes. |
 
-Autres règles (reprises de l'Excel) :
+Autres règles :
 - un joueur déjà clear cette semaine ne peut pas rejoindre, sauf si la salle accepte les helpers ;
 - un joueur « Indisponible » ne peut pas rejoindre ;
 - GS minimum facultatif par salle ;
@@ -104,7 +111,7 @@ terminées. Quand un officier publie la compo, il l'annonce dans le salon (menti
    `war_channel_id`, `member_role_ids`, `ping_role_id` (facultatif). Envoie le fichier sur le serveur.
 4. **SSH** : `php bin/discord.php setup` (colle le jeton : il ne s'affiche pas ; il est écrit dans `data/discord.php`,
    jamais dans git), puis `php bin/discord.php test`. La commande `setup` affiche l'adresse du cron.
-5. **Portail Discord**, *General Information* > *Interactions Endpoint URL* : `https://legacy.majorsystems.ch/discord.php`,
+5. **Portail Discord**, *General Information* > *Interactions Endpoint URL* : `https://votre-domaine.example/discord.php`,
    puis *Save Changes* (Discord vérifie l'adresse à ce moment ; le site doit déjà être à jour).
 6. **Infomaniak** : *Planificateur de tâches* > *Planifier une tâche*, adresse du cron affichée à l'étape 4,
    toutes les 15 minutes.
@@ -231,7 +238,7 @@ Les informations sur les membres ne sont jamais versionnées (voir `.gitignore`)
 `data/` (la base), `seed/membres.json` (le recensement importé de l'Excel), les icônes envoyées,
 les exports CSV, les sauvegardes `.sqlite` et les fichiers `.xlsx` ou `.zip`.
 
-- Le code ne contient aucun nom de membre. `seed/membres.example.json` contient deux membres fictifs :
+- `seed/membres.example.json` contient deux exemples de membres :
   copie-le en `seed/membres.json` pour tester l'app sur une base vide.
 - `seed/membres.json` ne sert qu'au tout premier lancement (création de la base). Sur un serveur déjà installé,
   il n'est plus utile.

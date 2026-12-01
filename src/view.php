@@ -1,15 +1,30 @@
 <?php
 declare(strict_types=1);
 
+function progression_spaces(): array
+{
+    return [
+        'personal' => ['label' => 'Mon espace Daeva', 'home' => 'daeva.php', 'tabs' => [
+            'daeva.php' => 'Vue d’ensemble', 'raid_progress.php' => 'Progression raid', 'checklist.php' => 'Checklist',
+        ]],
+        'legion' => ['label' => 'Progression de la légion', 'home' => 'raid_legion.php', 'tabs' => [
+            'raid_legion.php' => 'Progression raid',
+        ]],
+    ];
+}
+
 function page_header(string $title, string $active = '', bool $wide = false): void
 {
     $me = current_member();
     $nav = [];
+    $progressionSpaces = progression_spaces();
+    $currentPage = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    $progressionSpace = null;
+    foreach ($progressionSpaces as $space) {
+        if (isset($space['tabs'][$currentPage])) { $progressionSpace = $space; break; }
+    }
     if ($me) {
-        $nav = ['rooms' => ['index.php', 'Salles'], 'war' => ['war.php', 'War'], 'members' => ['members.php', 'Membres'], 'profile' => ['profile.php', 'Mon profil']];
-        if (is_officer($me)) {
-            $nav['admin'] = ['admin.php', 'Officiers'];
-        }
+        $nav = ['progression'=>['daeva.php','Activités'], 'rooms'=>['index.php','Salles'], 'war'=>['war.php','War'], 'members'=>['members.php','Membres'], 'roadmap'=>['roadmap.php','Roadmap']];
     } else {
         $nav = ['login' => ['login.php', 'Se connecter'], 'register' => ['register.php', "S'inscrire"]];
     }
@@ -20,10 +35,28 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> | <?= e(cfg('app_name')) ?></title>
-<link rel="stylesheet" href="<?= e(asset_url('assets/app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('assets/CSS/app.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('assets/CSS/account-avatar.css')) ?>">
+<link rel="stylesheet" href="<?= e(asset_url('assets/CSS/characters.css')) ?>">
+<?php if ($currentPage === 'war.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/war.css')) ?>"><?php endif; ?>
+<?php if ($currentPage === 'room.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/raid-room.css')) ?>"><?php endif; ?>
 <link rel="stylesheet" href="theme.php?v=<?= e(options_version()) ?>">
+<?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['profile.php','account_settings.php','register.php','verification.php'], true) || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'raid_progress.php' || $currentPage === 'daeva.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/Profile.css')) ?>"><?php endif; ?>
+<?php if (in_array($currentPage, ['index.php','room_new.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rooms-index.css')) ?>"><?php endif; ?>
+<?php if ($currentPage === 'room_new.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/room-create.css')) ?>"><?php endif; ?>
+<link rel="stylesheet" href="<?= e(asset_url('assets/CSS/navigation.css')) ?>">
+<?php if ($currentPage === 'admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/admin-fold.css')) ?>"><?php endif; ?>
+<script defer src="<?= e(asset_url('assets/JS/navigation.js')) ?>"></script>
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<script src="<?= e(asset_url('assets/app.js')) ?>" defer></script>
+<?php if ($active === 'register'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/register.css')) ?>"><?php endif; ?>
+<script type="module" src="<?= e(asset_url('assets/JS/app.js')) ?>"></script>
+<?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['raid_admin.php','dungeon_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/officers.css')) ?>"><?php endif; ?>
+<?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['raid_admin.php','dungeon_admin.php'], true)): ?><script type="module" src="<?= e(asset_url('assets/JS/officers.js')) ?>"></script><?php endif; ?>
+<?php if ($currentPage === 'daeva.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/daeva.css')) ?>"><?php endif; ?>
+<?php if ($active === 'progression'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/raid-progress.css')) ?>"><?php endif; ?>
+<?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['checklist.php','checklist_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/checklist.css')) ?>"><?php endif; ?>
+<?php if (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'performance.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/performance.css')) ?>"><?php endif; ?>
+<?php if ($active === 'roadmap' || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'roadmap_admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/roadmap.css')) ?>"><?php endif; ?>
 </head>
 <body data-poll="<?= (int) cfg('poll_ms') ?>">
 <header class="topbar">
@@ -31,16 +64,32 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
     <img src="assets/favicon.svg" width="28" height="28" alt="">
     <span><strong><?= e(cfg('app_name')) ?></strong><small><?= e(cfg('tagline')) ?></small></span>
   </a>
-  <nav class="nav">
+  <nav class="nav" aria-label="Navigation principale">
     <?php foreach ($nav as $key => [$href, $label]): ?>
-      <a href="<?= e($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
+      <?php if ($key === 'progression'): ?>
+      <details class="legacy-menu"><summary<?= $active === 'progression' ? ' class="selected"' : '' ?>><?= nav_symbol($key) ?><?= e($label) ?></summary><div class="legacy-menu-panel">
+      <?php foreach ($progressionSpaces as $space): ?><a href="<?= e($space['home']) ?>"<?= $progressionSpace === $space ? ' aria-current="true"' : '' ?>><?= e($space['label']) ?></a><?php endforeach; ?>
+      </div></details>
+      <?php else: ?>
+      <a href="<?= e($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= nav_symbol($key) ?><?= e($label) ?></a>
+      <?php endif; ?>
     <?php endforeach; ?>
-    <?php if ($me): ?>
-      <form method="post" action="logout.php" class="inline"><?= csrf_field() ?><button class="linkish" type="submit">Se déconnecter</button></form>
-    <?php endif; ?>
+    <?php if ($me && is_officer($me)): ?><details class="legacy-menu"><summary<?= $active==='admin' ? ' class="selected"' : '' ?>><?= nav_symbol('admin') ?>Administration</summary><div class="legacy-menu-panel"><a href="admin.php">Espace officiers</a><?php if (is_leader($me)): ?><a href="performance.php">Espace admin</a><?php endif; ?></div></details><?php endif; ?>
   </nav>
+    <?php if ($me): ?>
+    <div class="nav-actions">
+      <details class="legacy-menu account-menu"><summary><?php if ($avatar = account_avatar_url($me)): ?><img class="nav-account-avatar" src="<?= e($avatar) ?>" alt="" width="30" height="30"><?php else: ?><?= nav_symbol('members') ?><?php endif; ?><span><?= e($me['pseudo']) ?></span></summary><div class="legacy-menu-panel"><a href="profile.php">Mon profil</a><a href="account_settings.php">Paramètres du compte</a><form method="post" action="logout.php"><?= csrf_field() ?><button type="submit" class="legacy-logout">Se déconnecter</button></form></div></details>
+    </div>
+    <?php endif; ?>
 </header>
-<main class="wrap<?= $wide ? ' wrap-wide' : '' ?>">
+<main class="wrap<?= $wide ? ' wrap-wide' : '' ?><?= in_array($currentPage, ['daeva.php', 'raid_progress.php', 'checklist.php', 'profile.php'], true) ? ' wrap-personal' : '' ?>">
+<?php if ($me && $active === 'progression' && $progressionSpace !== null): ?>
+<nav class="raid-space-nav" aria-label="Activités">
+<?php foreach ($progressionSpace['tabs'] as $url=>$label): ?>
+<a href="<?= e($url) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === $url ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
+<?php endforeach; ?>
+</nav>
+<?php endif; ?>
 <?php foreach (take_flashes() as [$type, $msg]): ?>
   <p class="flash flash-<?= e($type) ?>" role="status"><?= e($msg) ?></p>
 <?php endforeach;
@@ -116,10 +165,22 @@ function member_badges(array $m, bool $withStatus = true): string
 /** Onglets de l'espace officiers. */
 function admin_tabs(string $active): void
 {
-    $tabs = ['admin' => ['admin.php', 'Accès et semaine'], 'lists' => ['lists.php', 'Listes du site']];
-    echo '<nav class="tabs" aria-label="Espace officiers">';
+    $pending = (int) q('SELECT COUNT(*) FROM members WHERE verifie = 0')->fetchColumn();
+    $tabs = ['verification' => ['verification.php', 'Comptes à vérifier (' . $pending . ')'], 'admin' => ['admin.php', 'Accès et semaine'], 'lists' => ['lists.php', 'Listes du site'], 'raid_admin' => ['raid_admin.php', 'Gestion des raids'], 'dungeon_admin' => ['dungeon_admin.php', 'Gestion des donjons'], 'abyss_admin' => ['abyss_admin.php', 'Gestion des Abysses'], 'checklist_admin' => ['checklist_admin.php', 'Checklists']];
+    $technical = in_array($active, ['performance','roadmap_admin'], true);
+    if ($technical) {
+        if (!($me = current_member()) || !is_leader($me)) return;
+        $tabs = ['performance'=>['performance.php','Performances'], 'roadmap_admin'=>['roadmap_admin.php','Roadmap']];
+    }
+    echo '<nav class="tabs" aria-label="'.($technical?'Espace admin':'Espace officiers').'">';
     foreach ($tabs as $key => [$href, $label]) {
         echo '<a href="' . e($href) . '"' . ($key === $active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
     }
     echo '</nav>';
+}
+
+function nav_symbol(string $key): string
+{
+    $paths = ['progression'=>'<path d="M3 20V4m0 16h18M7 15l5-5 4 3 5-7"/>','rooms'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 12h1"/>','war'=>'<path d="m4 3 17 17M20 3 3 20M3 15l6 6m6-6 6 6"/>','members'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','roadmap'=>'<path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/>','admin'=>'<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"/>'];
+    return isset($paths[$key]) ? '<svg class="nav-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'.$paths[$key].'</svg>' : '';
 }

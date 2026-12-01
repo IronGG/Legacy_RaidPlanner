@@ -1,0 +1,63 @@
+:root {
+  --page-max-width: 1150px;
+  --abyss: #151b30;
+  --abyss-2: #1c2440;
+  --abyss-3: #262f52;
+  --rule: #323d66;
+  --parchment: #ece6d6;
+  --mist: #9aa2c0;
+  --aether: #72d7e8;
+  --gold: #e3b866;
+  --gold-ink: #241a06;
+  --ember: #e46a5c;
+  --sage: #86cfa2;
+
+
+  --serif: "Palatino Linotype", "Book Antiqua", Palatino, "URW Palladio L", "P052", Georgia, serif;
+  --sans: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+}
+
+:root {
+  /* Couleurs de base (teintées violet/abyssal pour matcher le fond global) */
+  --bg-deep: #080612;
+  --bg-card: rgba(14, 12, 28, 0.72);
+  --bg-card-strong: rgba(18, 15, 36, 0.86);
+  --bg-input: rgba(9, 8, 20, 0.78);
+  --bg-hover: rgba(168, 95, 255, 0.14);
+
+  /* Bordures et accents */
+  --border-subtle: rgba(178, 138, 235, 0.24);
+  --border-gold: rgba(218, 178, 98, 0.48);
+  --border-gold-strong: rgba(242, 202, 118, 0.9);
+  --gold: #e6be6a;
+  --gold-bright: #f7d88b;
+  --cyan-glow: #b56bff;
+
+  /* Typographie */
+  --text-main: #f3effb;
+  --text-muted: #b4a8cc;
+  --text-dim: #7f7399;
+  --font-sans: 'Inter', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+  --font-serif: 'Cinzel', 'Georgia', 'Times New Roman', serif;
+
+  /* États */
+  --ok-bg: rgba(46, 160, 108, 0.24);
+  --ok-border: rgba(82, 214, 152, 0.58);
+  --ok-text: #7ef0b8;
+
+  --pending-bg: rgba(214, 158, 46, 0.22);
+  --pending-border: rgba(240, 185, 65, 0.58);
+  --pending-text: #ffd269;
+
+  --off-bg: rgba(196, 68, 68, 0.22);
+  --off-border: rgba(235, 95, 95, 0.58);
+  --off-text: #ff8c8c;
+
+  /* Rayons & ombres */
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+  --shadow-card: 0 14px 34px rgba(4, 2, 12, 0.58), 0 0 24px rgba(138, 68, 226, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root { --abyss:#17182b; --abyss-2:#131121; --abyss-3:#211a32; --rule:#3d3053; --parchment:#f0ebf5; --mist:#b4a8cc; --bg-deep:var(--abyss); --bg-card:#131121; --bg-card-strong:#1b152b; --gold:#e6ca80; }

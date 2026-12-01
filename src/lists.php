@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 // Chaque liste, et les colonnes qui stockent ses valeurs (mises à jour quand on renomme une option).
 const OPTION_LISTS = [
+    'instance' => ['label' => 'Types d’instances', 'columns' => []],
     'classe'       => ['label' => 'Classes', 'columns' => [['members', 'classe']]],
     'role'         => ['label' => 'Rôles', 'columns' => [['members', 'role'], ['room_slots', 'role']]],
     'etape'        => ['label' => 'Étapes du raid', 'columns' => [['members', 'meilleure_etape'], ['rooms', 'etape']]],
@@ -120,10 +121,28 @@ function options_version(): string
 function option_usage(string $list): array
 {
     $usage = [];
+    if ($list === 'instance') {
+        foreach (q("SELECT o.value AS v, COUNT(*) AS n FROM (SELECT instance_id FROM dungeon_catalog UNION ALL SELECT instance_id FROM raid_catalog) d JOIN options o ON o.id=d.instance_id WHERE o.list='instance' GROUP BY o.id")->fetchAll() as $r) {
+            $usage[$r['v']] = (int) $r['n'];
+        }
+    }
     foreach (OPTION_LISTS[$list]['columns'] as [$table, $col]) {
         foreach (q("SELECT $col AS v, COUNT(*) AS n FROM $table WHERE $col IS NOT NULL GROUP BY $col")->fetchAll() as $r) {
             $usage[$r['v']] = ($usage[$r['v']] ?? 0) + (int) $r['n'];
         }
     }
     return $usage;
+}
+
+/** Icône de rôle choisie dans les listes officiers. */
+function role_icon_url(?string $role): string
+{
+    $icon = opt_row('role', $role)['icon'] ?? '';
+    return $icon && valid_icon_name($icon) ? 'assets/classes/' . $icon : '';
+}
+
+function role_icon(?string $role, int $size = 24): string
+{
+    $url = role_icon_url($role);
+    return $url === '' ? '' : '<img class="role-emblem" src="' . e($url) . '" width="' . $size . '" height="' . $size . '" alt="" aria-hidden="true">';
 }

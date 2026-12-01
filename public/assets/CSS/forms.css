@@ -1,0 +1,64 @@
+/* Formulaires */
+.form { max-width: 760px; }
+.form-narrow { max-width: 420px; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
+.field { margin: 0 0 1.2rem; border: 0; padding: 0; min-width: 0; }
+.field > label, .field > legend { display: block; font-weight: 600; margin-bottom: .4rem; padding: 0; }
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 1rem; }
+.opt { color: var(--mist); font-weight: 400; font-size: .85rem; }
+.hint { color: var(--mist); font-size: .875rem; margin: .4rem 0 0; }
+input:not([type="radio"]):not([type="checkbox"]), select, textarea {
+  width: 100%; padding: .6rem .7rem; font: inherit; color: var(--parchment);
+  background: #10152a; border: 1px solid var(--rule); border-radius: var(--radius);
+}
+input:focus, select:focus, textarea:focus { border-color: var(--aether); outline: none; }
+.code-input { font-variant-numeric: tabular-nums; letter-spacing: .12em; text-transform: uppercase; }
+.checks { display: grid; gap: .5rem; }
+.form-lock { border: 0; margin: 0; padding: 0; min-width: 0; }
+.form-lock:disabled { opacity: .85; }
+.officer-box { margin: 1.5rem 0 1.2rem; padding: 1rem 1.1rem; border: 1px solid var(--gold); border-radius: var(--radius); background: rgba(227, 184, 102, .05); }
+.officer-box h2 { font-size: 1.05rem; margin: 0 0 .7rem; }
+.officer-box h3 { font-size: .95rem; margin: 1.1rem 0 .5rem; }
+.officer-box .hint { margin: .5rem 0 0; }
+.checks > .check { display: flex; gap: .55rem; align-items: center; font-weight: 400; margin: 0; cursor: pointer; }
+.check input { width: 1.05rem; height: 1.05rem; accent-color: var(--gold); }
+
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip-input input, .class-option input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-input span {
+  display: inline-block; padding: .45rem .8rem; border: 1px solid var(--rule); border-radius: 999px;
+  cursor: pointer; font-size: .92rem; user-select: none;
+}
+.chip-input input:checked + span { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); font-weight: 600; }
+.chip-input input:focus-visible + span { outline: 2px solid var(--aether); outline-offset: 2px; }
+
+.class-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: .5rem; }
+.class-option {
+  display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .7rem .3rem .55rem;
+  border: 1px solid var(--rule); border-radius: var(--radius); cursor: pointer; font-size: .85rem; text-align: center;
+}
+.class-option:hover { border-color: var(--mist); }
+.class-option:has(input:checked) { border-color: var(--gold); background: rgba(227, 184, 102, .1); }
+.class-option:has(input:focus-visible) { outline: 2px solid var(--aether); outline-offset: 2px; }
+.class-option:has(input:checked) span { color: var(--gold); font-weight: 600; }
+
+.auth { max-width: 440px; margin: 2rem auto; }
+.auth-wide { max-width: 760px; }
+
+.profile-head { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+.profile-head h1 { margin: 0; }
+
+
+/* Création et modification des salles */
+.room-form [hidden] { display: none !important; }
+.room-form { max-width: 940px; }
+.room-form .room-form-section { border: 1px solid var(--rule); background: rgba(95,65,130,.09); border-radius: 14px; padding: 1.2rem; margin: 0 0 1rem; }
+.room-form .room-form-section h2 { color: var(--gold); font-size: 1.15rem; margin: 0 0 1rem; }
+.room-form .room-form-section > :last-child { margin-bottom: 0; }
+.raid-composition { background: rgba(10,8,22,.35); border-radius: 10px; padding: .9rem; }
+.raid-composition > strong { color: var(--gold); }
+.raid-composition-row { display: flex; align-items: center; gap: .4rem; margin-top: .55rem; }
+.raid-composition-row > span:first-child { flex: 1; color: var(--mist); }
+.raid-composition-slot { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 6px; background: rgba(120,95,160,.16); font-size: 1.15rem; }
+.raid-composition-slot { color: var(--role, var(--mist)); font-size: .65rem; }
+.raid-composition-slot img { width: 80%; height: 80%; object-fit: contain; }
+@media (max-width: 480px) { .room-form .room-form-section { padding: .8rem; } .raid-composition-slot { width: 1.6rem; height: 1.6rem; } }

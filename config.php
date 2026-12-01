@@ -89,7 +89,7 @@ return [
         'war_channel_id'  => '',   // salon où le bot poste les wars
         'member_role_ids' => [],   // rôles autorisés à répondre, p. ex. ['123456789'] ; vide = tout le serveur
         'ping_role_id'    => '',   // rôle mentionné dans les annonces (vide = aucune mention)
-        'site_url'        => 'https://legacy.majorsystems.ch',
+        'site_url'        => '',
         'auto_post_hours' => 48,   // le bot poste chaque war X heures avant (0 = seulement avec le bouton du site)
         'remind_minutes'  => 60,   // rappel dans le salon X minutes avant (0 = pas de rappel)
         'announce_compo'  => true, // message dans le salon quand la compo est publiée

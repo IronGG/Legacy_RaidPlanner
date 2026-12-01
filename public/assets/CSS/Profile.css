@@ -1,0 +1,1119 @@
+/* ==========================================================================
+   CONTENEUR PRINCIPAL & HERO PERSONNAGE
+   ========================================================================== */
+
+
+
+
+
+
+
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+
+
+
+.profile-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 18px 22px;
+  margin-bottom: 18px;
+  background: linear-gradient(90deg, rgba(14, 11, 28, 0.88) 0%, rgba(18, 14, 36, 0.68) 55%, rgba(14, 11, 28, 0.42) 100%);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.hero-character {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.avatar-wrapper {
+  position: relative;
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-gold);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  background: #17122b;
+}
+
+.level-badge {
+  position: absolute;
+  left: -8px;
+  bottom: -8px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fff;
+  background: radial-gradient(circle at 30% 30%, #6d3fb8, #21123d);
+  border: 2px solid var(--gold);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
+}
+
+.hero-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hero-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-name-row h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.btn-icon-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(24, 18, 46, 0.78);
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-icon-edit:hover {
+  color: var(--gold-bright);
+  border-color: var(--border-gold);
+}
+
+.hero-stats,
+.hero-class-role,
+.hero-server {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.88rem;
+  color: var(--text-main);
+}
+
+.hero-server {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.sep {
+  color: rgba(180, 168, 204, 0.45);
+}
+
+.emblem-inline {
+  vertical-align: -2px;
+  margin-right: 4px;
+}
+
+.hero-status {
+  margin-top: 2px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.status-pill.status-pending {
+  background: var(--pending-bg);
+  border-color: var(--pending-border);
+  color: var(--pending-text);
+}
+
+.status-pill.status-confirmed {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+}
+
+.status-pill.status-unavailable {
+  background: var(--off-bg);
+  border-color: var(--off-border);
+  color: var(--off-text);
+}
+
+.armory-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.armory-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-main);
+  background: rgba(20, 15, 38, 0.82);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.18s ease;
+}
+
+.armory-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(38, 26, 68, 0.9);
+}
+
+.game-sync-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-strong);
+  border: 1px solid var(--border-gold);
+}
+
+.inline-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.muted { color: var(--text-muted); }
+.small { font-size: 0.78rem; margin: 6px 0 0; }
+
+/* Branding AION 2 à droite */
+.hero-branding {
+  margin-left: auto;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.game-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.game-title {
+  font-family: var(--font-serif);
+  font-size: 2.3rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 0 22px rgba(181, 107, 255, 0.55), 0 3px 12px rgba(0, 0, 0, 0.85);
+}
+
+.game-subtitle {
+  margin-top: 4px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--gold-bright);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.hero-quote {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: rgba(243, 239, 251, 0.9);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+/* ==========================================================================
+   GRILLE 2 COLONNES & CARTES
+   ========================================================================== */
+.profile-grid {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.col-left,
+.col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card {
+  background: var(--bg-card);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  background: linear-gradient(90deg, rgba(36, 25, 64, 0.78), rgba(18, 14, 34, 0.58));
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.card-header h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.card-icon {
+  color: var(--gold);
+  font-size: 1rem;
+}
+
+.card-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.btn-outline-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(18, 14, 36, 0.72);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-outline-sm:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+/* ==========================================================================
+   DISPONIBILITÉS (GAUCHE BAS)
+   ========================================================================== */
+.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.field > label,
+.field > legend {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  padding: 0;
+}
+
+.days-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.day-chip {
+  position: relative;
+  cursor: pointer;
+}
+
+.day-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.day-chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-dim);
+  transition: all 0.15s ease;
+}
+
+.day-chip input:checked + span {
+  background: linear-gradient(180deg, #7444c8, #442185);
+  border-color: #b994ff;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(132, 74, 226, 0.4);
+}
+
+.field textarea,
+.field input[type="text"],
+.field input[type="password"] {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.field textarea:focus,
+.field input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.status-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.status-chip {
+  position: relative;
+  cursor: pointer;
+}
+
+.status-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.status-chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  transition: all 0.16s ease;
+}
+
+.status-chip.status-confirmed input:checked + span {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+}
+
+.status-chip.status-pending input:checked + span {
+  background: var(--pending-bg);
+  border-color: var(--pending-border);
+  color: var(--pending-text);
+}
+
+.status-chip.status-unavailable input:checked + span {
+  background: var(--off-bg);
+  border-color: var(--off-border);
+  color: var(--off-text);
+}
+
+/* ==========================================================================
+   PROGRESSION RAID (DROITE HAUT)
+   ========================================================================== */
+.raid-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.raid-nav-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.raid-nav-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.raid-cards-carousel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 10px;
+}
+
+.raid-thumb {
+  position: relative;
+  cursor: pointer;
+  display: block;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  min-height: 84px;
+  border: 1px solid var(--border-subtle);
+  background-color: #191330;
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* Images miniatures par raid (relatives au dossier où se trouve app.css) */
+.raid-thumb[data-raid="ludra"],
+.raid-thumb:has(input[value="Ludra"]) {
+  background-image: linear-gradient(180deg, rgba(12, 9, 26, 0.18) 0%, rgba(8, 6, 18, 0.88) 100%), url('../Background/raid-ludra.jpg');
+}
+.raid-thumb[data-raid="prometun"],
+.raid-thumb:has(input[value="Prometun"]) {
+  background-image: linear-gradient(180deg, rgba(12, 9, 26, 0.18) 0%, rgba(8, 6, 18, 0.88) 100%), url('./raid-prometun.jpg');
+}
+.raid-thumb[data-raid="makarna"],
+.raid-thumb:has(input[value="Makarna"]) {
+  background-image: linear-gradient(180deg, rgba(12, 9, 26, 0.18) 0%, rgba(8, 6, 18, 0.88) 100%), url('./raid-makarna.jpg');
+}
+.raid-thumb[data-raid="ara"],
+.raid-thumb:has(input[value="Ara Infernale"]) {
+  background-image: linear-gradient(180deg, rgba(12, 9, 26, 0.18) 0%, rgba(8, 6, 18, 0.88) 100%), url('./raid-ara.jpg');
+}
+.raid-thumb[data-raid="beshmundir"],
+.raid-thumb:has(input[value="Beshmundir"]) {
+  background-image: linear-gradient(180deg, rgba(12, 9, 26, 0.18) 0%, rgba(8, 6, 18, 0.88) 100%), url('./raid-beshmundir.jpg');
+}
+
+.raid-thumb input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.raid-thumb-info {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  min-height: 84px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.raid-thumb-info strong {
+  font-size: 0.84rem;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.raid-thumb-info span {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.raid-thumb.is-active,
+.raid-thumb:has(input:checked) {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px var(--gold), 0 6px 18px rgba(0, 0, 0, 0.55);
+  transform: translateY(-2px);
+}
+
+/* Bannière détaillée du raid actif */
+.raid-detail-banner {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background:
+    linear-gradient(90deg, rgba(14, 11, 28, 0.90) 0%, rgba(20, 15, 40, 0.68) 65%, rgba(14, 11, 28, 0.48) 100%), url('../Background/raid-ludra.jpg');
+  background-size: cover;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.raid-detail-text h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  color: #ffffff;
+}
+
+.raid-subtitle {
+  margin: 2px 0 6px;
+  font-size: 0.86rem;
+  color: var(--gold-bright);
+}
+
+.raid-desc {
+  margin: 0;
+  max-width: 640px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: rgba(243, 239, 251, 0.88);
+}
+
+.raid-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.metric-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 10, 25, 0.84);
+  border: 1px solid var(--border-subtle);
+}
+
+.metric-icon {
+  font-size: 1.15rem;
+  color: var(--gold);
+}
+
+.metric-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.metric-content select {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gold-bright);
+  cursor: pointer;
+  outline: none;
+}
+
+.metric-content label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Contribution sur le raid */
+.raid-contribution {
+  margin: 0;
+  padding: 12px 14px 0;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.raid-contribution legend {
+  padding: 0 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.checks-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin-top: 6px;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.check-item input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 15px;
+  height: 15px;
+}
+
+.check-item strong {
+  color: var(--text-main);
+}
+
+/* ==========================================================================
+   NOTES / CONTRAINTES (DROITE BAS)
+   ========================================================================== */
+.textarea-wrapper {
+  position: relative;
+}
+
+.textarea-wrapper textarea {
+  width: 100%;
+  padding: 10px 76px 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  font-size: 0.86rem;
+  resize: vertical;
+}
+
+.textarea-wrapper textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.char-counter {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   BARRE D'ACTIONS INFÉRIEURE & MOT DE PASSE
+   ========================================================================== */
+.profile-actions-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 10, 24, 0.80);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-subtle);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  background: rgba(24, 18, 46, 0.85);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-back {
+  justify-self: start;
+}
+
+.btn-back:hover {
+  border-color: var(--border-gold);
+}
+
+.btn-gold {
+  justify-self: center;
+  padding: 10px 24px;
+  color: #1c1303;
+  background: linear-gradient(180deg, #f3d078, #d4a443);
+  border-color: #f8df9c;
+  box-shadow: 0 4px 16px rgba(212, 164, 67, 0.35);
+}
+
+.btn-gold:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.footer-motto {
+  justify-self: end;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.password-drawer {
+  margin-top: 16px;
+  padding: 12px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.password-drawer summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.form-narrow {
+  max-width: 420px;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+@media (max-width: 1080px) {
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-branding {
+    margin-left: 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .game-logo {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    padding: 0 12px;
+    height: auto;
+    min-height: 54px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .nav {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .raid-cards-carousel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .raid-metrics-grid,
+  .checks-grid,
+  .status-row {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-actions-bar {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .btn-back,
+  .footer-motto {
+    justify-self: center;
+  }
+}
+  .account-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+  .account-identity h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    color: #ffffff;
+  }
+  .account-subtitle {
+    display: block;
+    margin-bottom: 0.25rem;
+    opacity: 0.78;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+  .added-heroes-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .raid-thumb.is-locked {
+    opacity: 0.42;
+    cursor: not-allowed;
+    filter: grayscale(0.7);
+    pointer-events: none;
+  }
+  .raid-contribution-inside {
+    margin-top: 1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .raid-nav-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  /* Fiche personnage style bannière */
+  .hero-banner-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 10px;
+    min-height: 224px;
+    padding: 20px 26px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-subtle);
+    background-color: #0d0a1b;
+    background-image:
+      linear-gradient(90deg, rgba(10, 8, 22, 0.94) 0%, rgba(13, 10, 28, 0.80) 45%, rgba(10, 8, 22, 0.34) 100%),
+      url('../Background/hero-banner-bg.jpg');
+    background-size: cover;
+    background-position: center right;
+    box-shadow: var(--shadow-card);
+  }
+  .hero-banner-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 18px;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .hero-identity-group {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 22px;
+    min-width: 0;
+  }
+  .hero-avatar-round {
+    position: relative;
+    flex-shrink: 0;
+    width: 180px;
+    height: 180px;
+    align-self: center;
+  }
+  .hero-avatar-round .avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 50%;
+    border: 2.5px solid var(--gold);
+    box-shadow: 0 0 0 3px rgba(20, 15, 38, 0.85), 0 8px 22px rgba(0, 0, 0, 0.7);
+  }
+  .hero-avatar-round .avatar-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 35% 30%, #241d3d, #0f0c1d);
+    border: 2.5px solid var(--gold);
+    box-shadow: 0 0 0 3px rgba(20, 15, 38, 0.85), 0 8px 22px rgba(0, 0, 0, 0.7);
+  }
+  .hero-avatar-round .level-badge {
+    position: absolute;
+    left: -4px;
+    bottom: 2px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 35% 30%, #2c2842, #12101e);
+    border: 2px solid rgba(230, 190, 106, 0.75);
+    color: #f3effb;
+    font-size: 0.88rem;
+    font-weight: 700;
+  }
+  .hero-info-stack {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-self: center;
+    gap: 4px;
+    line-height: 1.25;
+  }
+  .hero-title-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hero-title-actions h2 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #ffffff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  }
+  .hero-meta-line {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    line-height: 1.25;
+    font-size: 0.88rem;
+    color: var(--text-main);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+  }
+  .hero-meta-sub {
+    color: var(--text-muted);
+    font-size: 0.84rem;
+  }
+  .hero-role-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(230, 190, 106, 0.45);
+    background: rgba(24, 18, 46, 0.85);
+    color: var(--gold-bright, #f6d58b);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .hero-role-trigger:hover:not(:disabled) {
+    background: rgba(230, 190, 106, 0.22);
+    border-color: var(--gold-bright, #f6d58b);
+  }
+  .hero-role-trigger:disabled {
+    cursor: default;
+  }
+  .hero-bottom-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 0.65rem;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .game-sync-box,
+  .role-selector-panel {
+    width: 100%;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    position: relative;
+    z-index: 1;
+  }
+  .role-pills-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .role-choice-btn {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(18, 14, 34, 0.88);
+    color: #f3effb;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .role-choice-btn.is-selected {
+    border-color: var(--gold);
+    background: rgba(227, 184, 102, 0.22);
+    color: var(--gold-bright, #f6d58b);
+  }
+  @media (max-width: 720px) {
+    .hero-avatar-round {
+      width: 120px;
+      height: 120px;
+    }
+  }
+
+.account-banner {min-height:0; padding:16px 24px;} .account-banner .card-body {padding:0; flex:initial;} .hero-armory-group > span {display:flex; gap:8px; flex-wrap:wrap; border:0; padding:0; background:none;} [hidden]{display:none!important;} .hero-extra-form {display:grid; gap:10px; max-width:600px;} .hero-extra-form label {display:grid; gap:4px;} .hero-actions {display:flex; gap:8px; flex-wrap:wrap;} .form-lock {border:0;padding:0;margin:0;} .hero-banner-card .flash {position:relative;z-index:1;} .hero-banner-card .avatar-img {object-fit:cover;}
+
+.character-search-card {padding:18px 22px;}
+.character-search-card summary {cursor:pointer;color:#e6ca80;font-weight:600;}
+.character-search-form {margin-top:12px;max-width:600px;}
+.character-search-form .btn,.hero-extra-form .btn,.hero-banner-card .btn:not(.btn-danger) {color:#e6ca80;background:#211a32;border:1px solid #675539;}
+.character-search-form .btn:hover {background:#30263e;}
+.character-search-form p {margin:0;}
+.raid-progression .raid-detail-banner{background:#131121;gap:10px}.raid-progression .card-header{display:flex;justify-content:space-between;align-items:center}.raid-progression .raid-contribution{margin-top:12px}.raid-progression .metric-content span{font-size:.72rem;color:var(--text-muted)}.raid-progression .metric-content select{width:100%;color:#e6ca80}.raid-progression .metric-content option{background:#131121;color:#f0ebf5}.raid-progression .check-item{display:flex;align-items:center;gap:8px}.raid-progression .raid-progression-save{margin-top:12px;color:#e6ca80}.hero-kind{font-size:.75rem;color:#e6ca80}.hero-avatar-round{position:relative}.hero-avatar-round .hero-portrait{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover}.hero-avatar-round .level-badge{z-index:2}.hero-delete{color:#e98b8b}.hero-title-actions form{margin:0}.hero-title-actions{display:flex;align-items:center;gap:8px}@media(max-width:650px){.raid-progression .raid-metrics-grid,.raid-progression .checks-grid{grid-template-columns:1fr}}
+.raid-selection-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin-bottom:16px}.raid-selection-tab{position:relative;overflow:hidden;isolation:isolate;min-height:88px;border:1px solid #49385e;border-radius:10px;background:#1b152c;color:#fff;text-align:left;display:flex;align-items:flex-end;padding:10px;cursor:pointer}.raid-selection-tab img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.raid-selection-tab:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(12,9,23,.95),rgba(12,9,23,.15));z-index:-1}.raid-selection-tab span{display:grid;gap:2px}.raid-selection-tab small{color:#c8bdd9}.raid-selection-tab[aria-pressed=true]{border:2px solid #e6ca80}.raid-selection-tab:hover:not(:disabled){border-color:#e6ca80}.raid-selection-tab:disabled{cursor:default;opacity:.7}.account-permissions{width:100%;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.account-rank{color:#e6ca80;font-weight:bold}.account-verified{color:#b8aaca}.account-permissions details{flex:1;min-width:160px}.account-permissions summary{cursor:pointer;color:#e6ca80}.account-permission-form{display:grid;gap:12px;padding:12px 0}.account-rank-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.account-rank-grid label{display:flex;align-items:center;gap:6px;border:1px solid #49385e;border-radius:8px;padding:10px;cursor:pointer}.account-rank-grid label:has(input:checked){border-color:#e6ca80;color:#e6ca80}.account-rank-grid label:has(input:disabled){opacity:.65;cursor:default}.account-switch{display:flex;align-items:center;gap:10px}.account-switch input{appearance:none;width:42px;height:24px;border-radius:20px;background:#49385e;position:relative;cursor:pointer}.account-switch input:before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:white}.account-switch input:checked{background:#408660}.account-switch input:checked:before{left:21px}
+
+/* portrait officiel et rôle modifiable */
+.hero-role-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hero-role-form{display:inline-flex;margin:0}.hero-role-form select.hero-role-trigger{width:auto;min-height:0;padding:3px 25px 3px 10px;color:#e6ca80;background:#171426;border:1px solid #675539;border-radius:999px}.hero-role-form option{color:#f0ebf5;background:#171426}.hero-class-badge{position:absolute;right:-4px;bottom:0;width:58px;height:64px;z-index:3;display:block}.hero-class-badge img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.hero-class-official{z-index:1}.hero-class-level{position:absolute;bottom:4px;left:0;right:0;text-align:center;z-index:2;color:white;font-weight:800;text-shadow:0 1px 3px #000,0 0 4px #000}.hero-class-badge img[hidden],.hero-portrait[hidden]{display:none!important}
+
+.hero-role-form select.hero-role-trigger{color:var(--role,#e6ca80)}
+
+/* identité du compte, indépendante des fiches personnages */
+.card.account-banner{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px 24px;min-height:220px;padding:22px 24px;box-sizing:border-box;background:linear-gradient(90deg,rgba(15,12,29,.88),rgba(15,12,29,.25) 52%,rgba(15,12,29,.76)),url('../Background/user-banner.png') center 45%/cover no-repeat;border:1px solid #514063;border-radius:14px;color:#fff;overflow:hidden}
+.account-banner .account-identity{min-width:0;overflow-wrap:anywhere}.account-banner .account-subtitle{color:#e0d8ee;opacity:1}.account-banner .account-identity h1{font-size:1.85rem;margin:8px 0;text-shadow:0 2px 8px #100c1b}.account-banner .hero-branding{margin:0;align-self:start}.account-status{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.account-status span{padding:4px 10px;border-radius:999px;background:#171426;border:1px solid #514063;font-size:.82rem}.account-status .is-verified{color:#92e4b2;border-color:#408660}.account-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;align-self:end}.account-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 14px;border:1px solid #65547e;border-radius:8px;background:#211a32;color:#f3effb;font:inherit;font-size:.86rem;cursor:pointer}.account-action span{color:#e6ca80}.account-action small{color:#c5b8d8;font-size:.75rem}.account-action:hover,.account-action:focus-visible{border-color:#e6ca80;background:#30263e}.account-dialog{box-sizing:border-box;width:min(540px,calc(100% - 32px));max-height:85vh;overflow:auto;padding:0;border:1px solid #675539;border-radius:14px;background:#171426;color:#f3effb;box-shadow:0 20px 70px #0009}.account-dialog::backdrop{background:#080611b8}.account-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid #3d3053}.account-dialog-header h2{margin:0;color:#e6ca80;font-size:1.2rem}.account-close{background:#211a32;color:#f3effb;border:1px solid #514063;border-radius:6px;width:34px;height:34px;font-size:22px;cursor:pointer}.account-dialog-body{padding:20px}.account-dialog .form-narrow{max-width:none;margin:0}.account-dialog .inline-fields{display:flex;flex-wrap:wrap;gap:8px}.account-dialog .inline-fields input{min-width:0;flex:1 1 180px}.account-dialog .btn{color:#e6ca80}.account-dialog .btn-danger{color:#ef9696}.account-dialog .account-rank-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.account-dialog .account-permission-form{padding:0}@media(max-width:600px){.card.account-banner{grid-template-columns:1fr;padding:18px;gap:14px;background-position:42% center}.account-banner .hero-branding{align-items:flex-start;text-align:left}.account-banner .game-logo{align-items:flex-start}.account-banner .game-title{font-size:1.6rem}.account-banner .hero-quote{display:none}.account-actions{gap:6px}.account-action{padding:8px 10px}}
+
+.account-dialog .btn.btn-gold,.verification-list .btn.btn-gold{background:#e6ca80;color:#21182a;border-color:#e6ca80;font-weight:700;box-shadow:none}
+.account-dialog .btn.btn-gold:hover,.verification-list .btn.btn-gold:hover{background:#f3dfa2;color:#21182a}
+.verification-list{display:grid;gap:14px}.verification-card{display:grid;gap:14px}.verification-identity{display:flex;align-items:center;gap:14px}.verification-identity h2{margin:0}.verification-card .account-permission-form{padding:0}.verification-card .btn-gold{justify-self:end}.verification-card .account-rank-grid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}
