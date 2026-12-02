@@ -48,5 +48,6 @@ page_header('Activer mon profil');
     <div class="field"><label for="f-pw">Nouveau mot de passe <span class="opt">8 caractères min.</span></label><input id="f-pw" type="password" name="password" required minlength="8" autocomplete="new-password"></div>
     <p><button class="btn btn-gold" type="submit">Activer et me connecter</button></p>
   </form>
+  <p class="muted">Ce que le site fait de tes données : <a href="confidentialite.php">Protection des données</a>.</p>
 </div>
 <?php page_footer();

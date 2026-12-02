@@ -1,15 +1,144 @@
 CHANGELOG - Legacy RaidPlanner
 Rédigé le 1er décembre 2026, par comparaison fichier par fichier (fins de ligne ignorées).
+Mis à jour le 2 décembre 2026 pour la v0.3.1.
 
 VERSIONS
 --------
 v0.1  Commit 817f5d2 « added discord bot » du 19 novembre 2026, dans le dépôt d'origine
       (dossier guildraid-app).
 v0.2  Première version d'Aquarion (dossier AquarionImport\ver1), relue le 27 novembre 2026.
+      Commit 6935424 « aquarion Import ».
 v0.3  Deuxième version d'Aquarion (dossier AquarionImport\ver2), relue le 1er décembre 2026.
+      Commit 0c9d310 « v0.3 : ver2 from Aquarion », branches aquarionImport et dev.
+v0.3.1  Protection des données (LPD) et suppression automatique des comptes inactifs,
+        2 décembre 2026, sur v0.3 (dossier AquarionImport\ver2, branche dev).
 
-v0.2 et v0.3 sont des modifications non commitées sur v0.1 : aucune n'a de commit propre.
 Les versions sont présentées de la plus récente à la plus ancienne.
+
+
+================================================================================
+v0.3.1  (dossier ver2, comparé à v0.3)
+================================================================================
+
+RÉSUMÉ
+------
+- Mise en conformité avec la loi sur la protection des données (LPD) : page
+  « Protection des données », suppression automatique des comptes inactifs et
+  nettoyage des adresses IP.
+- 4 fichiers ajoutés, 14 fichiers modifiés dont 6 documentations (sans compter ce
+  changelog).
+- Base de données : aucune migration, elle reste en version 40.
+- Un nouveau fichier hors de git, data/privacy.php, à créer sur le serveur (section 5).
+
+
+1. NOUVELLES FONCTIONNALITÉS
+----------------------------
+
+1.1 Page « Protection des données »
+    (public/confidentialite.php, public/assets/CSS/privacy.css)
+    - Déclaration de protection des données au sens de l'art. 19 LPD :
+        - responsable du site et adresse de contact ;
+        - données enregistrées et à quoi elles servent ;
+        - qui peut les voir, selon le rang ;
+        - services externes : Infomaniak (Suisse), Discord (États-Unis, Swiss-U.S.
+          Data Privacy Framework), NCSOFT, sites d'équipement ;
+        - durées de conservation, cookies, sécurité et droits des membres.
+    - Lisible sans connexion. Lien dans le nouveau pied de page commun (src/view.php),
+      sur la page d'inscription et sur la page d'activation.
+    - Les durées affichées (purge, sauvegardes, code d'activation…) sont calculées à partir
+      des réglages : la page reste juste si on en change un.
+    - Non indexée par les moteurs de recherche (en-tête X-Robots-Tag: noindex).
+
+1.2 Responsable et contact gardés hors de git (bin/privacy.php, src/privacy.php)
+    - Le nom affiché et l'adresse de contact sont dans data/privacy.php, ignoré par git
+      et absent du zip de déploiement.
+    - Commande : php bin/privacy.php "Nom affiché" adresse@exemple.ch
+      Sans argument, elle affiche les valeurs actuelles.
+    - Tant que le fichier manque, la page indique « l'administrateur du site » et renvoie
+      vers un officier ; les admins voient un avertissement en haut de la page.
+
+1.3 Suppression automatique des comptes inactifs (src/privacy.php, src/background.php)
+    - Un compte sans visite depuis « inactive_purge_days » jours (180 par défaut, soit
+      6 mois) est supprimé avec ses données. 0 désactive la purge.
+    - Les comptes admin ne sont jamais concernés.
+    - Le délai part de la mise en service : aucun compte n'est supprimé avant 180 jours
+      après le premier déploiement de la v0.3.1, même si sa dernière visite est ancienne.
+    - Suppression identique à celle du profil : personnages, inscriptions, disponibilités
+      et progression effacés, nom remplacé par « [Compte supprimé] » dans les journaux.
+      L'inactivité est revérifiée juste avant chaque suppression.
+    - Tâche quotidienne déclenchée par les visites, comme les sauvegardes. Le nombre de
+      comptes supprimés est écrit dans le journal d'erreurs PHP.
+
+1.4 Nettoyage des adresses IP (src/privacy.php)
+    - Les adresses IP des tentatives de connexion sont effacées une fois le délai
+      anti-abus de 15 minutes écoulé, au plus tard au nettoyage quotidien.
+
+
+2. AUTRES CHANGEMENTS
+---------------------
+- src/account_delete.php : la suppression d'un compte est regroupée dans
+  erase_member_data(), utilisée par la suppression depuis le profil et par la purge.
+  Nouveauté : le pseudo supprimé est aussi masqué dans le journal du bot Discord
+  (table bot_log).
+- config.php : nouveaux réglages « privacy_path » et « inactive_purge_days ».
+- public/assets/CSS/app.css : style du pied de page.
+- docs/aide/admin/GUIDE_ADMINISTRATION.md : nouvelle section « Protection des données
+  (LPD) ».
+- Documentation d'installation :
+    - docs/admin/Installation/GUIDE_PRODUCTION.md : bin/privacy.php dans l'installation
+      neuve, et nouvelle section « Mise à jour d'une installation existante » pas à pas
+      (sauvegarde, test de la migration sur une copie, bascule du dossier, reprise des
+      images envoyées, contrôles, retour arrière, nettoyage) ;
+    - docs/admin/Installation/GUIDE_INFOMANIAK.md, GUIDE_INSTALLATION_DOCKER.md et
+      README.md : renvoi vers cette procédure et vers bin/privacy.php ;
+    - docs/admin/Maintenance/SAUVEGARDE_RESTAURATION.md : images de raids et de donjons
+      à conserver lors d'une mise à jour, data/privacy.php, sauvegardes manuelles à
+      effacer après une maintenance.
+
+
+3. BASE DE DONNÉES
+------------------
+- Aucune migration (version 40).
+- Deux nouvelles clés dans la table kv : « privacy_cleanup_last » (dernier nettoyage) et
+  « inactive_purge_since » (mise en service de la purge).
+
+
+4. VÉRIFICATIONS
+----------------
+- Page affichée sur ordinateur et sur mobile, connecté ou non, sans erreur dans la
+  console du navigateur (CSP respectée).
+- Purge testée sur une base de test : les comptes inactifs et jamais activés sont
+  supprimés ; les admins, les comptes récents et les comptes créés depuis moins de
+  6 mois restent ; le journal de la salle est anonymisé ; rien n'est supprimé au premier
+  passage (mise en service).
+- Suppression manuelle depuis le profil inchangée (contrôles et confirmation SUPPRIMER).
+- Aucun nom complet du responsable dans les fichiers versionnés.
+- Procédure de mise à jour du guide de production rejouée telle quelle sur une copie
+  d'un site v0.1 (base en version 10) : migration vers 40 réussie, membres et icônes
+  envoyées conservés, ancien dossier intact, retour arrière fonctionnel.
+
+
+5. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
+-------------------------------------------------
+- Créer data/privacy.php sur le serveur, une seule fois, en SSH dans le dossier du site,
+  avec le nom et l'adresse de contact à afficher :
+      php bin/privacy.php "Nom affiché" adresse@exemple.ch
+  Le zip de déploiement ne contient pas data/ : le fichier local ne suffit pas.
+- Vérifier que l'adresse de contact indiquée existe et qu'elle est lue : la page promet
+  une réponse sous 30 jours.
+- Effacer les sauvegardes manuelles de data/backups/ (par exemple « avant-poivre »)
+  après une maintenance réussie : la page annonce qu'elles sont supprimées quand elles
+  ne servent plus.
+- Mettre la page à jour si le site change ce qu'il collecte ou à qui il envoie des
+  données (nouveau service, nouveau champ). La date est en haut de
+  public/confidentialite.php.
+- Les points d'attention de la v0.3 (sa section 5, plus bas) restent valables :
+    - wars créées seulement à l'ouverture de la page War ;
+    - data/discord.key à sauvegarder avec data/discord.php et data/pepper.php ;
+    - tâche planifiée Infomaniak toutes les 15 minutes ;
+    - adresse du site à renseigner et mode local à désactiver dans la page du bot ;
+    - cookie de session Secure à vérifier en HTTPS ;
+    - inscription ouverte à tout personnage AION 2.
 
 
 ================================================================================

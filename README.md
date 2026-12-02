@@ -22,6 +22,10 @@ Le centre d’aide du site est accessible après connexion. Les guides sont clas
 ## Déploiement
 La racine web doit être `public/`. Préserver les données, les avatars, les images importées et les secrets. Utiliser les guides techniques existants pour HTTPS, hébergement, cron et Discord. Ne jamais publier les identifiants privés.
 
+- Installation neuve et mise à jour pas à pas : [Installation en production](docs/admin/Installation/GUIDE_PRODUCTION.md).
+- Sur le serveur, renseigner une fois le responsable de la page « Protection des données » :
+  `php bin/privacy.php "Nom affiché" adresse@exemple.ch` (enregistré dans `data/privacy.php`, jamais versionné).
+
 ## État
 Référence SQLite 40. Rosters déclarés validés par le responsable du projet ; diagnostic du profil en surveillance. Tableau tactique en attente. Les guides techniques détaillés existants restent disponibles dans `docs/admin/`.
 

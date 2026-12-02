@@ -73,3 +73,22 @@ les exports CSV, les sauvegardes `.sqlite` et les fichiers `.xlsx` ou `.zip`.
   il n'est plus utile.
 - Avant un `git add`, vérifie avec `git status` qu'aucun de ces fichiers n'apparaît.
 
+## Protection des données (LPD)
+
+La page `confidentialite.php`, liée en bas de chaque page et depuis l'inscription et l'activation, est la déclaration
+de protection des données du site. Elle est lisible sans connexion, mais les moteurs de recherche ne l'indexent pas.
+Le responsable et l'adresse de contact affichés sont gardés hors de git, dans `data/privacy.php`. Pour les créer ou
+les changer, sur le serveur : `php bin/privacy.php "Nom affiché" adresse@exemple.ch` (sans argument : affiche les valeurs).
+Tant qu'ils manquent, la page l'indique aux admins. La date de mise à jour est en haut de `public/confidentialite.php`.
+Si le site change ce qu'il collecte ou à qui il envoie des données (nouveau service, nouveau champ), mets la page à jour.
+
+Nettoyage automatique, une fois par jour (déclenché par les visites, comme les sauvegardes) :
+
+- **Comptes inactifs** : un compte sans visite depuis `inactive_purge_days` jours (180 par défaut) est supprimé avec
+  ses données, comme une suppression depuis le profil. Les admins ne sont jamais concernés. Le délai part de la mise en
+  service : aucun compte n'est supprimé avant 180 jours après le premier déploiement de cette fonction. `0` désactive la purge.
+- **Adresses IP** des tentatives de connexion : effacées une fois le délai anti-abus (15 minutes) écoulé.
+
+La page annonce que les sauvegardes manuelles (par exemple `avant-poivre`) sont supprimées quand elles ne servent plus :
+pense à les effacer de `data/backups/` après une maintenance réussie.
+

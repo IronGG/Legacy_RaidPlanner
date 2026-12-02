@@ -39,3 +39,9 @@
 .abyss-role-slot select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;min-width:0}
 .abyss-role-slot:focus-within{outline:2px solid #d3a2ef;outline-offset:2px;border-radius:5px}
 .abyss-role-slot:hover .abyss-role-visual{background:#49365c}
+
+/* Pied de page commun : lien vers la page Protection des donnees */
+.site-footer{max-width:var(--page-max-width);margin:0 auto;padding:1.25rem clamp(1rem,4vw,2.5rem) 2rem;border-top:1px solid var(--border-subtle,rgba(178,138,235,.24));text-align:center;font-size:.85rem}
+.site-footer a{color:var(--text-muted,#b4a8cc);text-decoration:none}
+.site-footer a:hover,.site-footer a:focus-visible{color:var(--gold,#e6be6a);text-decoration:underline}
+.site-footer a[aria-current=page]{color:var(--gold,#e6be6a)}

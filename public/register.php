@@ -94,7 +94,7 @@ page_header('Inscription','register');
 <?php render_registration_result($pending,$role); ?>
 </div>
 </section>
-<div class="registration-actions"><p>Tous les champs sont obligatoires.</p><button class="btn btn-gold" type="submit" name="action" value="create" id="register-create" disabled>Créer mon compte</button><a href="login.php">Déjà membre ? Se connecter</a></div>
+<div class="registration-actions"><p>Tous les champs sont obligatoires. Ce que le site fait de tes données : <a href="confidentialite.php">Protection des données</a>.</p><button class="btn btn-gold" type="submit" name="action" value="create" id="register-create" disabled>Créer mon compte</button><a href="login.php">Déjà membre ? Se connecter</a></div>
 <noscript>Active JavaScript pour utiliser le formulaire.</noscript>
 </form></div>
 <script src="<?= e(asset_url('assets/JS/register.js')) ?>" defer></script>

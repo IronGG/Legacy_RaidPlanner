@@ -45,6 +45,13 @@ return [
     'backup_every_hours' => 12,   // 0 pour désactiver
     'backup_keep'        => 14,   // sauvegardes automatiques conservées (14 × 12 h = 7 jours)
 
+    // Protection des données (page confidentialite.php) : nom du responsable et adresse de contact, gardés hors de git
+    // dans data/privacy.php. Sur le serveur : php bin/privacy.php "Nom affiché" adresse@exemple.ch
+    'privacy_path' => __DIR__ . '/data/privacy.php',
+    // Comptes supprimés automatiquement après X jours sans connexion (admins exceptés) ; 0 pour désactiver.
+    // Le délai part de la mise en service : aucun compte n'est supprimé avant X jours après le premier déploiement.
+    'inactive_purge_days' => 180,
+
     // Lecture automatique du GS (niveau d'objet) et du CP depuis le site officiel d'AION 2
     'aion_sync'          => true,
     'aion_region'        => 'eu',     // nae, naw, eu, la ou as

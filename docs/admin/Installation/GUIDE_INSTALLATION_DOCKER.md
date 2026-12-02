@@ -12,6 +12,9 @@ docker compose exec app php bin/install.php TonPseudo
 Ouvre http://localhost:8080/activate.php?pseudo=TonPseudo et entre le code affiché par la commande.
 La base SQLite vit dans le volume `guildraid-data`.
 
+Facultatif en local : `docker compose exec app php bin/privacy.php "Nom affiché" adresse@exemple.ch` renseigne le
+responsable affiché sur la page « Protection des données » (fichier `data/privacy.php`, jamais versionné).
+
 ### Sous Windows, sans Docker
 
 1. Installe PHP une fois : `winget install --id PHP.PHP.8.3 -e`, puis ferme et rouvre le terminal.

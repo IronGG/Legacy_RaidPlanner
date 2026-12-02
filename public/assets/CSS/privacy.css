@@ -1,0 +1,30 @@
+/* Page Protection des donnees (confidentialite.php) : une colonne de lecture. */
+.privacy { max-width: 70ch; margin: 0 auto; }
+.privacy h1 { color: #e5c27b; margin-bottom: .5rem; }
+.privacy h2 { color: #e5c27b; font-size: 1.25rem; margin: 2.4rem 0 .6rem; }
+.privacy p, .privacy li, .privacy dd { line-height: 1.65; }
+.privacy p { margin: .6rem 0 0; }
+.privacy .lede { max-width: none; }
+.privacy-date { color: var(--text-dim, #7f7399); font-size: .9rem; }
+.privacy ul { margin: .5rem 0 0; padding-left: 1.2em; }
+.privacy li + li { margin-top: .5rem; }
+.privacy li::marker { color: #a38c53; }
+.privacy-list strong, .privacy-services dt { color: var(--text-main, #f3effb); }
+
+.privacy-summary {
+  margin-top: 2rem;
+  padding: 1.2rem 1.5rem 1.3rem;
+  border: 1px solid var(--border-gold, rgba(218, 178, 98, .48));
+  border-radius: var(--radius-md, 10px);
+  background: var(--bg-card, rgba(14, 12, 28, .72));
+}
+.privacy .privacy-summary h2 { margin-top: 0; }
+
+.privacy-services { margin: .4rem 0 0; }
+.privacy-services dt { font-weight: 600; margin-top: 1.1rem; }
+.privacy-services dd { margin: .2rem 0 0; }
+
+@media (max-width: 600px) {
+  .privacy-summary { padding: 1rem 1.1rem; }
+  .privacy h2 { margin-top: 2rem; }
+}

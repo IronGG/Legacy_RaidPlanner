@@ -14,6 +14,9 @@ function background_tasks(): void
     if (backup_claim()) {
         $tasks[] = 'backup_auto'; // quelques millisecondes : se fait aussi en local
     }
+    if (privacy_cleanup_claim()) {
+        $tasks[] = 'privacy_cleanup'; // une fois par jour : comptes inactifs et IP des tentatives de connexion
+    }
     if ($fpm && aion_claim_tick()) {
         $tasks[] = fn() => aion_sync_batch(5, 15.0); // requêtes réseau : seulement si le visiteur n'attend pas
     }

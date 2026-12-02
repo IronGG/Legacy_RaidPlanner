@@ -58,6 +58,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['checklist.php','checklist_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/checklist.css')) ?>"><?php endif; ?>
 <?php if (basename($_SERVER['SCRIPT_NAME'] ?? '') === 'performance.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/performance.css')) ?>"><?php endif; ?>
 <?php if ($currentPage === 'documentation.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/documentation.css')) ?>"><?php endif; ?>
+<?php if ($currentPage === 'confidentialite.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/privacy.css')) ?>"><?php endif; ?>
 <?php if (in_array($currentPage, ['bot_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/bot.css')) ?>"><?php endif; ?>
 <?php if ($active === 'roadmap' || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'roadmap_admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/roadmap.css')) ?>"><?php endif; ?>
 </head>
@@ -108,7 +109,8 @@ function asset_url(string $path): string
 
 function page_footer(): void
 {
-    echo "</main>\n</body>\n</html>\n";
+    $privacy = basename($_SERVER['SCRIPT_NAME'] ?? '') === 'confidentialite.php' ? ' aria-current="page"' : '';
+    echo "</main>\n<footer class=\"site-footer\"><a href=\"confidentialite.php\"$privacy>Protection des données</a></footer>\n</body>\n</html>\n";
     background_tasks();
 }
 
