@@ -4,6 +4,8 @@
 // Pas de session ni de jeton CSRF ici : c'est la signature Ed25519 qui prouve que la requête vient de Discord.
 define('NO_SESSION', true);
 require __DIR__ . '/../src/bootstrap.php';
+$GLOBALS['bot_diag_module']='Non authentifiée';
+$GLOBALS['bot_diag_outcome']='Réponse';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -12,6 +14,7 @@ function discord_reply(array $payload, int $code = 200): void
 {
     http_response_code($code);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    bot_diag_queue('interaction', $GLOBALS['bot_diag_module'], max(0,(microtime(true)-(float)($_SERVER['REQUEST_TIME_FLOAT']??microtime(true)))*1000), $code, $code===401?'Signature refusée':$GLOBALS['bot_diag_outcome']);
 }
 
 /** Réponse visible seulement par la personne qui a cliqué. */
@@ -35,6 +38,7 @@ if (!is_array($in)) {
     exit;
 }
 
+$GLOBALS['bot_diag_module']=bot_diag_module($in);
 // 1 = PING : Discord vérifie l'adresse quand on l'enregistre dans le portail
 if ((int) ($in['type'] ?? 0) === 1) {
     discord_reply(['type' => 1]);
@@ -45,8 +49,10 @@ require __DIR__ . '/../src/bot_interactions.php';
 try {
     discord_reply(bot_handle_interaction($in));
 } catch (UserError $e) {
+    $GLOBALS['bot_diag_outcome']='Refus applicatif';
     discord_reply(discord_private($e->getMessage()));
 } catch (Throwable $e) {
+    $GLOBALS['bot_diag_outcome']='Erreur technique';
     error_log('Interactions Discord : '.$e->getMessage());
     discord_reply(discord_private('Erreur technique. Réessaie depuis le RaidPlanner.'));
 }

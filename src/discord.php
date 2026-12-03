@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 final class DiscordError extends UserError {}
 require_once __DIR__ . "/discord_credentials.php";
+require_once __DIR__ . "/bot_diagnostic.php";
 
 const DISCORD_API      = 'https://discord.com/api/v10';
 const DISCORD_SYNC_GAP = 2;      // secondes minimum entre deux modifications d'un même message
@@ -118,9 +119,11 @@ function discord_api(string $method, string $path, ?array $json = null, bool $au
     if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
         curl_setopt($ch, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
     }
+    $diagStart=hrtime(true);
     $body = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $err = curl_error($ch);
+    bot_diag_queue('api', in_array($method,['GET','POST','PATCH','DELETE','PUT'],true)?$method:'Autre', (hrtime(true)-$diagStart)/1e6,$code,$body===false?'Transport':($code>=400?'Erreur HTTP':'Réponse'));
     unset($ch);
     if ($body === false) throw new DiscordError("Discord injoignable ($err).");
     $data = json_decode((string) $body, true);
@@ -533,6 +536,12 @@ function discord_after_response(callable $task): void
  * (et désactiver les boutons des wars terminées). Renvoie un résumé lisible.
  */
 function discord_cron(): array
+{
+    $start=hrtime(true); $ok=false;
+    try { $result=discord_cron_run(); $ok=true; return $result; }
+    finally { bot_diag_queue('cron','Planificateur',(hrtime(true)-$start)/1e6,0,$ok?'Terminé (voir journal)':'Exception'); }
+}
+function discord_cron_run(): array
 {
      $log=array_merge(bot_dungeon_cron(),bot_dungeon_cron('raid'),bot_roster_cron());
     if (!discord_enabled()) return array_merge($log,['Module War désactivé.']);

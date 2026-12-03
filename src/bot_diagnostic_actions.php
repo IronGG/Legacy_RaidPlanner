@@ -1,0 +1,18 @@
+<?php
+// Inclus uniquement après authentification direction et contrôle CSRF du bootstrap.
+$action=$_POST['action']??'';
+try {
+    if ($action==='diag_toggle') {
+        $path=bot_diag_path().'.disabled';
+        $ok=bot_diag_enabled()? @file_put_contents($path,'disabled',LOCK_EX)!==false : @unlink($path);
+        if (!$ok) throw new RuntimeException();
+        flash('ok','Collecte mise à jour.');
+    } elseif ($action==='diag_test') {
+        if (time()<(int)($_SESSION['bot_diag_retry']??0)) throw new UserError('Attends 30 secondes entre les tests.');
+        $_SESSION['bot_diag_retry']=time()+30;
+        $start=hrtime(true);
+        try { $r=discord_api('GET','/users/@me'); $ok=!empty($r['id']); } catch(Throwable $e) {$ok=false;}
+        $_SESSION['bot_diag_test']=['at'=>time(),'ok'=>$ok,'ms'=>(hrtime(true)-$start)/1e6];
+    } else { throw new UserError('Action inconnue.'); }
+} catch(Throwable $e) { flash('error',$e instanceof UserError?$e->getMessage():'Diagnostic : action impossible.'); }
+redirect('bot_admin.php?tab=diagnostic');
