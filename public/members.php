@@ -28,10 +28,12 @@ if($raid){
  if(!empty($settings['clear_semaine'])){
   foreach($settings['difficulty_ids']??[] as $i=>$id) if(isset($settings['difficulties'][$i])) $modes[$id]=$settings['difficulties'][$i];
   if(!$modes) $modes['']='Clear';
+  if(raid_shared_clears($settings)) $modes=[''=>'Toutes difficultés'];
   foreach(q('SELECT member_id,character_id,difficulty_id,clear_count FROM raid_difficulty_clears WHERE raid_id=?',[$raid['id']])->fetchAll() as $r) $clears[$r['member_id']][$r['character_id']][$r['difficulty_id']]=(int)$r['clear_count'];
  }
 }
-$done=fn($mid,$cid,$mode)=>($mode===''?($legacy[$mid][$cid]??0):($clears[$mid][$cid][$mode]??0))>=raid_clear_limit($settings,$mode);
+$count=fn($mid,$cid,$mode)=>raid_clear_tally($settings,$mode,$clears[$mid][$cid]??[],$legacy[$mid][$cid]??0);
+$done=fn($mid,$cid,$mode)=>$count($mid,$cid,$mode)>=raid_clear_limit($settings,$mode);
 $clearFilter=in_choice('clear_status',['clear','non_clear'],null,$_GET);
 $modeFilter=in_str('difficulty',120,$_GET);
 if(!array_key_exists($modeFilter,$modes)) $modeFilter=array_key_first($modes)??'';
@@ -122,7 +124,7 @@ page_header('Membres', 'members', true);
         <?= character_avatar($c,56) ?>
         <div class="member-character-info"><strong><?= $cid===0?'★ ':'' ?><?= e($c['character_name']) ?></strong><div class="muted small"><?= e($c['classe']) ?> · <?= e($c['role'] ?? 'Non défini') ?></div><?php if(!$raid): ?><?= armory_links_html($c) ?><?php endif; ?></div>
         <div class="member-character-stats"><strong><?= e(fmt_gs($c['gs'])) ?></strong><span class="muted small">Gear Score</span><span><?= e(fmt_cp($c['cp'])) ?> CP</span></div>
-        <?php if($raid && $modes): ?><div class="member-raid-clears"><?php foreach($modes as $id=>$label): $isDone=$done($m['id'],$cid,$id); ?><div class="<?= $isDone?'is-done':'' ?>"><strong><?= e($label) ?></strong><span><?= $isDone?'✓ ':'' ?><?= min(raid_clear_limit($settings,$id),$id===''?($legacy[$m['id']][$cid]??0):($clears[$m['id']][$cid][$id]??0)) ?> / <?= raid_clear_limit($settings,$id) ?></span></div><?php endforeach; ?></div><?php endif; ?>
+        <?php if($raid && $modes): ?><div class="member-raid-clears"><?php foreach($modes as $id=>$label): $isDone=$done($m['id'],$cid,$id); ?><div class="<?= $isDone?'is-done':'' ?>"><strong><?= e($label) ?></strong><span><?= $isDone?'✓ ':'' ?><?= min(raid_clear_limit($settings,$id),$count($m['id'],$cid,$id)) ?> / <?= raid_clear_limit($settings,$id) ?></span></div><?php endforeach; ?></div><?php endif; ?>
       </div>
       <?php endforeach; ?>
       <?php if ($m['notes']): ?><p class="muted small"><?= e($m['notes']) ?></p><?php endif; ?>

@@ -65,7 +65,14 @@ function render_war_index(array $me): void
         echo '<div class="war-index-heading"><h2>Prochaines wars</h2><span>' . e(plural(count($current), 'événement')) . '</span></div><div class="war-list war-index-list">';
         $months = ['JANV', 'FÉVR', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
         $days = ['LUN', 'MAR', 'MER', 'JEU', 'VEN', 'SAM', 'DIM'];
-        $stats = ['present' => ['✓', 'Présents'], 'late' => ['◷', 'Retards'], 'tentative' => ['?', 'Provisoires'], 'bench' => ['▤', 'Banc'], 'absent' => ['×', 'Absents']];
+        // Pictos SVG dessinés dans leur cercle : centrage exact, quelle que soit la police (les glyphes ✓ ◷ ? ▤ × étaient décalés).
+        $stats = [
+            'present' => ['<path d="M5 8.3l2.1 2.1 4-4.5"/>', 'Présents'],
+            'late' => ['<path d="M8 4.6V8l2.3 1.5"/>', 'Retards'],
+            'tentative' => ['<path d="M6.2 6.3a1.85 1.85 0 1 1 2.7 1.65c-.55.3-.9.7-.9 1.3v.25"/><circle class="war-stat-dot" cx="8" cy="11.35" r=".75"/>', 'Provisoires'],
+            'bench' => ['<path d="M5.2 5.4v5.4M10.8 5.4v5.4M5.2 5.4h5.6M4.3 8.4h7.4"/>', 'Banc'],
+            'absent' => ['<path d="M5.7 5.7l4.6 4.6M10.3 5.7l-4.6 4.6"/>', 'Absents'],
+        ];
         foreach ($current as $w) {
             $id = (int) $w['id'];
             $c = $counts[$id];
@@ -80,7 +87,7 @@ function render_war_index(array $me): void
                 . ($my ? '<span class="war-my war-my-' . e($my) . '">' . e(WAR_STATUSES[$my]) . '</span>' : ((int) $w['cancelled'] ? '' : '<span class="war-my war-my-none">Pas encore répondu</span>'))
                 . '<span class="war-index-pub">' . ($w['published_at'] ? 'Compo publiée' : 'Compo non publiée') . '</span><span class="war-index-cta">Voir la war ›</span></div></div><div class="war-index-stats">';
             foreach ($stats as $key => [$symbol, $label]) {
-                echo '<div class="war-index-stat war-index-stat-' . e($key) . '"><strong><span aria-hidden="true">' . e($symbol) . '</span> ' . (int) $c[$key] . '</strong><span>' . e($label) . '</span></div>';
+                echo '<div class="war-index-stat war-index-stat-' . e($key) . '"><strong><svg class="war-stat-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="7.1"/>' . $symbol . '</svg>' . (int) $c[$key] . '</strong><span>' . e($label) . '</span></div>';
             }
             echo '</div></a>';
         }

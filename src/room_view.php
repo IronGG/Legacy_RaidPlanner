@@ -465,23 +465,16 @@ function render_room_live(array $room, array $me): void
               <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="close_join"><button class="btn btn-ghost" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3m2-13 5 5m0-5-5 5"/></svg> Clore les inscriptions</button></form>
             <?php endif; ?>
           </div>
-          <p class="room-manage-label room-manage-final-label">Finalisation</p>
-          <div class="manage-row room-manage-final">
-            <form method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/></svg> Annuler la salle</button></form>
-            <?php if (can_finish_raid($room,$me)): ?><button class="btn btn-gold raid-finish-button" type="button" data-raid-finish-open><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg> Terminer le raid</button><?php endif; ?>
-          </div>
-          <?php else: ?>
-          <p class="room-manage-label room-manage-final-label">Finalisation</p>
-          <div class="manage-row room-manage-final">
-            <form method="post" action="<?= $action ?>" data-confirm="Terminer la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="finish"><input type="hidden" name="cleared" value="0"><button class="btn btn-gold" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg> <?= $room['kind'] === 'abyss' ? 'Terminer la sortie' : 'Terminer le donjon' ?></button></form>
-            <form method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/></svg> Annuler la salle</button></form>
-          </div>
           <?php endif; ?>
+          <?= room_finalize_html($room, $me, $action) ?>
         </section>
       <?php endif; ?>
 
+      <?php if (!$manage && can_finalize_room($room, $me)): ?>
+        <section class="manage room-manage-panel"><?= room_finalize_html($room, $me, $action) ?></section>
+      <?php endif; ?>
+
       <?php if (can_finish_raid($room,$me)): ?>
-        <?php if (!$manage): ?><section class="manage"><button class="btn btn-gold raid-finish-button" type="button" data-raid-finish-open>Terminer le raid</button></section><?php endif; ?>
         <dialog class="raid-finish-dialog" aria-labelledby="raid-finish-title">
           <div class="raid-dialog-head"><h2 id="raid-finish-title">Terminer le raid</h2><button type="button" class="btn btn-ghost" data-raid-finish-close aria-label="Fermer">×</button></div>
           <form method="post" action="<?= $action ?>" data-confirm="Confirmer le résultat du raid ? Cette action clôture la salle.">
@@ -546,4 +539,24 @@ function render_room_live(array $room, array $me): void
   <?php endif; ?>
   <?php if ($raidLayout): ?></div><?php endif; ?>
     <?php
+}
+
+/** Boutons « Finalisation » (annuler, terminer) : panneau de gestion ou section à part pour les autres finaliseurs. */
+function room_finalize_html(array $room, array $me, string $action): string
+{
+    ob_start();
+    if (room_is_raid($room)): ?>
+          <p class="room-manage-label room-manage-final-label">Finalisation</p>
+          <div class="manage-row room-manage-final">
+            <form method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/></svg> Annuler la salle</button></form>
+            <?php if (can_finish_raid($room,$me)): ?><button class="btn btn-gold raid-finish-button" type="button" data-raid-finish-open><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg> Terminer le raid</button><?php endif; ?>
+          </div>
+    <?php else: ?>
+          <p class="room-manage-label room-manage-final-label">Finalisation</p>
+          <div class="manage-row room-manage-final">
+            <form method="post" action="<?= $action ?>" data-confirm="Terminer la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="finish"><input type="hidden" name="cleared" value="0"><button class="btn btn-gold" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m7 12 3 3 7-7"/></svg> <?= $room['kind'] === 'abyss' ? 'Terminer la sortie' : 'Terminer le donjon' ?></button></form>
+            <form method="post" action="<?= $action ?>" data-confirm="Annuler la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="cancel"><button class="btn btn-danger" type="submit"><svg class="room-manage-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 8 8 8m0-8-8 8"/></svg> Annuler la salle</button></form>
+          </div>
+    <?php endif;
+    return (string) ob_get_clean();
 }

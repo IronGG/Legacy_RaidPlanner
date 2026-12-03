@@ -1,6 +1,6 @@
 CHANGELOG - Legacy RaidPlanner
 Rédigé le 1er décembre 2026, par comparaison fichier par fichier (fins de ligne ignorées).
-Mis à jour le 2 décembre 2026 pour la v0.3.1.
+Mis à jour le 2 décembre 2026 pour la v0.3.1, puis le 3 décembre 2026 pour la v0.3.2.
 
 VERSIONS
 --------
@@ -12,8 +12,130 @@ v0.3  Deuxième version d'Aquarion (dossier AquarionImport\ver2), relue le 1er d
       Commit 0c9d310 « v0.3 : ver2 from Aquarion », branches aquarionImport et dev.
 v0.3.1  Protection des données (LPD) et suppression automatique des comptes inactifs,
         2 décembre 2026, sur v0.3 (dossier AquarionImport\ver2, branche dev).
+v0.3.2  Corrections issues des retours des membres, 3 décembre 2026, sur v0.3.1
+        (dossier AquarionImport\ver2, branche dev).
 
 Les versions sont présentées de la plus récente à la plus ancienne.
+
+
+================================================================================
+v0.3.2  (dossier ver2, comparé à v0.3.1)
+================================================================================
+
+RÉSUMÉ
+------
+- Six corrections issues des retours des membres : salles de la semaine suivante,
+  retrait automatique après un clear, clears communs à toutes les difficultés,
+  finalisation des salles par les officiers, pictos de la War, coches de la checklist.
+- 14 fichiers modifiés, aucun ajouté (sans compter ce changelog).
+- Base de données : aucune migration, elle reste en version 40.
+
+
+1. CORRECTIONS
+--------------
+
+1.1 Rejoindre une salle de la semaine prochaine (src/rooms.php)
+    - Un personnage qui a atteint sa limite de clears ne pouvait rejoindre aucune salle
+      de ce raid, même prévue après le prochain reset hebdomadaire.
+    - La limite ne s'applique plus qu'aux salles qui commencent avant le prochain reset
+      (ou sans heure de début). Valable pour l'inscription, le déplacement et le
+      placement par le responsable, le changement de personnage et la modification de
+      la salle.
+
+1.2 Retrait automatique après un clear (src/rooms.php, src/raid_progress.php)
+    - Quand un personnage atteint sa limite de clears, il quitte automatiquement ses
+      autres salles du même contenu prévues avant le prochain reset, qu'il y soit
+      titulaire ou remplaçant.
+    - Déclenché par « Terminer le raid » (validation des participants) et par
+      l'enregistrement des clears sur la page de progression.
+    - Ne touche pas : les salles de la semaine suivante, les salles qui acceptent les
+      personnages déjà clear, les salles liées à un roster et, sauf clears communs, les
+      salles d'une autre difficulté.
+    - Une ligne est ajoutée au journal de chaque salle quittée, la réserve monte comme
+      après un départ, et le message de confirmation indique le nombre d'inscriptions
+      retirées.
+
+1.3 Finalisation des salles (src/rooms.php, src/room_view.php,
+    public/assets/CSS/raid-room.css)
+    - « Terminer le raid » était réservé au créateur de la salle et à son Raid Leader.
+    - Annuler et terminer une salle sont désormais ouverts aux officiers, raid leads et
+      admins, en plus du créateur et du Raid Leader de la salle. Les salles liées à un
+      roster gardent leur restriction (officiers et responsable du roster).
+    - Le Raid Leader désigné qui ne gère pas la salle voit une section « Finalisation »
+      à part.
+
+1.4 Pictos de la page War (src/war_view.php, public/assets/CSS/war.css)
+    - Les symboles Présents, Retards, Provisoires, Banc et Absents étaient décalés dans
+      leur cercle. Ils sont remplacés par des icônes SVG centrées, quelle que soit la
+      police.
+
+1.5 Coches de la checklist (public/checklist.php)
+    - Les tâches assignées (journalières et hebdomadaires) et les objectifs personnels
+      périodiques se décochaient aussitôt cochés : l'horodatage de la période (10
+      chiffres) était refusé par la lecture des nombres, limitée à 9 chiffres. La période
+      est maintenant lue séparément.
+
+
+2. NOUVEAUTÉ : CLEARS COMMUNS À TOUTES LES DIFFICULTÉS
+------------------------------------------------------
+(public/raid_admin.php, public/assets/CSS/officers.css, src/rooms.php,
+src/raid_progress.php, src/raid_progress_view.php, public/assets/JS/raid-progress.js,
+public/members.php, public/raid_legion.php, public/daeva.php)
+- Nouvelle case « Clears communs à toutes les difficultés » dans la section « Modes de
+  difficulté » d'un raid (Administration > Raids).
+- Cochée : un seul compteur par personnage, toutes difficultés confondues, limité par le
+  champ « Clears par semaine ». Les limites par difficulté sont masquées (et conservées
+  si on décoche).
+- Page de progression : les compteurs par difficulté restent, mais le « + » se bloque
+  quand le total du personnage atteint la limite commune.
+- Membres, Légion (raid) et Daeva : un seul compteur « Toutes difficultés » par
+  personnage.
+- Cette limite commune est aussi enregistrée pour un raid avec difficultés (avant, elle
+  ne l'était que pour un raid sans difficulté).
+
+
+3. AUTRES CHANGEMENTS
+---------------------
+- Page de progression : le message d'erreur du serveur est affiché en cas d'échec de
+  l'enregistrement automatique (au lieu d'un message générique).
+- src/rooms.php : fonction leave_rooms_after_clear() inutilisée supprimée, remplacée par
+  raid_release_cleared().
+
+
+4. BASE DE DONNÉES
+------------------
+- Aucune migration (version 40).
+- Nouvelle clé « shared_clears » dans les réglages JSON des raids (raid_catalog.settings).
+  Absente = clears séparés par difficulté, comme avant.
+
+
+5. VÉRIFICATIONS
+----------------
+- Scénario sur une base de test : salle de la semaine en cours refusée et salle de la
+  semaine suivante acceptée pour un personnage clear ; retrait d'une salle comme
+  titulaire et d'une autre comme remplaçant après « Terminer le raid », maintien dans la
+  salle de la semaine suivante et dans celle d'une autre difficulté, montée du remplaçant ;
+  clears communs (refus dans une autre difficulté, retrait, limite à 2) ; droits de
+  finalisation pour admin, officier, raid lead, créateur, Raid Leader de la salle et
+  simple membre.
+- Navigateur : coches journalière et hebdomadaire conservées après rechargement ; case
+  des clears communs enregistrée ; « + » bloqué à la limite commune et retrait signalé à
+  l'enregistrement ; boutons de finalisation visibles pour un officier et un Raid
+  Leader, absents pour un simple membre ; pictos de la War centrés ; aucune erreur dans
+  la console (CSP respectée).
+- Pages Membres, Légion, Daeva, Progression, Raids, Checklist et War affichées sans
+  erreur PHP, clears communs activés ou non.
+
+
+6. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
+-------------------------------------------------
+- Mise à jour simple : remplacer les 14 fichiers listés, sans toucher à data/. Pas de
+  migration.
+- Pour Ludra : cocher « Clears communs à toutes les difficultés » dans Administration >
+  Raids, régler « Clears par semaine (toutes difficultés confondues) », puis enregistrer.
+- Les retraits automatiques ne s'appliquent qu'aux clears enregistrés après la mise à
+  jour : un personnage déjà à sa limite et encore inscrit ailleurs reste dans ses salles
+  jusqu'à son prochain clear validé ou son prochain enregistrement de progression.
 
 
 ================================================================================

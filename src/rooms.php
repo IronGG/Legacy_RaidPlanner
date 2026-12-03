@@ -192,19 +192,79 @@ function room_validate_raid(array $room): void {
     $modes=room_raid_modes($raid); $mode=(string)($room['difficulty_id']??'');
     if ($modes ? !isset($modes[$mode]) : $mode!=='') throw new RoomError('Choisis une difficulté valide.');
 }
-/** Limite hebdomadaire du catalogue, y compris les raids sans difficulté. */
+/** Clears communs à toutes les difficultés (case du catalogue) : une seule limite et un seul compteur par personnage. */
+function raid_shared_clears(array $settings): bool {
+    return !empty($settings['shared_clears']) && !empty($settings['difficulty_ids']);
+}
+/** Limite hebdomadaire du catalogue, y compris les raids sans difficulté ; une seule limite si les clears sont communs. */
 function raid_clear_limit(array $settings, string $mode): int {
-    return max(1,min(999,(int)($settings['clear_limits'][$mode]??1)));
+    $key = raid_shared_clears($settings) ? '' : $mode;
+    return max(1,min(999,(int)($settings['clear_limits'][$key]??1)));
+}
+/**
+ * Clears comptés pour un personnage, à partir des compteurs déjà lus :
+ * $perMode = [id de difficulté => clears], $legacy = compteur d'un raid sans difficulté.
+ * Clears communs : somme de toutes les difficultés.
+ */
+function raid_clear_tally(array $settings, string $mode, array $perMode, int $legacy): int {
+    if (raid_shared_clears($settings)) return array_sum(array_map('intval', $perMode));
+    return $mode !== '' ? (int)($perMode[$mode] ?? 0) : $legacy;
+}
+/** Clears de la semaine en cours d'un personnage pour un raid (et une difficulté). */
+function raid_clear_count(int $memberId, int $cid, int $rid, string $mode, array $settings): int {
+    if (raid_shared_clears($settings) || $mode !== '') {
+        $perMode = [];
+        foreach (q('SELECT difficulty_id, clear_count FROM raid_difficulty_clears WHERE member_id=? AND character_id=? AND raid_id=?', [$memberId,$cid,$rid])->fetchAll() as $r) $perMode[$r['difficulty_id']] = (int)$r['clear_count'];
+        return raid_clear_tally($settings, $mode, $perMode, 0);
+    }
+    return (int) q('SELECT clear_semaine FROM raid_progress WHERE member_id=? AND character_id=? AND raid_id=?', [$memberId,$cid,$rid])->fetchColumn();
+}
+/**
+ * La salle se joue-t-elle avant le prochain reset hebdomadaire ? Les compteurs de clears ne valent que pour
+ * la semaine en cours : une salle prévue après le reset ne doit pas refuser un joueur déjà clear cette semaine.
+ * Sans heure de départ, la salle est considérée comme de la semaine en cours.
+ */
+function room_in_current_week(array $room): bool {
+    if (!weekly_reset_enabled()) return true;
+    $start = (int)($room['starts_at'] ?? 0);
+    return $start === 0 || $start < weekly_reset_next();
 }
 function room_raid_eligibility(array $room,int $memberId,int $cid): ?string {
     if (!room_is_raid($room)) return null;
     try { room_validate_raid($room); } catch (RoomError $e) { return $e->getMessage(); }
     $rid=(int)$room['raid_id']; $mode=(string)($room['difficulty_id']??'');
-    if (!$room['allow_cleared']) {
-        $clear=$mode!=='' ? q('SELECT clear_count FROM raid_difficulty_clears WHERE member_id=? AND character_id=? AND raid_id=? AND difficulty_id=?',[$memberId,$cid,$rid,$mode])->fetchColumn() : q('SELECT clear_semaine FROM raid_progress WHERE member_id=? AND character_id=? AND raid_id=?',[$memberId,$cid,$rid])->fetchColumn();
-        if ((int)$clear >= raid_clear_limit(json_decode(room_raid_catalog($rid)['settings'],true)?:[],$mode)) return 'Ce personnage a atteint sa limite de clears cette semaine.';
+    if (!$room['allow_cleared'] && room_in_current_week($room)) {
+        $settings=json_decode(room_raid_catalog($rid)['settings'],true)?:[];
+        if (raid_clear_count($memberId,$cid,$rid,$mode,$settings) >= raid_clear_limit($settings,$mode)) return 'Ce personnage a atteint sa limite de clears cette semaine.';
     }
     return null;
+}
+
+/**
+ * Un personnage qui atteint sa limite de clears de la semaine quitte les autres salles du même contenu
+ * (même raid, et même difficulté sauf si les clears sont communs), qu'il y soit titulaire ou remplaçant.
+ * Seules les salles actives de la semaine en cours qui refusent les joueurs déjà clear sont concernées ;
+ * les salles de roster restent gérées par leur responsable. Renvoie le nombre de salles quittées.
+ */
+function raid_release_cleared(PDO $pdo, int $memberId, int $cid, int $rid, string $mode, array $settings, int $exceptRoomId = 0): int
+{
+    if (raid_clear_count($memberId, $cid, $rid, $mode, $settings) < raid_clear_limit($settings, $mode)) return 0;
+    $sql = "SELECT r.*, rm.slot AS member_slot FROM room_members rm JOIN rooms r ON r.id = rm.room_id
+            WHERE rm.member_id = ? AND rm.character_id = ? AND r.status = 'active' AND r.kind = 'raid'
+              AND r.raid_id = ? AND r.allow_cleared = 0 AND r.id <> ?";
+    $params = [$memberId, $cid, $rid, $exceptRoomId];
+    if (!raid_shared_clears($settings)) { $sql .= " AND COALESCE(r.difficulty_id, '') = ?"; $params[] = $mode; }
+    $member = member_by_id($memberId);
+    $name = $member ? (selected_character($member, $cid)['character_name'] ?? $member['pseudo']) : 'Un joueur';
+    $left = 0;
+    foreach (q($sql, $params)->fetchAll() as $room) {
+        if (!room_in_current_week($room) || room_roster_link($room)) continue;
+        q('DELETE FROM room_members WHERE room_id = ? AND member_id = ?', [$room['id'], $memberId]);
+        log_room($pdo, (int)$room['id'], $name . ' a atteint sa limite de clears de la semaine pour ce contenu et quitte la salle.');
+        if ($room['member_slot'] === 'main') fill_from_reserve($pdo, $room);
+        $left++;
+    }
+    return $left;
 }
 function join_check(array $room, array $me, array $members, ?array $slotRoles = null): array
 {
@@ -789,12 +849,21 @@ function room_close_join(string $slug, array $me, ?callable $guard=null): string
     });
 }
 
-/** Le Raid Leader doit encore occuper une place du groupe principal pour pouvoir valider. */
+/**
+ * Finalisation (terminer ou annuler) : le créateur de la salle, son Raid Leader (qui doit encore occuper une place
+ * du groupe principal), les gestionnaires de la salle, ainsi que tous les officiers, raid leads et admins.
+ */
+function can_finalize_room(array $room, array $me): bool
+{
+    if ($room['status'] !== 'active') return false;
+    // Officiers, raid leads et admins (via can_manage_room, qui garde la restriction des salles de roster), créateur et Raid Leader de la salle.
+    if (can_manage_room($room, $me) || (int)$room['leader_id'] === (int)$me['id']) return true;
+    return room_raid_leader($room) === (int)$me['id'];
+}
+
 function can_finish_raid(array $room, array $me): bool
 {
-    if (!room_is_raid($room) || $room['status'] !== 'active') return false;
-    if ((int)$room['leader_id'] === (int)$me['id']) return true;
-    return room_raid_leader($room) === (int)$me['id'];
+    return room_is_raid($room) && can_finalize_room($room, $me);
 }
 
 function room_finish(string $slug, bool $cleared, array $me, array $participants = [], ?callable $guard=null): string
@@ -803,9 +872,10 @@ function room_finish(string $slug, bool $cleared, array $me, array $participants
         if ($guard) $guard();
         $room = locked_room($slug, $me);
         $raidRoom = room_is_raid($room);
-        if ($raidRoom ? !can_finish_raid($room,$me) : !can_manage_room($room,$me)) throw new RoomError('Tu ne peux pas terminer cette salle.');
+        if (!can_finalize_room($room,$me)) throw new RoomError('Tu ne peux pas terminer cette salle.');
         $cleared = $cleared && $raidRoom;
         $count = 0;
+        $released = 0;
         if ($cleared) {
             $raid = room_raid_catalog((int)($room['raid_id']??0));
             if (!$raid) throw new RoomError('Associe la salle à un raid du catalogue avant de valider.');
@@ -824,43 +894,22 @@ function room_finish(string $slug, bool $cleared, array $me, array $participants
                 $m = $eligible[$key]; $id=(int)$m['id']; $cid=(int)$m['character_id']; $rid=(int)$raid['id'];
                 if (!selected_character(member_by_id($id),$cid)) throw new RoomError('Un personnage est introuvable.');
                 if (!empty($settings['clear_semaine'])) {
-                    if ($mode !== '') q('INSERT INTO raid_difficulty_clears(member_id,character_id,raid_id,difficulty_id,clear_count) VALUES(?,?,?,?,1) ON CONFLICT(member_id,character_id,raid_id,difficulty_id) DO UPDATE SET clear_count=MIN(clear_count+1,?)',[$id,$cid,$rid,$mode,raid_clear_limit($settings,$mode)]);
-                    else q("INSERT INTO raid_progress(member_id,character_id,raid_id,data,clear_semaine) VALUES(?,?,?,'{}',1) ON CONFLICT(member_id,character_id,raid_id) DO UPDATE SET clear_semaine=MIN(clear_semaine+1,?)",[$id,$cid,$rid,raid_clear_limit($settings,'')]);
+                    // Clears communs : un personnage déjà à sa limite (salle « clears acceptés ») ne fait pas monter le total.
+                    $atLimit = raid_shared_clears($settings) && raid_clear_count($id,$cid,$rid,$mode,$settings) >= raid_clear_limit($settings,$mode);
+                    if (!$atLimit && $mode !== '') q('INSERT INTO raid_difficulty_clears(member_id,character_id,raid_id,difficulty_id,clear_count) VALUES(?,?,?,?,1) ON CONFLICT(member_id,character_id,raid_id,difficulty_id) DO UPDATE SET clear_count=MIN(clear_count+1,?)',[$id,$cid,$rid,$mode,raid_clear_limit($settings,$mode)]);
+                    elseif (!$atLimit) q("INSERT INTO raid_progress(member_id,character_id,raid_id,data,clear_semaine) VALUES(?,?,?,'{}',1) ON CONFLICT(member_id,character_id,raid_id) DO UPDATE SET clear_semaine=MIN(clear_semaine+1,?)",[$id,$cid,$rid,raid_clear_limit($settings,'')]);
                     $count++;
+                    // Limite atteinte : le personnage quitte ses autres groupes du même contenu cette semaine.
+                    $released += raid_release_cleared($pdo,$id,$cid,$rid,$mode,$settings,(int)$room['id']);
                 }
             }
         }
         q("UPDATE rooms SET status='done', outcome=?, closed_at=? WHERE id=?",[$cleared?'clear':'no_clear',time(),$room['id']]);
         $msg = $cleared ? 'Clear réussi — '.$count.' personnage(s) validé(s) pour le reset en cours.' : 'Salle terminée sans clear.';
         log_room($pdo,(int)$room['id'],$msg.' ('.$me['pseudo'].').');
+        if ($released) $msg .= ' '.$released.' inscription(s) retirée(s) des autres salles de ce contenu cette semaine.';
         return $msg;
     });
-}
-
-/**
- * Après un clear : les titulaires de la salle quittent les autres salles actives qui n'acceptent pas les joueurs
- * déjà clear (règle de l'Excel). Leurs places libérées vont aux réservistes du bon rôle. Renvoie les pseudos concernés.
- */
-function leave_rooms_after_clear(PDO $pdo, array $room): array
-{
-    $rows = q("SELECT rm.room_id, rm.member_id, rm.slot, m.pseudo
-               FROM room_members rm
-               JOIN rooms r ON r.id = rm.room_id AND r.status = 'active' AND r.kind = 'raid' AND r.allow_cleared = 0 AND r.id <> ?
-               JOIN members m ON m.id = rm.member_id
-               WHERE rm.member_id IN (SELECT member_id FROM room_members WHERE room_id = ? AND slot = 'main')",
-        [$room['id'], $room['id']])->fetchAll();
-    $who = [];
-    $freed = [];
-    foreach ($rows as $r) {
-        q('DELETE FROM room_members WHERE room_id = ? AND member_id = ?', [$r['room_id'], $r['member_id']]);
-        log_room($pdo, (int) $r['room_id'], $r['pseudo'] . ' a clear dans « ' . $room['title'] . ' » et quitte cette salle.');
-        $who[$r['pseudo']] = true;
-        if ($r['slot'] === 'main') $freed[(int) $r['room_id']] = true;
-    }
-    foreach (array_keys($freed) as $roomId) {
-        if ($other = q('SELECT * FROM rooms WHERE id = ?', [$roomId])->fetch()) fill_from_reserve($pdo, $other);
-    }
-    return array_keys($who);
 }
 
 /** Supprime une salle et ses données dépendantes, sans modifier la progression. */
@@ -880,7 +929,8 @@ function room_cancel(string $slug, array $me, ?callable $guard=null): string
 {
     return tx(function (PDO $pdo) use ($slug, $me, $guard) {
         if ($guard) $guard();
-        $room = locked_room($slug, $me, true);
+        $room = locked_room($slug, $me);
+        if (!can_finalize_room($room, $me)) throw new RoomError('Tu ne peux pas annuler cette salle.');
         q("UPDATE rooms SET status = 'cancelled', closed_at = ? WHERE id = ?", [time(), $room['id']]);
         log_room($pdo, (int) $room['id'], 'Salle annulée par ' . $me['pseudo'] . '.');
         return 'Salle annulée.';
