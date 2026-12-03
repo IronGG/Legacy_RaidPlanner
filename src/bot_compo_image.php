@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/bot_compo_fonts.php';
 /** Carte officielle haute définition, générée localement. */
 function bot_compo_image(array $troop,array $war): string {
-    $font='/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
-    $bold='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-    if (!function_exists('imagettftext') || !is_readable($font) || !is_readable($bold)) throw new DiscordError('Polices FreeType indisponibles : reconstruisez le conteneur Docker.');
+    if (!function_exists('imagettftext') || !function_exists('imagettfbbox')) throw new DiscordError('Support FreeType de PHP GD indisponible.');
+    $fonts=bot_compo_fonts();
+    if ($fonts===null) throw new DiscordError('Aucune paire de polices compatible disponible pour la composition.');
+    [$font,$bold]=$fonts;
     $rows=max(1,...array_map(fn($g)=>count($g['slots']),$troop['groups']));
     $w=1920; $h=420+$rows*120; $im=imagecreatetruecolor($w,$h);
     imageantialias($im,true);

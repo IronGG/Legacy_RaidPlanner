@@ -47,3 +47,13 @@
 .bot-log-success { color:var(--ok-text); }
 .bot-log-error { color:var(--off-text); }
 .bot-log-warning { color:#dfca85; }
+
+/* Diagnostic Discord */
+.bot-diag-metric { display:grid; gap:.5rem; }
+.bot-diag-metric strong { font-size:1.55rem; color:#e0ca82; }
+.bot-diag-table { overflow-x:auto; }
+.bot-diag-table table { width:100%; border-collapse:collapse; }
+.bot-diag-table th,.bot-diag-table td { text-align:left; padding:.65rem; border-bottom:1px solid #443750; }
+.bot-diag-ok { color:#83d6a5; }
+.bot-diag-bad { color:#ff9999; }
+.bot-diag-neutral { color:inherit; }

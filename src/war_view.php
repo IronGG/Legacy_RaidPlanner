@@ -3,6 +3,12 @@ declare(strict_types=1);
 
 const WAR_DAY_NAMES = [1 => 'lundi', 2 => 'mardi', 3 => 'mercredi', 4 => 'jeudi', 5 => 'vendredi', 6 => 'samedi', 7 => 'dimanche'];
 
+function war_character_avatar(array $c, int $size): string
+{
+    return '<span class="character-avatar character-avatar-' . $size . '">' . class_icon($c['classe'] ?? null, $size, 'character-avatar-fallback')
+        . '<span class="character-emblem"><b>' . e($c['aion_level'] ?? '') . '</b></span></span>';
+}
+
 function war_title(array $war): string
 {
     return 'War du ' . fmt_dt($war['starts_at']);
@@ -133,7 +139,7 @@ function render_war_answer(array $war, array $me): void
           <?php foreach ($characters as $cid => $c): $role = war_role_for_class($c['classe']); ?>
             <label class="war-character-card">
               <input type="radio" name="character_id" value="<?= (int) $cid ?>" <?= $selected === $cid ? 'checked' : '' ?>>
-              <?= character_avatar($c, 64) ?>
+              <?= war_character_avatar($c, 64) ?>
               <span class="war-character-info">
                 <small><?= $cid === 0 ? '★ Principal' : 'Secondaire' ?></small>
                 <strong><?= e($c['character_name']) ?></strong>
@@ -332,7 +338,7 @@ function render_war_board(array $war, array $layout, array $byMember, array $me,
                     echo '<li class="war-slot ' . e(role_class($s['role'])) . ($isMe ? ' is-me' : '') . ($edit ? ' pickable' : '') . '"'
                         . ' data-group="' . $gid . '" data-slot="' . $i . '"' . ($edit ? ' data-member="' . $mid . '" draggable="true"' : '')
                         . ' title="' . e($s['pseudo'] . ' · ' . $s['classe'] . ' · ' . $s['role'] . ' · CP ' . fmt_cp($s['cp']) . ' · ' . WAR_STATUSES[$s['status']]) . '">'
-                        . character_avatar($s,22) . '<span class="war-chip-info"><span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>'
+                        . war_character_avatar($s, 22) . '<span class="war-chip-info"><span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>'
                         . '<span class="war-chip-meta">' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</span></span></li>';
                 } else {
                     echo '<li class="war-slot war-slot-empty" data-group="' . $gid . '" data-slot="' . $i . '"><span class="sr">Place libre</span></li>';
@@ -380,7 +386,7 @@ function render_war_pool(array $byMember, array $placed, array $war): void
         echo '<h3 class="' . e(role_class($role)) . '">' . role_icon($role, 18) . e($role) . ' <small>' . count($byRole[$role]) . '</small></h3><ul class="war-chips">';
         foreach ($byRole[$role] as $s) {
             echo '<li class="war-chip ' . e(role_class($s['role'])) . ' pickable" data-arrival="' . e($s['arrival_time'] ?? '') . '" data-member="' . (int) $s['member_id'] . '" draggable="true" title="' . e($s['classe']) . '">'
-                . character_avatar($s,22) . '<span class="war-chip-info"><span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>' . '<span class="war-chip-meta">' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</span></span></li>';
+                . war_character_avatar($s, 22) . '<span class="war-chip-info"><span class="war-name">' . e($s['character_name']??$s['pseudo']) . '</span>' . '<span class="war-chip-meta">' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</span></span></li>';
         }
         echo '</ul>';
     }
@@ -401,7 +407,7 @@ function render_war_summary(array $war, array $signups, bool $manage): void
         else $byRole[$s['role']][] = $s;
     }
     $roles = war_roles_order();
-    $name = fn($s) => '<li title="' . e($s['classe']) . '">' . character_avatar($s,20) . '<span>' . e($s['character_name']??$s['pseudo']) . '</span>' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</li>';
+    $name = fn($s) => '<li title="' . e($s['classe']) . '">' . war_character_avatar($s, 20) . '<span>' . e($s['character_name']??$s['pseudo']) . '</span>' . war_status_badge($s['status']) . war_arrival_html($s) . war_cp_html($s['cp']) . '</li>';
     echo '<section class="war-summary"><h2>Réponses <small>' . plural($c['in'], 'inscrit') . ($c['bench'] ? ' (+' . $c['bench'] . ' au banc)' : '')
         . ($c['late'] ? ' · ' . $c['late'] . ' en retard' : '') . ($c['tentative'] ? ' · ' . plural($c['tentative'], 'provisoire') : '') . '</small></h2>';
     if (!$signups) echo '<p class="muted">Personne n\'a encore répondu.</p>';
