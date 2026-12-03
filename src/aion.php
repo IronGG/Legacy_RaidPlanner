@@ -135,9 +135,10 @@ function aion_portrait_url(int $server, string $key): string
 {
     return 'https://profileimg.plaync.com/game_profile_images/aion2global/images?' . http_build_query(['gameServerKey'=>$server,'charKey'=>$key]);
 }
+/** Emblème officiel de la classe (le site d'Aion 2 nomme le Spiritualiste « elementalist »). */
 function aion_class_emblem(?string $class): ?string
 {
-    $slug = ['Gladiateur'=>'gladiator','Templier'=>'templar','Assassin'=>'assassin','Rôdeur'=>'ranger','Sorcier'=>'sorcerer','Spiritualiste'=>'spiritmaster','Clerc'=>'cleric','Aède'=>'chanter'][$class ?? ''] ?? null;
+    $slug = ['Gladiateur'=>'gladiator','Templier'=>'templar','Assassin'=>'assassin','Rôdeur'=>'ranger','Sorcier'=>'sorcerer','Spiritualiste'=>'elementalist','Clerc'=>'cleric','Aède'=>'chanter'][$class ?? ''] ?? null;
     return $slug ? 'https://assets.playnccdn.com/static-aion2/characters/img/class/class_icon_'.$slug.'.png' : null;
 }
 

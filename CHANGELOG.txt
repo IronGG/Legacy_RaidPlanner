@@ -24,10 +24,11 @@ v0.3.2  (dossier ver2, comparé à v0.3.1)
 
 RÉSUMÉ
 ------
-- Six corrections issues des retours des membres : salles de la semaine suivante,
+- Sept corrections issues des retours des membres : salles de la semaine suivante,
   retrait automatique après un clear, clears communs à toutes les difficultés,
-  finalisation des salles par les officiers, pictos de la War, coches de la checklist.
-- 14 fichiers modifiés, aucun ajouté (sans compter ce changelog).
+  finalisation des salles par les officiers, pictos de la War, coches de la checklist,
+  emblème de classe du Spiritualiste.
+- 17 fichiers modifiés, aucun ajouté (sans compter ce changelog).
 - Base de données : aucune migration, elle reste en version 40.
 
 
@@ -74,6 +75,15 @@ RÉSUMÉ
       périodiques se décochaient aussitôt cochés : l'horodatage de la période (10
       chiffres) était refusé par la lecture des nombres, limitée à 9 chiffres. La période
       est maintenant lue séparément.
+
+1.6 Emblème de classe du Spiritualiste (src/aion.php, src/characters.php,
+    public/assets/JS/app.js)
+    - L'emblème officiel du Spiritualiste ne s'affichait pas, ou avec un cadre d'image
+      cassée selon le navigateur : le site d'Aion 2 le nomme « elementalist », pas
+      « spiritmaster », et l'adresse renvoyait une erreur 404.
+    - Le bon nom est utilisé. Si un emblème officiel ne se charge pas (site d'Aion
+      indisponible, classe renommée), il est masqué et l'icône locale de la classe reste
+      visible, sans cadre.
 
 
 2. NOUVEAUTÉ : CLEARS COMMUNS À TOUTES LES DIFFICULTÉS
@@ -125,11 +135,13 @@ public/members.php, public/raid_legion.php, public/daeva.php)
   la console (CSP respectée).
 - Pages Membres, Légion, Daeva, Progression, Raids, Checklist et War affichées sans
   erreur PHP, clears communs activés ou non.
+- Emblème du Spiritualiste affiché sur l'avatar et sur le profil ; avec le site d'Aion
+  bloqué, l'icône locale s'affiche seule, sans cadre d'image cassée.
 
 
 6. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
 -------------------------------------------------
-- Mise à jour simple : remplacer les 14 fichiers listés, sans toucher à data/. Pas de
+- Mise à jour simple : remplacer les 17 fichiers listés, sans toucher à data/. Pas de
   migration.
 - Pour Ludra : cocher « Clears communs à toutes les difficultés » dans Administration >
   Raids, régler « Clears par semaine (toutes difficultés confondues) », puis enregistrer.
