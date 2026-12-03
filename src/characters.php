@@ -20,7 +20,7 @@ function character_avatar(array $c,int $size=48): string {
     $h='<span class="character-avatar character-avatar-'.$size.'">'.class_icon($c['classe']??null,$size,'character-avatar-fallback');
     if($url!=='') $h.='<img class="character-portrait" src="'.e($url).'" alt="" width="'.$size.'" height="'.$size.'">';
     $emblem=aion_class_emblem($c['classe']??null);
-    $h.='<span class="character-emblem">'.class_icon($c['classe']??null,20).($emblem?'<img src="'.e($emblem).'" alt="">':'').'<b>'.e($c['aion_level']??'').'</b></span>';
+    $h.='<span class="character-emblem">'.class_icon($c['classe']??null,20).($emblem?'<img class="character-emblem-official" src="'.e($emblem).'" alt="">':'').'<b>'.e($c['aion_level']??'').'</b></span>';
     return $h.'</span>';
 }
 function room_character_checks(array $room,array $me,array $members,array $slots): array {

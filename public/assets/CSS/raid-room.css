@@ -145,6 +145,7 @@
 .is-public .room-manage-state { color:#83c7a0; }
 .room-manage-panel .room-manage-label { margin:2px 0 0; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#bdb2ca; }
 .room-manage-panel .room-manage-final-label { border-top:1px solid #443553; padding-top:10px; }
+.room-manage-panel > .room-manage-final-label:first-child { border-top:0; padding-top:0; }
 .room-manage-panel .manage-row { margin:0; gap:8px; }
 .room-manage-panel .btn { display:flex; align-items:center; justify-content:center; gap:7px; width:100%; min-height:38px; white-space:normal; text-align:center; }
 .room-manage-panel .btn-ghost { background:#211b30; border-color:#59436e; color:#e0d3f0; }

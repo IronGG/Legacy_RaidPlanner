@@ -45,7 +45,7 @@ foreach(q('SELECT id,settings FROM raid_catalog WHERE enabled=1 AND upcoming=0')
     if(empty($settings['clear_semaine'])) continue;
     foreach($chars as $cid=>$char) {
         $difficulty=$settings['difficulty_ids']??[];
-        foreach($difficulty?:[''] as $mode) { $limit=raid_clear_limit($settings,$mode); $total+=$limit; $done+=min($limit,$mode===''?($normal[$raid['id']][$cid]??0):($modes[$raid['id']][$cid][$mode]??0)); }
+        foreach(raid_shared_clears($settings)?['']:($difficulty?:['']) as $mode) { $limit=raid_clear_limit($settings,$mode); $total+=$limit; $done+=min($limit,raid_clear_tally($settings,$mode,$modes[$raid['id']][$cid]??[],$normal[$raid['id']][$cid]??0)); }
     }
 }
 $taskDone=0; $taskTotal=0;

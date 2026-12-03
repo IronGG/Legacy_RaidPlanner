@@ -32,14 +32,15 @@ for (const form of document.querySelectorAll('form')) {
   async function save() {
     clearTimeout(timer); if(running || revision===saved) return;
     running=true; const version=revision; display('saving','Enregistrement…');
-    let success=false;
+    let success=false, failure='Échec de l’enregistrement';
     try {
       const response=await fetch(form.action,{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{'X-Legacy-Autosave':'1','Accept':'application/json'}});
       const result=await response.json();
-      if(!response.ok || result.ok!==true) throw new Error(result.message || 'Échec');
+      if(!response.ok || result.ok!==true) { if(typeof result.message==='string' && result.message) failure=result.message; throw new Error(failure); }
       saved=version; success=true;
-      if(saved===revision) { dirty=false; pendingForms--; display('saved','✓ Enregistré'); }
-    } catch { display('error','Échec de l’enregistrement'); }
+      // Message complet quand le serveur signale autre chose (ex. inscriptions retirées après la limite de clears).
+      if(saved===revision) { dirty=false; pendingForms--; display('saved',typeof result.message==='string' && /retirée/.test(result.message)?'✓ '+result.message:'✓ Enregistré'); }
+    } catch { display('error',failure); }
     finally { running=false; if(success && saved!==revision) save(); }
   }
   form.addEventListener('input',e=>{if(e.target.matches('textarea')) mark(1000);});
@@ -48,10 +49,18 @@ for (const form of document.querySelectorAll('form')) {
   retry.addEventListener('click',save);
 }
 for (const panel of document.querySelectorAll('.personal-clears')) {
-  const inputs=[...panel.querySelectorAll('.clear-stepper input')];
   const update=()=>{
     let done=0,total=0;
-    for(const input of inputs){const n=Number(input.value), max=Number(input.max), box=input.closest('.clear-stepper');done+=n;total+=max;box.classList.toggle('is-done',n===max);box.querySelector('[data-clear-step="-1"]').disabled=n===0;box.querySelector('[data-clear-step="1"]').disabled=n===max;}
+    // Clears communs (data-shared-limit) : une seule limite par personnage, partagée entre ses difficultés.
+    for(const row of panel.querySelectorAll('.personal-clear-row')){
+      const inputs=[...row.querySelectorAll('.clear-stepper input')];
+      if(!inputs.length) continue;
+      const shared=Number(row.dataset.sharedLimit)||0, sum=inputs.reduce((a,i)=>a+Number(i.value),0);
+      if(shared){done+=Math.min(shared,sum);total+=shared;}
+      for(const input of inputs){const n=Number(input.value), max=Number(input.max), box=input.closest('.clear-stepper'), full=shared?sum>=shared:n===max;
+        if(!shared){done+=n;total+=max;}
+        box.classList.toggle('is-done',full);box.querySelector('[data-clear-step="-1"]').disabled=n===0;box.querySelector('[data-clear-step="1"]').disabled=full;}
+    }
     panel.querySelector('[data-clear-count]').textContent=`${done} / ${total}`;
     panel.querySelector('[data-clear-progress]').value=done;
   };

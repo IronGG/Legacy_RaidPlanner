@@ -2,6 +2,8 @@
 require __DIR__.'/../src/bootstrap.php';
 require __DIR__.'/../src/checklist.php';
 $me=require_login(); $chars=character_choices($me); $cid=(int)($_GET['character_id']??array_key_first($chars)??0);
+// Période d'une coche : horodatage du dernier reset (10 chiffres), hors de portée de in_int (9 chiffres max).
+$postedPeriod=static fn(): ?int => is_string($_POST['period']??null) && preg_match('/^\d{1,12}$/',$_POST['period']) ? (int)$_POST['period'] : null;
 if(is_post()) {
     $action=in_choice('personal_action',['add','edit','delete','toggle']);
     if ($action!==null) {
@@ -22,7 +24,7 @@ if(is_post()) {
                 q('UPDATE personal_checklist_tasks SET label=?,frequency=?,done_period=CASE WHEN frequency=? THEN done_period ELSE NULL END WHERE id=? AND member_id=? AND character_id=?',[$label,$freq,$freq,$tid,$owner,$cid]); $ok=true;
             } elseif ($task && $action==='delete') {
                 q('DELETE FROM personal_checklist_tasks WHERE id=? AND member_id=? AND character_id=?',[$tid,$owner,$cid]); $ok=true;
-            } elseif ($task && $action==='toggle' && in_int('period',0)===checklist_period($task['frequency'])) {
+            } elseif ($task && $action==='toggle' && $postedPeriod()===checklist_period($task['frequency'])) {
                 q('UPDATE personal_checklist_tasks SET done_period=? WHERE id=? AND member_id=? AND character_id=? AND frequency=?',[in_bool('done')?checklist_period($task['frequency']):null,$tid,$owner,$cid,$task['frequency']]); $ok=true;
             }
         }
@@ -30,7 +32,7 @@ if(is_post()) {
         flash($ok?'ok':'error',$ok?'Objectifs personnels mis à jour.':'Modification impossible (100 objectifs maximum par personnage).'); redirect($url);
     }
     header('Content-Type: application/json; charset=utf-8');
-    $cid=in_int('character_id',0); $tid=in_int('task_id',1); $period=in_int('period',0);
+    $cid=in_int('character_id',0); $tid=in_int('task_id',1); $period=$postedPeriod();
     $task=q('SELECT * FROM checklist_tasks WHERE id=?',[$tid])->fetch();
     if($cid===null||!isset($chars[$cid])||!$task||$period!==checklist_period($task['frequency'])) {http_response_code(409);echo json_encode(['ok'=>false]);exit;}
     if(in_bool('done')) q('INSERT INTO checklist_checks(member_id,character_id,task_id,period) VALUES(?,?,?,?) ON CONFLICT(member_id,character_id,task_id) DO UPDATE SET period=excluded.period',[$me['id'],$cid,$tid,$period]);
