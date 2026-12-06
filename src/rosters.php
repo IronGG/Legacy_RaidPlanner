@@ -14,6 +14,76 @@ function roster_character_role(array $member, int $cid, array $roles): string {
     $role = $character['role'] ?? '';
     return in_array($role, $roles, true) ? $role : '';
 }
+/** Réserve d'abord les emplacements à rôle défini, puis les places libres de rôle. */
+function roster_bulk_positions(array $slots, array $characters): array {
+    $positions = [];
+    foreach ($characters as $memberId => $character) {
+        if ($character['role'] === '') continue;
+        $position = array_search($character['role'], $slots, true);
+        if ($position !== false) {
+            $positions[$memberId] = $position;
+            unset($slots[$position]);
+        }
+    }
+    foreach (array_diff_key($characters, $positions) as $memberId => $character) {
+        $position = array_search('', $slots, true);
+        if ($position === false) {
+            throw new DomainException('La troupe n’a pas assez de places libres compatibles avec cette sélection.');
+        }
+        $positions[$memberId] = $position;
+        unset($slots[$position]);
+    }
+    return $positions;
+}
+
+function roster_assign_bulk(int $id, array $roster, array $roles, array $post): void {
+    $origin = filter_var($post['position'] ?? null, FILTER_VALIDATE_INT);
+    $keys = $post['characters'] ?? null;
+    if (!$origin || $origin < 1 || $origin > 5 * (int)$roster['troops']
+        || !is_array($keys) || !array_is_list($keys) || count($keys) < 2 || count($keys) > 5) {
+        throw new DomainException('Sélection multiple invalide.');
+    }
+
+    $start = 5 * intdiv($origin - 1, 5) + 1;
+    $slots = q('SELECT s.position, s.role FROM roster_slots s
+        LEFT JOIN roster_members m ON m.roster_id=s.roster_id AND m.position=s.position
+        WHERE s.roster_id=? AND s.position BETWEEN ? AND ? AND m.member_id IS NULL
+        ORDER BY s.position', [$id, $start, $start + 4])->fetchAll(PDO::FETCH_KEY_PAIR);
+    if (!array_key_exists($origin, $slots)) {
+        throw new DomainException('La place de départ n’est plus disponible.');
+    }
+    if (count($keys) > count($slots)) {
+        throw new DomainException('La troupe n’a plus assez de places libres.');
+    }
+    // À compatibilité égale, privilégier la place ouverte par le RL.
+    $slots = [$origin => $slots[$origin]] + $slots;
+    $existing = array_fill_keys(q('SELECT member_id FROM roster_members WHERE roster_id=?', [$id])->fetchAll(PDO::FETCH_COLUMN), true);
+    $characters = [];
+    foreach ($keys as $key) {
+        if (!is_string($key) || !preg_match('/^([1-9][0-9]*):(0|[1-9][0-9]*)$/D', $key, $parts)
+            || (string)(int)$parts[1] !== $parts[1] || (string)(int)$parts[2] !== $parts[2]) {
+            throw new DomainException('Sélection de personnage invalide.');
+        }
+        $memberId = (int)$parts[1];
+        $characterId = (int)$parts[2];
+        if (isset($existing[$memberId]) || isset($characters[$memberId])) {
+            throw new DomainException('Un compte ne peut occuper qu’une place dans le roster.');
+        }
+        $member = member_by_id($memberId);
+        if (!$member) throw new DomainException('Personnage introuvable.');
+        $characters[$memberId] = ['id' => $characterId, 'role' => roster_character_role($member, $characterId, $roles)];
+    }
+
+    foreach (roster_bulk_positions($slots, $characters) as $memberId => $position) {
+        $character = $characters[$memberId];
+        q('INSERT INTO roster_members(roster_id,member_id,character_id,position) VALUES (?,?,?,?)',
+            [$id, $memberId, $character['id'], $position]);
+        q('UPDATE roster_slots SET role=? WHERE roster_id=? AND position=?',
+            [$character['role'], $id, $position]);
+    }
+}
+
+
 function roster_write(array $me, array $roles, array $post): void {
     tx(function(PDO $pdo) use ($me,$roles,$post) {
         $actor = member_by_id((int)$me['id']);
@@ -26,6 +96,10 @@ function roster_write(array $me, array $roles, array $post): void {
             if (!is_officer($actor) || ($post['confirmation'] ?? null) !== $r['name']) throw new DomainException('Suppression non autorisée ou confirmation incorrecte.');
             q('INSERT INTO roster_audit(roster_id,roster_name,actor_id,action,created_at) VALUES (?,?,?,?,?)',[$id,$r['name'],(int)$actor['id'],'delete',time()]);
             q('DELETE FROM rosters WHERE id=?',[$id]); return;
+        }
+        if ($action === 'assign_bulk') {
+            roster_assign_bulk($id, $r, $roles, $post);
+            return;
         }
         if (in_array($action,['assign','remove','move'],true)) {
             $pos=(int)($post['position']??0);

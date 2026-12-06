@@ -255,7 +255,7 @@ function render_room_live(array $room, array $me): void
   <?php elseif ($phase === 'late'): ?>
     <section class="phase phase-late">
       <p><strong>Inscriptions closes depuis <?= e(fmt_when($room['join_until'])) ?></strong>
-        La salle reste ouverte : si quelqu'un part, le premier de la réserve qui a le bon rôle monte, sinon n'importe qui du bon rôle peut prendre la place.</p>
+        La salle reste ouverte : le responsable peut intégrer les réservistes compatibles ou un joueur du bon rôle peut prendre une place libre.</p>
     </section>
   <?php else: ?>
     <section class="phase phase-<?= e($phase) ?>">
@@ -367,7 +367,13 @@ function render_room_live(array $room, array $me): void
 
   <div class="room-grid">
     <section class="reserve"<?= $manage ? ' data-reserve-drop' : '' ?>>
-      <h2>Réserve <span class="muted"><?= $counts['reserve'] ?>/<?= (int) $room['reserve_capacity'] ?></span></h2>
+      <div class="party-head">
+        <h2>Réserve <span class="muted"><?= $counts['reserve'] ?>/<?= (int) $room['reserve_capacity'] ?></span></h2>
+        <?php if ($manage && $reserve): ?>
+          <?php $canIntegrate = false; foreach ($reserve as $candidate) { if (best_free_slot($slotRoles, $occupied, $candidate['role'] ?: null) !== null) { $canIntegrate = true; break; } } ?>
+          <form method="post" action="<?= $action ?>"><?= csrf_field() ?><button class="btn btn-gold" type="submit" name="action" value="integrate_reserves"<?= $canIntegrate ? '' : ' disabled' ?>>Intégrer les réservistes</button></form>
+        <?php endif; ?>
+      </div>
       <?php if (!$reserve): ?>
         <p class="muted"><?= $phase === 'open' ? "Personne en réserve. Les joueurs sans place libre pour leur rôle arrivent ici, ainsi que ceux qui s'y inscrivent volontairement." : 'Personne en réserve.' ?></p>
       <?php else: ?>
@@ -416,18 +422,9 @@ function render_room_live(array $room, array $me): void
             <?php if ($active && $counts['reserve'] < (int) $room['reserve_capacity']): ?>
               <form method="post" action="<?= $action ?>" data-confirm="Laisser ta place et passer en réserve ? Tu ne remonteras pas automatiquement."><?= csrf_field() ?><input type="hidden" name="action" value="standby"><button class="btn btn-ghost" type="submit">Passer en réserve</button></form>
             <?php endif; ?>
-          <?php elseif ((int) $mine['voluntary']): ?>
-            <p>Tu es en réserve volontaire.</p>
-            <p class="muted small">Tu ne montes pas automatiquement : le chef peut te faire monter s'il a besoin de toi.</p>
-            <?php if ($active): $fits = best_free_slot($slotRoles, $occupied, $mine['role'] ?: null) !== null; ?>
-              <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="step_up"><button class="btn <?= $fits ? 'btn-gold' : 'btn-ghost' ?>" type="submit"><?= $fits ? 'Rejoindre le groupe' : "Monter dès qu'une place se libère" ?></button></form>
-            <?php endif; ?>
           <?php else: ?>
             <p>Tu es en réserve.</p>
-            <p class="muted small">Tu monteras dans le groupe dès qu'une place pour ton rôle se libère.</p>
-            <?php if ($active): ?>
-              <form method="post" action="<?= $action ?>"><?= csrf_field() ?><input type="hidden" name="action" value="standby"><button class="btn btn-ghost" type="submit">Ne pas monter automatiquement</button></form>
-            <?php endif; ?>
+            <p class="muted small">Le responsable de la salle peut te faire monter dans le groupe.</p>
           <?php endif; ?>
           <?php if ($active): ?>
             <form method="post" action="<?= $action ?>" data-confirm="Quitter la salle ?"><?= csrf_field() ?><input type="hidden" name="action" value="leave"><button class="btn btn-ghost" type="submit">Quitter la salle</button></form>

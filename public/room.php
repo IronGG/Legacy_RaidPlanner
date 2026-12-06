@@ -28,6 +28,7 @@ if (is_post()) {
             'step_up'    => room_step_up($slug, $me),
             'leave'      => room_leave($slug, (int) $me['id'], $me),
             'kick'       => room_leave($slug, $target, $me),
+            'integrate_reserves' => room_integrate_reserves($slug, $me),
             'move'       => room_move($slug, $target, (string) ($_POST['to'] ?? ''), $me),
             'place'      => room_place($slug, $target, (int) ($_POST['position'] ?? -1), $me),
             'troop_leader', 'raid_leader' => room_set_raid_leader($slug, $target, $me),

@@ -14,4 +14,10 @@ Lire le message du bot, vérifier la liaison du compte et les droits. Si les lie
 
 ## Convocations de roster
 
+![Convocation de roster dans un message privé Discord.](assets/docs/rosters-06.png)
+
+Les repères 1 à 3 correspondent aux réponses **Présent**, **Incertain** et **Absent**. Le repère 4 ouvre la sortie sur Legacy. Le statut enregistré apparaît au repère 5.
+
+
+
 Si le module est activé et ton compte lié, une sortie planifiée peut t’envoyer un MP avec le roster, le raid, la date, le Raid Leader et ton personnage. Réponds avec Présent, Incertain ou Absent. Tu peux modifier ta réponse sur Legacy ou Discord ; le message est actualisé automatiquement. Un rappel peut être envoyé si tu n’as pas répondu, selon les réglages. Si tu ne reçois rien, vérifie ta liaison et tes paramètres de messages privés Discord, puis contacte un officier.

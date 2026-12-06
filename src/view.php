@@ -42,7 +42,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <?php if (in_array($currentPage, ['room.php','rosters.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/raid-room.css')) ?>"><?php endif; ?>
 <link rel="stylesheet" href="theme.php?v=<?= e(options_version()) ?>">
 <?php if (in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['profile.php','account_settings.php','register.php','verification.php'], true) || basename($_SERVER['SCRIPT_NAME'] ?? '') === 'raid_progress.php' || $currentPage === 'daeva.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/Profile.css')) ?>"><?php endif; ?>
-<?php if (in_array($currentPage, ['index.php','room_new.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rooms-index.css')) ?>"><?php endif; ?>
+<?php if (in_array($currentPage, ['index.php','history.php','room_new.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rooms-index.css')) ?>"><?php endif; ?>
 <?php if ($currentPage === 'room_new.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/room-create.css')) ?>"><?php endif; ?>
 <link rel="stylesheet" href="<?= e(asset_url('assets/CSS/navigation.css')) ?>">
 <?php if ($currentPage === 'rosters.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rosters.css')) ?>"><script defer src="<?= e(asset_url('assets/JS/rosters.js')) ?>"></script><?php endif; ?>
@@ -64,7 +64,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 </head>
 <body data-poll="<?= (int) cfg('poll_ms') ?>">
 <header class="topbar">
-  <a class="brand" href="index.php">
+  <a class="brand" href="<?= $me ? 'daeva.php' : 'login.php' ?>">
     <img src="assets/favicon.svg" width="28" height="28" alt="">
     <span><strong><?= e(cfg('app_name')) ?></strong><small><?= e(cfg('tagline')) ?></small></span>
   </a>

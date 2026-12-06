@@ -3,7 +3,11 @@
 ## Premiers pas
 1. Ouvrir S’inscrire et rechercher son personnage principal AION 2.
 2. Sélectionner le résultat correspondant et terminer la création du compte. Si un profil a été importé, utiliser le parcours d’activation indiqué par un officier.
-3. Se connecter puis ouvrir Mon profil.
+3. Connecte-toi pour arriver dans **Mon espace Daeva**.
+
+Cette page d’accueil regroupe tes personnages, tes aventures rejointes, tes clears et tes activités. Clique sur le logo Legacy pour y revenir. Si tu as ouvert un lien direct vers une salle avant de te connecter, Legacy te ramène à cette salle après la connexion.
+
+![Mon espace Daeva donne accès aux personnages, aux aventures rejointes, aux clears et à la checklist.](assets/docs/daeva.png)
 
 La recherche AION 2 ne constitue pas une preuve de propriété du personnage. Ne communique jamais ton mot de passe ni ton code d’activation.
 

@@ -44,7 +44,6 @@ function erase_member_data(PDO $pdo, array $target): string
     foreach ($rooms as $room) {
         $rid=(int)$room['id'];
         log_room($pdo,$rid,'Un compte a été supprimé de la légion.');
-        if ($room['status']==='active' && q('SELECT COUNT(*) FROM room_members WHERE room_id=?',[$rid])->fetchColumn()) fill_from_reserve($pdo,$room);
     }
     foreach ($wars as $war) war_touch((int)$war['war_id'],null);
     return (string)($target['avatar_key'] ?? '');
