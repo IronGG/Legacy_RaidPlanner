@@ -12,7 +12,7 @@ if ($type !== 'all') {
     $rooms = array_filter($rooms, fn($r) => ($r['kind']) === $type);
 }
 
-page_header('Historique des salles', 'rooms');
+page_header('Historique des salles', 'rooms', true);
 ?>
 <p class="back"><a href="index.php<?= $type !== 'all' ? '?type=' . e($type) : '' ?>">Salles</a></p>
 <section class="page-head">
@@ -35,10 +35,10 @@ foreach ($rooms as $room) {
     $d = local_dt(room_date($room))->format('Y-m-d');
     if ($d !== $day) {
         if ($day !== null) echo '</div>';
-        echo '<h2 class="history-day">' . e(fmt_day(room_date($room))) . '</h2><div class="past-list">';
+        echo '<div class="rooms-history-head"><h2 class="section-title">' . e(fmt_day(room_date($room))) . '</h2></div><div class="past-list">';
         $day = $d;
     }
-    echo past_row($room, fmt_time(room_date($room)), true);
+    echo past_row($room, ucfirst(fmt_dt(room_date($room))));
 }
 if ($day !== null) echo '</div>';
 page_footer();

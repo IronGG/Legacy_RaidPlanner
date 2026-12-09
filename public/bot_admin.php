@@ -2,8 +2,11 @@
 require __DIR__.'/../src/bootstrap.php';
 require_once __DIR__.'/../src/discord_oauth.php';
 $me=require_login(); if (!is_leader($me)) { http_response_code(403); exit('Accès réservé à la direction.'); }
-$tabs=['overview'=>'Vue d’ensemble','wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Convocations des rosters','journal'=>'Journal d’activité','config'=>'Configuration'];
+$tabs=['overview'=>'Vue d’ensemble','wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Convocations des rosters','journal'=>'Journal d’activité','diagnostic'=>'Diagnostic','config'=>'Configuration'];
 $tab=$_GET['tab']??'overview'; if (!is_string($tab)||!isset($tabs[$tab])) $tab='overview';
+if(is_post() && $tab==='diagnostic') {
+    require __DIR__.'/../src/bot_diagnostic_actions.php';
+}
 if(is_post()) {
     $action=(string)($_POST['action']??''); $id=(int)($_POST['war_id']??0);
     try {
@@ -207,6 +210,7 @@ page_header('Bot Discord','admin'); admin_tabs('bot_admin');
 <?php endforeach; ?>
 <a class="bot-war-card bot-module-link" href="?tab=journal"><h3>Journal d’activité</h3><p class="muted">Consulter les derniers traitements et résultats.</p><span class="bot-link-hint">Consulter le journal →</span></a></div>
 <section class="bot-war-card"><h3>Connexion et diagnostics</h3><p>Les états ci-dessus reflètent les réglages enregistrés, pas un test de connexion en direct. Les actions manuelles restent disponibles lorsque le module automatique est désactivé.</p><div class="bot-actions"><a class="btn btn-ghost" href="?tab=config">Configuration et test de connexion</a><a class="btn btn-ghost" href="?tab=rosters">Diagnostic des convocations</a></div></section>
+<?php elseif($tab==='diagnostic'): require __DIR__.'/../src/bot_diagnostic_view.php'; ?>
 <?php elseif($tab==='config'): ?>
 <section class="bot-war-card"><h2>Identifiants Discord</h2>
 <form method="post" class="bot-form" autocomplete="off"><?= csrf_field() ?>

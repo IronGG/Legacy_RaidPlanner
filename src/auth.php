@@ -216,7 +216,7 @@ function after_login_url(): string
     $url = (string) ($_SESSION['after_login'] ?? '');
     unset($_SESSION['after_login']);
     // Seulement un chemin local (pas de redirection ouverte vers un autre site)
-    return (str_starts_with($url, '/') && !str_starts_with($url, '//') && !str_contains($url, '\\')) ? $url : 'index.php';
+    return (str_starts_with($url, '/') && !str_starts_with($url, '//') && !str_contains($url, '\\')) ? $url : 'daeva.php';
 }
 
 /*

@@ -33,11 +33,81 @@ if (preview) {
  const send=(action,id,position,destination='')=>{if(!command)return; for(const [k,v] of Object.entries({action,id,position,destination})) command.elements[k].value=v; command.requestSubmit();};
  preview.addEventListener('click',e=>{
   const b=e.target.closest('button'); const slot=b?.closest('[data-position]'); const card=slot?.closest('[data-id]'); if(!card)return;
-  if(b.hasAttribute('data-add-member')) {const f=picker.querySelector('form'); f.reset(); f.elements.id.value=card.dataset.id; f.elements.position.value=slot.dataset.position; picker.querySelectorAll('[data-member-name]').forEach(x=>x.hidden=false); picker.showModal(); picker.dispatchEvent(new Event("input"));}
+  if (b.hasAttribute('data-add-member')) {
+    pickerForm.reset();
+    pickerForm.elements.id.value = card.dataset.id;
+    pickerForm.elements.position.value = slot.dataset.position;
+    openRoles = [...slot.closest('ol').querySelectorAll('[data-open-role]')].map(place => place.dataset.openRole);
+    rosterAccounts = new Set(card.dataset.rosterAccounts.split(','));
+    modeButton.hidden = openRoles.length < 2;
+    setMemberMode(false);
+    picker.showModal();
+  }
   if(b.hasAttribute('data-remove-member')&&confirm('Retirer ce personnage du roster ?')) send('remove',card.dataset.id,slot.dataset.position);
   if(b.hasAttribute('data-move-member')) {const dest=prompt('Numéro de la place de destination :'); if(dest&&/^\d+$/.test(dest)) send('move',card.dataset.id,slot.dataset.position,dest);}
  });
- const filterMembers=()=>{const term=norm(picker.querySelector('[data-member-search]').value), cls=picker.querySelector('[data-member-class]').value, role=picker.querySelector('[data-member-role]').value; let count=0; picker.querySelectorAll('[data-member-name]').forEach(x=>{x.hidden=!(norm(x.dataset.memberName).includes(term)&&(!cls||x.dataset.class===cls)&&(!role||x.dataset.role===role)); if(x.hidden) x.querySelector('input').checked=false; else count++;}); picker.querySelector('[data-member-count]').textContent=`${count} personnage(s)`;};
+ const pickerForm = picker?.querySelector('form');
+ const modeButton = picker?.querySelector('[data-member-mode]');
+ const memberChoices = [...(picker?.querySelectorAll('[data-member-name]') ?? [])].map(label => {
+   const input = label.querySelector('input');
+   return { label, input, account: input.value.split(':')[0] };
+ });
+ const selection = picker?.querySelector('[data-member-selection]');
+ const submitMember = picker?.querySelector('[data-member-submit]');
+ let multiple = false;
+ let openRoles = [];
+ let rosterAccounts = new Set();
+
+ const filterMembers = () => {
+   const term = norm(picker.querySelector('[data-member-search]').value);
+   const classFilter = picker.querySelector('[data-member-class]').value;
+   const roleFilter = picker.querySelector('[data-member-role]').value;
+   const chosen = memberChoices.filter(({ input }) => input.checked);
+   const chosenAccounts = new Set(chosen.map(({ account }) => account));
+   let visible = 0;
+   for (const { label, input, account } of memberChoices) {
+     label.hidden = !norm(label.dataset.memberName).includes(term)
+       || (classFilter !== '' && label.dataset.class !== classFilter)
+       || (roleFilter !== '' && label.dataset.role !== roleFilter)
+       || (multiple && rosterAccounts.has(account));
+     input.disabled = multiple && (rosterAccounts.has(account) || (!input.checked && chosenAccounts.has(account)));
+     if (!multiple && label.hidden) input.checked = false;
+     if (!label.hidden) visible++;
+   }
+   picker.querySelector('[data-member-count]').textContent = `${visible} personnage(s)`;
+   if (!multiple) return;
+
+   // Utiliser les places à rôle défini avant les places sans rôle, comme le serveur.
+   const remainingRoles = openRoles.filter(role => role !== '');
+   let flexibleNeeded = 0;
+   for (const { input } of chosen) {
+     const index = remainingRoles.indexOf(input.dataset.placementRole);
+     if (index === -1) flexibleNeeded++;
+     else remainingRoles.splice(index, 1);
+   }
+   const compatible = flexibleNeeded <= openRoles.filter(role => role === '').length;
+   selection.textContent = `${chosen.length} sélectionné(s) · ${openRoles.length} place(s) libre(s)`;
+   if (!compatible) selection.textContent += ' · Places compatibles insuffisantes.';
+   else if (chosen.length < 2) selection.textContent += ' · Sélectionnez au moins deux personnages.';
+   submitMember.disabled = chosen.length < 2 || !compatible;
+ };
+
+ const setMemberMode = enabled => {
+   multiple = enabled;
+   pickerForm.elements.action.value = multiple ? 'assign_bulk' : 'assign';
+   modeButton.setAttribute('aria-pressed', String(multiple));
+   picker.querySelector('[data-member-title]').textContent = multiple ? 'Ajouter plusieurs membres' : 'Ajouter un membre';
+   for (const { input } of memberChoices) {
+     input.checked = false;
+     input.type = multiple ? 'checkbox' : 'radio';
+     input.name = multiple ? 'characters[]' : 'character';
+     input.required = !multiple;
+   }
+   selection.hidden = !multiple;
+   submitMember.disabled = false;
+   filterMembers();
+ };
+ modeButton?.addEventListener('click', () => setMemberMode(!multiple));
  const norm=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
  picker?.addEventListener('input',filterMembers); picker?.addEventListener('change',filterMembers);
  const filters=preview.querySelector('.roster-filters');

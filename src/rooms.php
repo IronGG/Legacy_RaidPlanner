@@ -261,7 +261,6 @@ function raid_release_cleared(PDO $pdo, int $memberId, int $cid, int $rid, strin
         if (!room_in_current_week($room) || room_roster_link($room)) continue;
         q('DELETE FROM room_members WHERE room_id = ? AND member_id = ?', [$room['id'], $memberId]);
         log_room($pdo, (int)$room['id'], $name . ' a atteint sa limite de clears de la semaine pour ce contenu et quitte la salle.');
-        if ($room['member_slot'] === 'main') fill_from_reserve($pdo, $room);
         $left++;
     }
     return $left;
@@ -308,7 +307,7 @@ function join_check(array $room, array $me, array $members, ?array $slotRoles = 
         : 'Le groupe est complet.';
     if ($reserveOpen) {
         return ['ok' => true, 'slot' => 'reserve', 'position' => null, 'late' => false, 'label' => 'Rejoindre la réserve',
-            'note' => $why . " Tu monteras dans le groupe dès qu'une place pour ton rôle se libère."];
+            'note' => $why . " Le responsable de la salle pourra t’intégrer au groupe."];
     }
     return ['ok' => false, 'reason' => $phase === 'open'
         ? $why . ' La réserve est complète.'
@@ -567,10 +566,6 @@ function room_update(string $slug, array $data, array $me): string
 
         log_room($pdo, (int) $room['id'], 'Salle modifiée par ' . $me['pseudo'] . ' : ' . implode(', ', $changes) . '.');
         $msg = 'Salle modifiée : ' . implode(', ', $changes) . '.';
-        $fresh = q('SELECT * FROM rooms WHERE id = ?', [$room['id']])->fetch();
-        if ($up = fill_from_reserve($pdo, $fresh)) {
-            $msg .= ' ' . names_list($up) . (count($up) > 1 ? ' montent' : ' monte') . ' de la réserve.';
-        }
         return $msg;
     });
 }
@@ -601,7 +596,7 @@ function room_join(string $slug, array $me, bool $reserve = false, int $cid=0, ?
             q("INSERT INTO room_members (room_id, member_id, slot, position, slot_since, late, voluntary, character_id) VALUES (?, ?, 'reserve', NULL, ?, 0, 1, ?)",
                 [$room['id'], $me['id'], time(), $cid]);
             log_room($pdo, (int) $room['id'], $me['pseudo'] . " s'inscrit en réserve (volontaire).");
-            return "Tu es inscrit en réserve. Tu ne montes pas automatiquement : rejoins le groupe quand tu veux, ou le chef te fera monter s'il a besoin de toi.";
+            return "Tu es inscrit en réserve. Le responsable de la salle pourra t’intégrer au groupe.";
         }
 
         q('INSERT INTO room_members (room_id, member_id, slot, position, slot_since, late, character_id) VALUES (?,?,?,?,?,?,?)',
@@ -636,14 +631,11 @@ function room_standby(string $slug, array $me): string
             [time(), $room['id'], $me['id']]);
         log_room($pdo, (int) $room['id'], $row['pseudo'] . ' laisse sa place et passe en réserve (volontaire).');
         $msg = 'Tu passes en réserve et ta place est libérée.';
-        if ($up = fill_from_reserve($pdo, $room)) {
-            $msg .= ' ' . names_list($up) . (count($up) > 1 ? ' montent' : ' monte') . ' de la réserve.';
-        }
         return $msg;
     });
 }
 
-/** Un réserviste volontaire redevient candidat : il monte tout de suite si une place lui convient, sinon dès qu'une se libère. */
+/** Un réserviste reste sur le banc jusqu’à une action du responsable. */
 function room_step_up(string $slug, array $me): string
 {
     return tx(function (PDO $pdo) use ($slug, $me) {
@@ -652,18 +644,11 @@ function room_step_up(string $slug, array $me): string
                   WHERE rm.room_id = ? AND rm.member_id = ?', [$room['id'], $me['id']])->fetch();
         if (!$row) throw new RoomError("Tu n'es pas dans cette salle.");
         if ($row['slot'] === 'main') return 'Tu es déjà dans le groupe.';
-        q('UPDATE room_members SET voluntary = 0 WHERE room_id = ? AND member_id = ?', [$room['id'], $me['id']]);
-        $up = fill_from_reserve($pdo, $room);
-        if (in_array($row['pseudo'], $up, true)) {
-            $others = array_values(array_diff($up, [$row['pseudo']]));
-            return 'Tu passes dans le groupe.' . ($others ? ' ' . names_list($others) . (count($others) > 1 ? ' montent' : ' monte') . ' aussi de la réserve.' : '');
-        }
-        log_room($pdo, (int) $room['id'], $row['pseudo'] . ' attend une place dans le groupe.');
-        return "Tu monteras dans le groupe dès qu'une place pour ton rôle se libère.";
+        return "Tu restes en réserve : le responsable de la salle peut t’intégrer au groupe.";
     });
 }
 
-/** Départ volontaire ($memberId = soi) ou retrait par le chef/un officier. Fait monter le premier de la réserve. */
+/** Départ volontaire ($memberId = soi) ou retrait par le chef/un officier. */
 function room_leave(string $slug, int $memberId, array $me, ?callable $guard=null): string
 {
     return tx(function (PDO $pdo) use ($slug, $memberId, $me, $guard) {
@@ -685,9 +670,6 @@ function room_leave(string $slug, int $memberId, array $me, ?callable $guard=nul
         log_room($pdo, (int) $room['id'], $self ? $row['pseudo'] . ' a quitté la salle.' : $row['pseudo'] . ' a été retiré par ' . $me['pseudo'] . '.');
 
         $msg = $self ? 'Tu as quitté la salle.' : $row['pseudo'] . ' a été retiré de la salle.';
-        if ($row['slot'] === 'main' && ($up = fill_from_reserve($pdo, $room))) {
-            $msg .= ' ' . names_list($up) . (count($up) > 1 ? ' montent' : ' monte') . ' de la réserve.';
-        }
         return $msg;
     });
 }
@@ -695,7 +677,7 @@ function room_leave(string $slug, int $memberId, array $me, ?callable $guard=nul
 /**
  * Fait monter les joueurs de la réserve, dans l'ordre d'arrivée, sur les places libres de leur rôle
  * (ou ouvertes à tous). Un joueur sans place pour son rôle reste en réserve, les suivants peuvent passer.
- * Les réservistes volontaires sont ignorés.
+ * Tous les réservistes sont concernés lors de cette action explicite.
  */
 function fill_from_reserve(PDO $pdo, array $room): array
 {
@@ -704,16 +686,27 @@ function fill_from_reserve(PDO $pdo, array $room): array
     $members = room_members_of([(int) $room['id']])[(int) $room['id']];
     $occupied = occupied_positions($members);
     foreach ($members as $m) {
-        if ($m['slot'] !== 'reserve' || (int) $m['voluntary']) continue; // réserve volontaire : pas de montée automatique
+        if ($m['slot'] !== 'reserve') continue;
+        if (room_raid_eligibility($room, (int) $m['id'], (int) $m['character_id'])) continue;
         $pos = best_free_slot($slotRoles, $occupied, $m['role'] ?: null);
         if ($pos === null) continue;
-        q("UPDATE room_members SET slot = 'main', position = ?, slot_since = ?, late = ? WHERE room_id = ? AND member_id = ?",
+        q("UPDATE room_members SET slot = 'main', position = ?, slot_since = ?, late = ?, voluntary = 0 WHERE room_id = ? AND member_id = ?",
             [$pos, time(), room_phase($room) === 'late' ? 1 : 0, $room['id'], $m['id']]);
         $occupied[$pos] = $m;
         log_room($pdo, (int) $room['id'], $m['pseudo'] . ' monte de la réserve dans le groupe' . ($slotRoles[$pos] ? ' (place ' . $slotRoles[$pos] . ')' : '') . '.');
         $promoted[] = $m['pseudo'];
     }
     return $promoted;
+}
+
+function room_integrate_reserves(string $slug, array $me): string
+{
+    return tx(function (PDO $pdo) use ($slug, $me) {
+        $room = locked_room($slug, $me, true);
+        $promoted = fill_from_reserve($pdo, $room);
+        if (!$promoted) return 'Aucun réserviste compatible avec les places libres.';
+        return 'Réservistes intégrés : ' . implode(', ', $promoted) . '.';
+    });
 }
 
 /** Le chef déplace un joueur entre groupe et réserve (pas de promotion automatique : il choisit qui monte). */
@@ -803,7 +796,7 @@ function room_place(string $slug, int $memberId, int $position, array $me, ?call
     });
 }
 
-/** Rôle recherché pour une place (null = ouverte à tous). Fait monter un joueur de la réserve s'il convient. */
+/** Rôle recherché pour une place (null = ouverte à tous). */
 function room_set_slot_role(string $slug, int $position, ?string $role, array $me): string
 {
     return tx(function (PDO $pdo) use ($slug, $position, $role, $me) {
@@ -815,9 +808,6 @@ function room_set_slot_role(string $slug, int $position, ?string $role, array $m
         $n = $position + 1;
         $msg = $role ? "Place $n : $role recherché" : "Place $n : ouverte à tous les rôles";
         log_room($pdo, (int) $room['id'], $msg . ' (' . $me['pseudo'] . ').');
-        if ($up = fill_from_reserve($pdo, $room)) {
-            $msg .= '. ' . names_list($up) . (count($up) > 1 ? ' montent' : ' monte') . ' de la réserve';
-        }
         return $msg . '.';
     });
 }
