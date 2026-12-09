@@ -28,7 +28,14 @@ RÉSUMÉ
   retrait automatique après un clear, clears communs à toutes les difficultés,
   finalisation des salles par les officiers, pictos de la War, coches de la checklist,
   emblème de classe du Spiritualiste.
-- 17 fichiers modifiés, aucun ajouté (sans compter ce changelog).
+- Bot Discord (contribution d'Aquarion, pull request n° 1) : recherche des polices des
+  images de composition hors Docker et nouvel onglet « Diagnostic ».
+- Salles et rosters (contribution d'Aquarion, même pull request) : plus de montée
+  automatique depuis la réserve, bouton « Intégrer les réservistes », filtres de la page
+  Salles, ajout de plusieurs membres d'un coup dans un roster, arrivée sur « Mon espace
+  Daeva », guides illustrés.
+- 39 fichiers modifiés (dont 6 guides) et 38 ajoutés : 5 dans src/ et 33 captures dans
+  public/assets/docs/ (sans compter ce changelog).
 - Base de données : aucune migration, elle reste en version 40.
 
 
@@ -52,9 +59,9 @@ RÉSUMÉ
     - Ne touche pas : les salles de la semaine suivante, les salles qui acceptent les
       personnages déjà clear, les salles liées à un roster et, sauf clears communs, les
       salles d'une autre difficulté.
-    - Une ligne est ajoutée au journal de chaque salle quittée, la réserve monte comme
-      après un départ, et le message de confirmation indique le nombre d'inscriptions
-      retirées.
+    - Une ligne est ajoutée au journal de chaque salle quittée et le message de
+      confirmation indique le nombre d'inscriptions retirées. La place libérée reste libre
+      jusqu'à ce que le responsable intègre les réservistes (voir 3.1).
 
 1.3 Finalisation des salles (src/rooms.php, src/room_view.php,
     public/assets/CSS/raid-room.css)
@@ -85,6 +92,22 @@ RÉSUMÉ
       indisponible, classe renommée), il est masqué et l'icône locale de la classe reste
       visible, sans cadre.
 
+1.7 Images de composition du bot hors Docker (src/bot_compo_image.php,
+    src/bot_compo_fonts.php, contribution d'Aquarion)
+    - Le bot répondait « Polices FreeType indisponibles : reconstruisez le conteneur
+      Docker » : les polices n'étaient cherchées que dans le dossier système de l'image
+      Docker (DejaVu).
+    - Les polices sont maintenant cherchées dans plusieurs dossiers système, dans cet
+      ordre : DejaVu, FreeFont, puis Nimbus Sans. Chaque police est d'abord testée avec
+      FreeType.
+    - Messages d'erreur distincts : GD sans FreeType, ou aucune paire de polices
+      utilisable sur le serveur.
+
+1.8 Page War : avatars (src/war_view.php, contribution d'Aquarion)
+    - Sur la page War (choix du personnage, troupes, réserve, résumé), les avatars
+      n'affichent plus le portrait ni l'emblème officiel chargés depuis les sites d'Aion :
+      seulement l'icône de la classe et le niveau. Les autres pages ne changent pas.
+
 
 2. NOUVEAUTÉ : CLEARS COMMUNS À TOUTES LES DIFFICULTÉS
 ------------------------------------------------------
@@ -104,27 +127,84 @@ public/members.php, public/raid_legion.php, public/daeva.php)
   ne l'était que pour un raid sans difficulté).
 
 
-3. AUTRES CHANGEMENTS
+3. SALLES ET ROSTERS (CONTRIBUTION D'AQUARION)
+-----------------------------------------------
+
+3.1 Réserve sans montée automatique (src/rooms.php, src/room_view.php, public/room.php,
+    src/account_delete.php)
+    - Avant, quand une place se libérait (départ, retrait, passage en réserve,
+      modification de la salle, rôle d'une place changé, compte supprimé, limite de
+      clears atteinte), le premier réserviste du bon rôle montait tout seul.
+    - Désormais la place reste libre. Le responsable de la salle (créateur, officiers,
+      raid leads) fait monter les réservistes compatibles avec le bouton « Intégrer les
+      réservistes », à droite du compteur de la réserve. Un réserviste qui a atteint sa
+      limite de clears de la semaine n'est pas intégré.
+    - Les réservistes n'ont plus de bouton pour monter eux-mêmes : la réserve
+      volontaire et la réserve classique se comportent pareil.
+    - Une place libre peut toujours être prise directement par un joueur du bon rôle.
+
+3.2 Page Salles (public/index.php, src/room_index_filters.php,
+    public/assets/CSS/rooms-index.css)
+    - Filtres des salles ouvertes : mots-clés (titre, raid ou donjon), type,
+      disponibilité (places libres ou complètes) et date de départ (JJ/MM). Les salles
+      récentes ne suivent que le filtre de type.
+
+3.3 Arrivée sur « Mon espace Daeva » (src/auth.php, public/login.php, public/index.php,
+    src/view.php)
+    - Après la connexion, en cliquant sur le logo et en ouvrant l'adresse du site, on
+      arrive sur « Mon espace Daeva » au lieu de la page Salles (toujours accessible par
+      le menu).
+
+3.4 Historique des salles (public/history.php, src/view.php)
+    - Mise en page élargie, avec la date et l'heure sur chaque ligne.
+
+3.5 Rosters (src/rosters.php, public/rosters.php, public/assets/JS/rosters.js)
+    - Bouton « Sélection multiple » dans la fenêtre d'ajout : 2 à 5 personnages d'un coup
+      dans la même troupe, placés d'abord sur les places de leur rôle puis sur les places
+      sans rôle. Mêmes contrôles qu'un ajout simple (droits, personnage existant, un seul
+      compte par roster).
+
+3.6 Guides (docs/aide/membres/, docs/aide/officiers/, public/assets/docs/)
+    - Guides Discord, Membres, Rosters, Salles, Organisation et Gestion des rosters mis
+      à jour, illustrés par 33 captures. Elles ne montrent que les personnages d'Aquarion,
+      des données de test et un exemple fictif.
+
+
+4. AUTRES CHANGEMENTS
 ---------------------
+- Bot Discord, nouvel onglet « Diagnostic » (contribution d'Aquarion ; public/bot_admin.php,
+  src/bot_diagnostic.php, src/bot_diagnostic_actions.php, src/bot_diagnostic_view.php,
+  src/discord.php, public/discord.php, public/assets/CSS/bot.css) :
+  - réservé à la direction, comme le reste de l'administration du bot ;
+  - mesure chaque clic Discord (module, durée PHP, code HTTP, résultat), chaque appel à
+    l'API Discord et chaque passage du planificateur, sans aucune donnée personnelle ;
+  - affiche les moyennes et maximums sur 24 h, les 50 derniers événements et l'état des
+    services (GD, FreeType, polices, cURL, Sodium, SQLite, identifiants, OAuth2) ;
+  - bouton « Tester la connexion Discord » (lecture seule, un essai toutes les 30 s) et
+    bouton pour couper ou rétablir la collecte.
 - Page de progression : le message d'erreur du serveur est affiché en cas d'échec de
   l'enregistrement automatique (au lieu d'un message générique).
 - src/rooms.php : fonction leave_rooms_after_clear() inutilisée supprimée, remplacée par
   raid_release_cleared().
 
 
-4. BASE DE DONNÉES
+5. BASE DE DONNÉES
 ------------------
 - Aucune migration (version 40).
 - Nouvelle clé « shared_clears » dans les réglages JSON des raids (raid_catalog.settings).
   Absente = clears séparés par difficulté, comme avant.
+- Nouvelle base séparée data/discord-diagnostic.sqlite, créée au premier clic : mesures
+  du diagnostic Discord, sans donnée personnelle, gardées 7 jours et 10 000 événements au
+  plus. Le fichier data/discord-diagnostic.sqlite.disabled coupe la collecte.
 
 
-5. VÉRIFICATIONS
+6. VÉRIFICATIONS
 ----------------
 - Scénario sur une base de test : salle de la semaine en cours refusée et salle de la
   semaine suivante acceptée pour un personnage clear ; retrait d'une salle comme
   titulaire et d'une autre comme remplaçant après « Terminer le raid », maintien dans la
-  salle de la semaine suivante et dans celle d'une autre difficulté, montée du remplaçant ;
+  salle de la semaine suivante et dans celle d'une autre difficulté, montée du remplaçant
+  (avant la section 3.1, qui la remplace par un bouton) ;
   clears communs (refus dans une autre difficulté, retrait, limite à 2) ; droits de
   finalisation pour admin, officier, raid lead, créateur, Raid Leader de la salle et
   simple membre.
@@ -135,14 +215,29 @@ public/members.php, public/raid_legion.php, public/daeva.php)
   la console (CSP respectée).
 - Pages Membres, Légion, Daeva, Progression, Raids, Checklist et War affichées sans
   erreur PHP, clears communs activés ou non.
+- Contribution d'Aquarion (section 3) : pages Salles (avec filtres, et une recherche
+  contenant du code bien échappée), Historique, Rosters, Daeva et salle affichées sans
+  erreur ; départ d'un titulaire sans montée automatique ; « Intégrer les réservistes »
+  refusé à un simple membre et accepté pour le créateur ; adresse du site et connexion
+  menant à « Mon espace Daeva ».
 - Emblème du Spiritualiste affiché sur l'avatar et sur le profil ; avec le site d'Aion
   bloqué, l'icône locale s'affiche seule, sans cadre d'image cassée.
+- Onglet « Diagnostic » (contribution d'Aquarion) : réservé à la direction, formulaire
+  refusé sans jeton de sécurité, collecte coupée puis rétablie, test de connexion à
+  Discord ; clics signés enregistrés sans donnée personnelle ; image de composition
+  générée avec les polices système DejaVu de la machine de test.
 
 
-6. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
+7. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
 -------------------------------------------------
-- Mise à jour simple : remplacer les 17 fichiers listés, sans toucher à data/. Pas de
-  migration.
+- Mise à jour simple : envoyer les fichiers listés et le nouveau dossier
+  public/assets/docs/, sans toucher à data/. Pas de migration.
+- Images de composition : après la mise en ligne, ouvrir l'administration du bot,
+  onglet « Diagnostic ». Si « Police normale » ou « Police grasse » n'est pas OK, le
+  serveur n'a aucune des polices cherchées et les images ne fonctionneront pas (le
+  message d'origine venait de l'absence des polices DejaVu sur l'hébergement).
+- Prévenir les membres et les responsables de salle : la réserve ne monte plus toute
+  seule, il faut cliquer sur « Intégrer les réservistes » (section 3.1).
 - Pour Ludra : cocher « Clears communs à toutes les difficultés » dans Administration >
   Raids, régler « Clears par semaine (toutes difficultés confondues) », puis enregistrer.
 - Les retraits automatiques ne s'appliquent qu'aux clears enregistrés après la mise à
