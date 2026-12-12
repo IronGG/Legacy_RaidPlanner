@@ -35,7 +35,7 @@ Configurer [bot Discord](../Bot/GUIDE_BOT_INSTALLATION.md), le [planificateur](.
 
 Principe : remplacer le dossier du code en entier, reprendre `data/` par copie et laisser la base se migrer toute seule. L’ancien dossier reste intact jusqu’à la fin : le retour arrière se fait en une commande. Aucune donnée n’est convertie à la main ; le poivre et les mots de passe restent valables.
 
-Sur le PC : commiter les changements, lancer `package.bat`, puis transférer `guildraid-app-infomaniak.zip` dans le dossier personnel du serveur (SFTP ou `scp`).
+Sur le PC, vérifier que le commit à diffuser contient tous les fichiers locaux nécessaires. Le script crée le ZIP à partir de HEAD. Après validation du commit, lancer `package.bat`, puis transférer `guildraid-app-infomaniak.zip` dans le dossier personnel du serveur (SFTP ou `scp`).
 
 En SSH, adapter `SITE` au dossier du site :
 
@@ -61,7 +61,7 @@ cp -a "$SITE"/data/. guildraid-app/data/
 cd guildraid-app && php bin/install.php
 ```
 
-**3. Bascule, quelques secondes de coupure.**
+**3. Bascule, quelques secondes de coupure.** Suspendre le WebCron Discord avant la copie finale de `data/` et attendre la fin d’un passage éventuellement en cours. Garder la base, les identifiants privés et la file ensemble.
 
 ```sh
 mv "$SITE" "$SITE.old"
@@ -81,9 +81,9 @@ La boucle reprend les images envoyées depuis le site (icônes de classe, images
 comm -23 <(cd "$SITE.old" && find . -type f ! -path './data/*' | sort) <(cd "$SITE" && find . -type f ! -path './data/*' | sort)
 ```
 
-**5. Contrôles.** Se connecter (si la connexion marche, le poivre est bon), vérifier les membres, les salles, la page « Protection des données » et le cookie de session `Secure` en HTTPS. Si le bot est utilisé, vérifier sa page d’administration.
+**5. Contrôles.** Se connecter (si la connexion marche, le poivre est bon), vérifier les membres, les salles, la page « Protection des données » et le cookie de session `Secure` en HTTPS. Si le bot est utilisé, vérifier sa page d’administration, puis réactiver le WebCron. Après son premier passage, contrôler le résultat par module et les travaux en échec ou à vérifier dans **Bot Discord → Diagnostic**.
 
-**Retour arrière**, si quelque chose ne va pas (les actions faites sur la nouvelle version entre-temps sont perdues) :
+**Retour arrière**, si quelque chose ne va pas. Suspendre d’abord le WebCron et vérifier les annonces ou rappels éventuellement envoyés depuis la sauvegarde. Restaurer ensemble l’ancien code et ses données. Les actions enregistrées après la copie sont perdues et les messages déjà envoyés restent sur Discord.
 
 ```sh
 mv "$SITE" "$SITE.echec" && mv "$SITE.old" "$SITE"

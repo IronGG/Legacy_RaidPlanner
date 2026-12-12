@@ -222,6 +222,8 @@ function war_group_number(int $warId, int $groupId): int
 function war_touch(int $warId, ?array $me): void
 {
     q('UPDATE wars SET version = version + 1, updated_at = ?, updated_by = ?, discord_dirty = 1 WHERE id = ?', [time(), $me['pseudo'] ?? null, $warId]);
+    $war = war_by_id($warId);
+    if ($war) discord_queue_war_refresh($war);
 }
 
 /** War lue dans une transaction d'écriture (tx) ; $manage : réservé aux officiers. */
@@ -258,15 +260,15 @@ function war_signup(int $warId, array $member, string $status, array $me, ?int $
         $self = (int) $member['id'] === (int) $me['id'];
         $war = locked_war($warId, $me, !$self);
         if (!isset(WAR_STATUSES[$status])) throw new WarError('Réponse inconnue.');
-        if ((int) $war['cancelled']) throw new WarError('Cette war est annulée.');
-        if ($self && !war_signup_open($war)) throw new WarError('Cette war est terminée : les réponses sont closes.');
+        if ((int) $war['cancelled']) throw new WarError('Cette war est annulée.', diagnosticReason:'War annulée');
+        if ($self && !war_signup_open($war)) throw new WarError('Cette war est terminée : les réponses sont closes.', diagnosticReason:'Réponses War closes');
         $prev = war_signup_of($warId, (int) $member['id']);
         $arrival = $status === 'present' ? ($arrival ?? ($prev['arrival_time'] ?? null)) : null;
         if ($arrival === '') $arrival = null;
         if ($arrival !== null && !in_array($arrival, war_arrival_options($war), true)) throw new WarError('Horaire invalide.');
         $cid=$cid??(int)($prev['character_id']??0);
         $c=selected_character($member,$cid);
-        if (!$c && ($status !== 'absent' || $cid !== 0)) throw new WarError('Personnage invalide.');
+        if (!$c && ($status !== 'absent' || $cid !== 0)) throw new WarError('Personnage invalide.', diagnosticReason:'Personnage invalide');
         $role = war_role_for_class($c['classe']??$member['classe']); // gardé pour l'historique ; l'affichage suit la classe actuelle
         $now = time();
         if ($prev) {

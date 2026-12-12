@@ -21,7 +21,7 @@ function db(): PDO
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $pdo->exec('PRAGMA foreign_keys = ON');
-    $pdo->exec('PRAGMA busy_timeout = 5000');
+    $pdo->exec(defined('DISCORD_INTERACTION_REQUEST') ? 'PRAGMA busy_timeout = 350' : 'PRAGMA busy_timeout = 5000');
     migrate($pdo);
     return $pdo;
 }
@@ -693,6 +693,68 @@ SQL);
         } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
     }
 
+    if ($version < 41) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 41) {
+                $pdo->exec(<<<'SQL'
+                    CREATE TABLE discord_jobs (
+                        id INTEGER PRIMARY KEY,
+                        job_key TEXT NOT NULL UNIQUE,
+                        module TEXT NOT NULL,
+                        action TEXT NOT NULL,
+                        target TEXT NOT NULL,
+                        state TEXT NOT NULL DEFAULT 'pending'
+                            CHECK (state IN ('pending','running','done','failed','uncertain')),
+                        available_at INTEGER NOT NULL,
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        revision INTEGER NOT NULL DEFAULT 1,
+                        coalesce INTEGER NOT NULL CHECK (coalesce IN (0,1)),
+                        replay_safe INTEGER NOT NULL CHECK (replay_safe IN (0,1)),
+                        lease_token TEXT,
+                        lease_until INTEGER,
+                        updated_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX discord_jobs_ready ON discord_jobs(module,state,available_at,id);
+                    CREATE INDEX discord_jobs_leases ON discord_jobs(module,state,lease_until);
+                    SQL);
+                $pdo->exec('PRAGMA user_version = 41');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 42) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 42) {
+                $pdo->exec(<<<'SQL'
+                    CREATE TABLE discord_interaction_replays (
+                        interaction_id TEXT PRIMARY KEY NOT NULL,
+                        expires_at INTEGER NOT NULL
+                    );
+                    CREATE INDEX discord_interaction_replay_expiry ON discord_interaction_replays(expires_at);
+                    SQL);
+                $pdo->exec('PRAGMA user_version = 42');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 43) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 43) {
+                $pdo->exec('ALTER TABLE discord_jobs ADD COLUMN enqueued_at INTEGER NOT NULL DEFAULT 0');
+                $pdo->exec('ALTER TABLE discord_jobs ADD COLUMN last_result TEXT');
+                $pdo->exec('UPDATE discord_jobs SET enqueued_at=MIN(available_at,updated_at) WHERE enqueued_at=0');
+                $pdo->exec('CREATE INDEX discord_jobs_waiting ON discord_jobs(state,available_at,enqueued_at)');
+                $pdo->exec('PRAGMA user_version = 43');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
 }
 
 /** Remplit les listes avec les valeurs de l'Excel, plus toute valeur déjà utilisée en base. */
@@ -739,6 +801,12 @@ function seed_members(PDO $pdo): void
             (int) ($r['verifie'] ?? 0), $now, $now,
         ]);
     }
+}
+
+function db_is_busy(PDOException $e): bool
+{
+    // Les codes étendus SQLite conservent le code principal dans l'octet de poids faible.
+    return in_array((int) ($e->errorInfo[1] ?? 0) & 255, [5, 6], true);
 }
 
 /** Transaction en écriture exclusive (évite qu'une salle dépasse sa capacité lors de joins simultanés). */

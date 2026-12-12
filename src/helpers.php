@@ -2,7 +2,14 @@
 declare(strict_types=1);
 
 /** Erreur à afficher telle quelle à l'utilisateur (message déjà rédigé pour lui). */
-class UserError extends RuntimeException {}
+class UserError extends RuntimeException
+{
+    /** Libellé de diagnostic fixé par le code, indépendant du texte destiné au membre. */
+    public function __construct(string $message = '', int $code = 0, ?Throwable $previous = null, public readonly ?string $diagnosticReason = null)
+    {
+        parent::__construct($message, $code, $previous);
+    }
+}
 
 function cfg(string $key): mixed
 {

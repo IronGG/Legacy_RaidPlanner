@@ -18,6 +18,34 @@ function bot_diag_record(string $kind,string $module,float $ms,int $code,string 
         $p->exec('DELETE FROM events WHERE ts < '.(time()-7*86400).' OR id <= (SELECT MAX(id)-10000 FROM events)');
     } catch(Throwable $e) { /* Ne jamais interrompre le bot. */ }
 }
+/** Écrit avant le travail pour conserver une trace même si PHP s'arrête pendant le cron. */
+function bot_diag_cron_start(string $kind, string $module): ?int
+{
+    try {
+        if (!bot_diag_enabled()) return null;
+        $p = bot_diag_db();
+        $p->prepare('INSERT INTO events(ts,kind,module,ms,code,outcome) VALUES(?,?,?,0,0,?)')
+            ->execute([time(), $kind, $module, 'Début enregistré · fin en attente']);
+        $id = (int) $p->lastInsertId();
+        if ($kind === 'cron') {
+            $p->exec('DELETE FROM events WHERE ts < '.(time()-7*86400).' OR id <= (SELECT MAX(id)-10000 FROM events)');
+        }
+        return $id;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function bot_diag_cron_finish(?int $id, int $start, string $outcome): void
+{
+    if ($id === null) return;
+    try {
+        if (!bot_diag_enabled()) return;
+        bot_diag_db()->prepare('UPDATE events SET ms=?, outcome=? WHERE id=? AND outcome=?')
+            ->execute([(hrtime(true)-$start)/1e6, $outcome, $id, 'Début enregistré · fin en attente']);
+    } catch (Throwable $e) { /* Ne jamais interrompre le bot. */ }
+}
+
 function bot_diag_queue(string $kind,string $module,float $ms,int $code,string $outcome): void {
     if (!bot_diag_enabled()) return;
     register_shutdown_function(static function() use($kind,$module,$ms,$code,$outcome) {

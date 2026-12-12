@@ -7,6 +7,10 @@ try {
         $ok=bot_diag_enabled()? @file_put_contents($path,'disabled',LOCK_EX)!==false : @unlink($path);
         if (!$ok) throw new RuntimeException();
         flash('ok','Collecte mise à jour.');
+    } elseif ($action==='diag_retry_job') {
+        $id = filter_var($_POST['job_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+        if (!$id || !discord_queue_retry_failed_job($id)) throw new UserError('Ce travail ne peut plus être relancé.');
+        flash('ok', 'Travail remis en file pour le prochain traitement.');
     } elseif ($action==='diag_test') {
         if (time()<(int)($_SESSION['bot_diag_retry']??0)) throw new UserError('Attends 30 secondes entre les tests.');
         $_SESSION['bot_diag_retry']=time()+30;

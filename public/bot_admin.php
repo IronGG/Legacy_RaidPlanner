@@ -56,7 +56,7 @@ if(is_post()) {
             if ($tab !== 'rosters' || !bot_roster_enabled()) throw new UserError('Convocations désactivées.');
             if (time() < (int)($_SESSION['roster_process_retry'] ?? 0)) throw new UserError('Attends 30 secondes.');
             $_SESSION['roster_process_retry']=time()+30;
-            $result=implode(' · ',bot_roster_cron());
+            $result=implode(' · ',bot_roster_cron(retryFailed:true));
         } elseif ($action === 'save_roster_notifications') {
             tx(function(){ foreach(['enabled','updates','cancel','reminder'] as $key) kv_set('bot_roster_'.$key,isset($_POST['roster_'.$key])?'1':'0'); });
             $result='Configuration des convocations enregistrée.';
@@ -183,15 +183,14 @@ if(is_post()) {
                     $snapshot=kv_get('bot_compo_snapshot_'.$id);
                     if ($snapshot==='') throw new UserError('Republie la composition depuis la War pour enregistrer sa version officielle.');
                     kv_set('bot_compo_pending_'.$id,$snapshot);
-                    bot_compo($id,true); $result='Composition envoyée sur Discord.'; break;
-                case 'post': case 'refresh': $result=discord_post_war($id,$me,true,$action==='post'); break;
+                    bot_compo($id,true,true); $result='Composition envoyée sur Discord.'; break;
+                case 'post': case 'refresh': $result=discord_post_war($id,$me,true,$action==='post', $action==='post' && !empty($_POST['confirm_retry'])); break;
                 case 'reminder': bot_reminder($id,0,true,true); $result='Rappel manuel envoyé.'; break;
                 case 'delete':
                     if(empty($_POST['confirm'])) throw new UserError('Confirme la suppression.');
                     bot_lock(function() use($id) { $w=war_by_id($id); if($w['discord_message_id']) { try { discord_api('DELETE','/channels/'.$w['discord_channel_id'].'/messages/'.$w['discord_message_id']); } catch(DiscordError $e) { if($e->getCode()!==404) throw $e; } q('UPDATE wars SET discord_message_id=NULL,discord_channel_id=NULL,discord_dirty=0 WHERE id=?',[$id]); } kv_set('bot_suppressed_'.$id,'1'); kv_set('bot_war_ping_'.$id,''); }); $result='Annonce supprimée.'; break;
                 default: throw new UserError('Action inconnue.');
             }
-            if($action==='post'||$action==='refresh') kv_set('bot_suppressed_'.$id,'');
         }
         if (!in_array($action,['clear_log','save_roster_diagnostic','save_log_preferences'],true)) bot_log($action,$id,'Action terminée.',$me['pseudo'],'success',$action==='save_oauth'?'oauth':$tab); flash('ok',$result);
     } catch(Throwable $e) { $msg=$e instanceof UserError?$e->getMessage():'Erreur technique Discord.'; bot_log($action,$id,$msg,$me['pseudo'],'error',$tab); flash('error',$msg); }
@@ -258,7 +257,18 @@ page_header('Bot Discord','admin'); admin_tabs('bot_admin');
 <?php foreach([1440=>'24 heures',60=>'1 heure',15=>'15 minutes'] as $m=>$label): ?><label><input type="checkbox" name="reminders[]" value="<?= $m ?>" <?= in_array($m,dcfg('reminders')??[1440,60,15],true)?'checked':'' ?>> Rappel <?= e($label) ?></label><?php endforeach; ?>
 <p class="muted">Les inscriptions actualisent les annonces existantes sans nouvelle notification.</p></section></div><div class="bot-actions"><button class="btn btn-gold" name="action" value="save_wars">Enregistrer</button> <button class="btn btn-ghost" name="action" value="test_wars" formnovalidate>Tester les salons</button></div></form>
 <section class="bot-war-card bot-manual"><h3>03 · Gestion des annonces</h3><p>Les actions manuelles ignorent le délai automatique. Les actualisations ne notifient personne.</p>
-<form method="post" class="bot-form bot-war-form"><?= csrf_field() ?><label>War <select name="war_id" required><?php foreach(q('SELECT * FROM wars WHERE cancelled=0 AND starts_at>? ORDER BY starts_at ASC',[time()])->fetchAll() as $w): ?><option value="<?= (int)$w['id'] ?>"><?= e(date('d/m/Y H:i',(int)$w['starts_at']).' · '.($w['cancelled']?'Annulée':($w['discord_message_id']?'Publiée':'Non publiée'))) ?></option><?php endforeach; ?></select></label>
+<?php
+$announcementWars = q("SELECT w.*, j.state AS discord_publication_state FROM wars w
+    LEFT JOIN discord_jobs j ON j.job_key='war:publish:' || w.id
+    WHERE w.cancelled=0 AND w.starts_at>? ORDER BY w.starts_at", [time()])->fetchAll();
+?>
+<form method="post" class="bot-form bot-war-form"><?= csrf_field() ?><label>War <select name="war_id" required>
+<?php foreach ($announcementWars as $w): ?>
+<option value="<?= (int) $w['id'] ?>"><?= e(date('d/m/Y H:i', (int) $w['starts_at']).' · '.($w['discord_message_id'] ? 'Publiée' : ($w['discord_publication_state'] === 'uncertain' ? 'Envoi à vérifier' : 'Non publiée'))) ?></option>
+<?php endforeach; ?></select></label>
+<?php if (in_array('uncertain', array_column($announcementWars, 'discord_publication_state'), true)): ?>
+<label><input type="checkbox" name="confirm_retry" value="1"> J’ai vérifié le salon Discord et confirmé l’absence de l’annonce sélectionnée. Autoriser une nouvelle publication.</label>
+<?php endif; ?>
 <div class="bot-actions"><button class="btn btn-gold" name="action" value="post">Publier l’annonce</button><button class="btn btn-ghost" name="action" value="refresh">Actualiser l’annonce</button><button class="btn btn-ghost" name="action" value="reminder">Envoyer un rappel</button></div><div class="bot-danger"><label><input type="checkbox" name="confirm" value="1"> Confirmer la suppression de l’annonce sélectionnée</label><button class="btn btn-ghost" name="action" value="delete">Supprimer l’annonce Discord</button></div></form></section>
 <section class="bot-war-card bot-manual"><h3>04 · Compositions Discord</h3><p class="muted">Publier ou renvoyer la dernière composition officielle, sans envoyer les modifications du brouillon.</p>
 <?php $compoWars=q('SELECT * FROM wars WHERE cancelled=0 AND starts_at>? AND published_at IS NOT NULL ORDER BY starts_at ASC',[time()])->fetchAll(); ?>

@@ -276,19 +276,19 @@ function join_check(array $room, array $me, array $members, ?array $slotRoles = 
     $counts = slot_counts($members);
     foreach ($members as $m) {
         if ((int) $m['id'] === (int) $me['id']) {
-            return ['ok' => false, 'reason' => 'Tu es dans cette salle.'];
+            return ['ok' => false, 'reason' => 'Tu es dans cette salle.', 'diagnostic'=>'Déjà inscrit dans cette salle'];
         }
     }
     if ($phase !== 'open' && $phase !== 'late') {
-        return ['ok' => false, 'reason' => 'Cette salle est fermée.'];
+        return ['ok' => false, 'reason' => 'Cette salle est fermée.', 'diagnostic'=>'Salle fermée'];
     }
     if (cfg('one_room_per_member') && ($other = active_room_of((int) $me['id'], (int) $room['id']))) {
-        return ['ok' => false, 'reason' => 'Tu es déjà dans la salle « ' . $other['title'] . ' ». Quitte-la pour rejoindre celle-ci.', 'other' => $other['slug']];
+        return ['ok' => false, 'reason' => 'Tu es déjà dans la salle « ' . $other['title'] . ' ». Quitte-la pour rejoindre celle-ci.', 'other' => $other['slug'], 'diagnostic'=>'Déjà inscrit dans une autre salle'];
     }
     if ($me['inscription'] === 'Indisponible') {
         return ['ok' => false, 'reason' => 'Ton statut est « Indisponible ». Change-le dans ton profil pour rejoindre une salle.'];
     }
-    if ($reason=room_raid_eligibility($room,(int)$me['id'],(int)($me['character_id']??0))) return ['ok'=>false,'reason'=>$reason];
+    if ($reason=room_raid_eligibility($room,(int)$me['id'],(int)($me['character_id']??0))) return ['ok'=>false,'reason'=>$reason,'diagnostic'=>'Conditions d’accès du raid non remplies'];
     if ($room['min_gs'] !== null && (int) ($me['gs'] ?? 0) < (int) $room['min_gs']) {
         return ['ok' => false, 'reason' => $me['gs'] === null
             ? 'Cette salle demande ' . fmt_gs($room['min_gs']) . ' de GS. Renseigne ton GS dans ton profil.'
@@ -309,7 +309,7 @@ function join_check(array $room, array $me, array $members, ?array $slotRoles = 
         return ['ok' => true, 'slot' => 'reserve', 'position' => null, 'late' => false, 'label' => 'Rejoindre la réserve',
             'note' => $why . " Le responsable de la salle pourra t’intégrer au groupe."];
     }
-    return ['ok' => false, 'reason' => $phase === 'open'
+    return ['ok' => false, 'diagnostic'=>'Aucune place disponible', 'reason' => $phase === 'open'
         ? $why . ' La réserve est complète.'
         : $why . " Une place se libère si quelqu'un part."];
 }
@@ -318,10 +318,8 @@ function log_room(PDO $pdo, int $roomId, string $msg): void
 {
     q('INSERT INTO room_log (room_id, ts, message) VALUES (?, ?, ?)', [$roomId, time(), $msg]);
     q('UPDATE rooms SET version = version + 1 WHERE id = ?', [$roomId]);
-    $dungeon = q("SELECT slug FROM rooms WHERE id=? AND kind='donjon'",[$roomId])->fetchColumn();
-    if ($dungeon) bot_dungeon_queue((string)$dungeon);
-    $raid = q("SELECT slug FROM rooms WHERE id=? AND kind='raid'",[$roomId])->fetchColumn();
-    if ($raid) bot_dungeon_queue((string)$raid,'raid');
+    $room = q("SELECT slug,kind FROM rooms WHERE id=? AND kind IN ('donjon','raid')", [$roomId])->fetch();
+    if ($room) bot_dungeon_queue((string) $room['slug'], $room['kind'] === 'raid' ? 'raid' : 'dungeon');
 }
 
 /** Charge la salle à l'intérieur d'une transaction et vérifie les droits. */
@@ -579,12 +577,12 @@ function room_join(string $slug, array $me, bool $reserve = false, int $cid=0, ?
         $me = selected_character(member_by_id((int) $me['id']),$cid) ?? throw new RoomError('Personnage invalide.');
         $members = room_members_of([(int) $room['id']])[(int) $room['id']];
         $check = join_check($room, $me, $members);
-        if (!$check['ok']) throw new RoomError($check['reason']);
+        if (!$check['ok']) throw new RoomError($check['reason'], diagnosticReason:$check['diagnostic'] ?? 'Conditions d’inscription non remplies');
 
         if ($position !== null) {
             $slots = room_slot_roles($room);
             if ($reserve || $check['slot'] !== 'main' || !array_key_exists($position, $slots) || isset(occupied_positions($members)[$position]) || ($slots[$position] !== null && $slots[$position] !== ($me['role'] ?? null))) {
-                throw new RoomError('Cet emplacement n’est plus disponible pour ce personnage.');
+                throw new RoomError('Cet emplacement n’est plus disponible pour ce personnage.', diagnosticReason:'Place indisponible');
             }
             $check['position'] = $position;
         }
@@ -1019,10 +1017,11 @@ function room_change_character(string $slug,array $me,int $cid): string {
 }
 
 /** Réponse personnelle au raid : ne modifie ni la place ni le roster permanent. */
-function room_set_presence(string $slug, array $me, mixed $status): string
+function room_set_presence(string $slug, array $me, mixed $status, ?callable $guard = null): string
 {
     if (!in_array($status, ['present','uncertain','absent'], true)) throw new RoomError('Statut de présence invalide.');
-    return tx(function () use ($slug, $me, $status) {
+    return tx(function () use ($slug, $me, $status, $guard) {
+        if ($guard !== null) $guard();
         $actor = member_by_id((int)$me['id']);
         if (!$actor) throw new RoomError('Accès refusé.');
         $room = locked_room($slug, $actor);
