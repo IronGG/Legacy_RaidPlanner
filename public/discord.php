@@ -1,8 +1,7 @@
 <?php
-// Point d'entrée des interactions Discord (« Interactions Endpoint URL » du portail développeur).
-// Discord y envoie chaque clic sur un bouton du message d'une war, signé avec la clé de l'application.
-// Pas de session ni de jeton CSRF ici : c'est la signature Ed25519 qui prouve que la requête vient de Discord.
+// Point d’entrée HTTP des interactions signées par Discord.
 define('NO_SESSION', true);
+define('DISCORD_INTERACTION_REQUEST', true);
 require __DIR__ . '/../src/bootstrap.php';
 $GLOBALS['bot_diag_module']='Non authentifiée';
 $GLOBALS['bot_diag_outcome']='Réponse';
@@ -28,7 +27,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 $body = (string) file_get_contents('php://input');
-if (!discord_verify((string) ($_SERVER['HTTP_X_SIGNATURE_ED25519'] ?? ''), (string) ($_SERVER['HTTP_X_SIGNATURE_TIMESTAMP'] ?? ''), $body)) {
+try {
+    $verified = discord_verify((string) ($_SERVER['HTTP_X_SIGNATURE_ED25519'] ?? ''), (string) ($_SERVER['HTTP_X_SIGNATURE_TIMESTAMP'] ?? ''), $body);
+} catch (PDOException $e) {
+    if (!db_is_busy($e)) throw $e;
+    $GLOBALS['bot_diag_outcome']='Base temporairement occupée';
+    discord_reply(['error' => 'temporarily unavailable'], 503);
+    exit;
+}
+if (!$verified) {
     discord_reply(['error' => 'invalid request signature'], 401);
     exit;
 }
@@ -49,10 +56,17 @@ require __DIR__ . '/../src/bot_interactions.php';
 try {
     discord_reply(bot_handle_interaction($in));
 } catch (UserError $e) {
-    $GLOBALS['bot_diag_outcome']='Refus applicatif';
+    $GLOBALS['bot_diag_outcome'] = $e->diagnosticReason !== null
+        ? 'Refus applicatif · ' . $e->diagnosticReason
+        : 'Refus applicatif';
     discord_reply(discord_private($e->getMessage()));
 } catch (Throwable $e) {
-    $GLOBALS['bot_diag_outcome']='Erreur technique';
-    error_log('Interactions Discord : '.$e->getMessage());
-    discord_reply(discord_private('Erreur technique. Réessaie depuis le RaidPlanner.'));
+    if ($e instanceof PDOException && db_is_busy($e)) {
+        $GLOBALS['bot_diag_outcome']='Base temporairement occupée';
+        discord_reply(discord_private('Legacy est temporairement occupé. Réessaie dans un instant.'));
+    } else {
+        $GLOBALS['bot_diag_outcome']='Erreur technique';
+        error_log('Interactions Discord : '.get_class($e));
+        discord_reply(discord_private('Erreur technique. Réessaie depuis le RaidPlanner.'));
+    }
 }

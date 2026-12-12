@@ -1,6 +1,6 @@
 <?php
 // Tâches à heure fixe, appelées par le planificateur du serveur (toutes les 15 minutes) :
-// créer les wars de la semaine, les poster sur Discord, envoyer les rappels, rattraper les mises à jour.
+// Préparer et annoncer les Wars, envoyer les rappels et rattraper les mises à jour Discord.
 // Adresse protégée par une clé : https://…/cron.php?key=… (affichée par « php bin/discord.php setup »).
 define('NO_SESSION', true);
 require __DIR__ . '/../src/bootstrap.php';

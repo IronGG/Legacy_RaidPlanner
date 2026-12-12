@@ -1,6 +1,6 @@
 # Administration du bot Discord
 
-Administration > Espace admin > Bot Discord. Configurer le site et les salons dans les onglets Configuration et Wars. Tester la connexion, enregistrer les réglages, choisir les mentions et rappels. Publier ou actualiser une annonce pour une War future. Consulter le journal en cas d’erreur. Les inscriptions Wars disposent d’un réglage indépendant dans l’onglet Wars. Les comptes doivent être liés manuellement ou via OAuth2 si activé. Les tests de refus et de désactivation restent à confirmer individuellement. Voir le guide Docker pour les commandes et l’architecture de l’intégration Discord pour les dépendances.
+Administration > Espace admin > Bot Discord. Configurer le site et les salons dans les onglets Configuration et Wars. Tester la connexion, enregistrer les réglages, choisir les mentions et rappels. Publier ou actualiser une annonce pour une War future. Consulter le journal en cas d’erreur. Les inscriptions Wars disposent d’un réglage indépendant dans l’onglet Wars. Les comptes doivent être liés manuellement ou via OAuth2 si activé. Voir le guide Docker pour les commandes et l’architecture de l’intégration Discord pour les dépendances.
 
 ## Mode local / développement
 
@@ -20,17 +20,17 @@ Pour installer le bot, consulter la documentation technique, catégorie Bot Disc
 
 ## Liaison personnelle et diagnostic
 
-Dans Configuration, activer la liaison Discord OAuth2 après avoir configuré l’URL de redirection et le Client Secret selon le guide technique d’installation. Tous les grades peuvent alors associer leur compte depuis leur profil. Désactiver les nouvelles associations ne supprime pas les liaisons existantes. Dans Convocations des rosters, utiliser le message privé de test avec son propre compte lié, indépendamment du CRON. Garder les convocations automatiques désactivées pendant la validation. La liaison et le MP de test ont été validés sous Docker.
+Dans Configuration, activer la liaison Discord OAuth2 après avoir configuré l’URL de redirection et le Client Secret selon le guide technique d’installation. Tous les grades peuvent alors associer leur compte depuis leur profil. Désactiver les nouvelles associations ne supprime pas les liaisons existantes. Dans Convocations des rosters, utiliser le message privé de test avec son propre compte lié, indépendamment du CRON. Garder les convocations automatiques désactivées pendant la validation.
 
 ## Convocations automatiques
 
-Activer le module uniquement après le MP de test. Les membres concernés et liés reçoivent une convocation privée ; leurs réponses sont synchronisées avec Legacy. Les options permettent de gérer les modifications, annulations et rappels. Le diagnostic indique les convocations en attente, les comptes non liés et le dernier traitement. Le bouton de traitement manuel sert au dépannage (cinq envois maximum par cycle). En cas de retard, vérifier le service `roster-cron` sous Docker ou le planificateur de production. Les envois automatiques et modifications sont validés en local ; annulations et rappels restent à tester.
+Activer le module uniquement après le MP de test. Les membres concernés et liés reçoivent une convocation privée ; leurs réponses sont synchronisées avec Legacy. Les options permettent de gérer les modifications, annulations et rappels. Le diagnostic indique les convocations en attente, les comptes non liés et le dernier traitement. Le bouton de traitement manuel sert au dépannage (cinq envois maximum par cycle). En cas de retard, vérifier le service `roster-cron` sous Docker ou le planificateur de production.
 
 ## Navigation et réglages
 
-![Navigation réelle du Bot Discord, avant la refonte des cartes](assets/docs/bot-navigation.png)
+![Navigation du Bot Discord](assets/docs/bot-navigation.png)
 
-Les sept onglets séparent les modules, le journal et la configuration. Les cartes de la vue d’ensemble reflètent les réglages enregistrés ; elles ne prouvent pas la connexion réelle à Discord. Utiliser le test de connexion dans Configuration.
+Les onglets séparent les modules, le journal, le diagnostic et la configuration. La vue d’ensemble présente les réglages enregistrés. Pour vérifier la connexion réelle à Discord, utiliser le test de connexion dans **Diagnostic**.
 
 ![Exemple réel d’interrupteur désactivé dans Legacy, utilisé comme référence graphique](assets/docs/interrupteur-legacy.png)
 
@@ -50,4 +50,6 @@ La journalisation détaillée est désactivée par défaut. Activer puis Appliqu
 
 Les 50 entrées les plus récentes sont conservées, avec 10 entrées par page. Filtrer par module et statut ; les anciennes entrées sans classification sont indiquées comme non classées. Vider le journal nécessite une confirmation et supprime l’historique, pas les convocations. Les erreurs sont résumées sans réponse brute de Discord.
 
-Les captures ci-dessus proviennent de l’installation de test avant la dernière refonte ; elles illustrent les commandes existantes, pas le rendu final complet.
+## Diagnostic Discord
+
+Le diagnostic distingue les refus applicatifs, les erreurs API et les passages du cron. Les refus connus affichent un motif, que le membre reçoit aussi en privé. La file affiche les travaux en attente, en cours, en échec ou à vérifier. Après correction d’un échec certain, **Remettre en file** planifie une nouvelle tentative. Pour un envoi incertain, vérifier d’abord le message dans Discord.

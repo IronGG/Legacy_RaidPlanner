@@ -277,7 +277,7 @@ function render_war_tools(array $war, array $signups, array $me): void
       <div class="war-tools-row war-discord">
         <p class="war-pub"><?= $link
             ? '<span class="badge badge-aether">Discord</span> <a href="' . e($link) . '" target="_blank" rel="noopener">Message de la war</a> <span class="muted small">mis à jour tout seul</span>'
-            : '<span class="badge badge-muted">Discord</span> <span class="muted small">Pas encore postée' . ((int) dcfg('auto_post_hours') > 0 ? ' : le bot la postera ' . (int) dcfg('auto_post_hours') . ' h avant.' : '.') . '</span>' ?></p>
+            : '<span class="badge badge-muted">Discord</span> <span class="muted small">Pas encore postée · publication à J−2 à ' . e((string) (dcfg('post_time') ?: '18:00')) . '.</span>' ?></p>
         <form method="post" data-ajax<?= $link ? ' data-confirm="Poster un nouveau message pour cette war ? L\'ancien ne sera plus mis à jour (supprime-le sur Discord)."' : '' ?>>
           <?= csrf_field() ?><input type="hidden" name="action" value="discord_post"><button class="mini" type="submit"><?= $link ? 'Republier sur Discord' : 'Publier sur Discord' ?></button></form>
       </div>
