@@ -1,5 +1,6 @@
 <?php
 require __DIR__.'/../src/bootstrap.php';
+require __DIR__.'/../src/activity_image_library.php';
 $me=require_officer();
 if(is_post()) {
  $id=(int)($_POST['raid_id']??0);
@@ -20,6 +21,12 @@ if(is_post()) {
    redirect('raid_admin.php');
  }
  $name=in_str('name',100); $settings=[];
+ try {
+   $settings['min_cp'] = room_parse_min_cp($_POST['min_cp'] ?? null) ?: null;
+ } catch (RoomError $exception) {
+   flash('error', $exception->getMessage());
+   redirect('raid_admin.php');
+ }
  foreach(['connaissance','meilleure_etape','objectif'] as $k) { $raw=$_POST[$k]??''; if(is_array($raw)) $raw=implode("\n",array_filter($raw,'is_string')); $settings[$k]=is_string($raw)?array_values(array_unique(array_filter(array_map(fn($v)=>mb_substr(trim($v),0,120),explode("\n",$raw)),fn($v)=>$v!==''))):[]; }
  foreach(['helper','shot_caller','clear_semaine','shared_clears'] as $k) $settings[$k]=in_bool($k);
  $settings['troop_count']=in_int('troop_count',1,8)??2;
@@ -57,6 +64,15 @@ if(is_post()) {
  $image=$existing['image']??'';
  if(in_bool('remove_image')) $image='';
  $upload=$_FILES['image']??null;
+ $pickedImage = $_POST['existing_image'] ?? '';
+ if ($pickedImage !== '' && (!$upload || $upload['error'] === UPLOAD_ERR_NO_FILE)) {
+   $pickedPath = activity_image_from_library('raid', $pickedImage);
+   if ($pickedPath === null) {
+     flash('error', 'Illustration indisponible dans le dossier.');
+     redirect('raid_admin.php');
+   }
+   $image = $pickedPath;
+ }
  if($upload && $upload['error']!==UPLOAD_ERR_NO_FILE){
    $types=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
    $info=$upload['error']===UPLOAD_ERR_OK && $upload['size']<=5*1024*1024 ? @getimagesize($upload['tmp_name']):false;
@@ -72,6 +88,7 @@ if(is_post()) {
  if($id) q('UPDATE raid_catalog SET name=?,subtitle=?,description=?,enabled=?,settings=?,image=?,position=?,upcoming=?,instance_id=? WHERE id=?',[...$v,$id]); else q('INSERT INTO raid_catalog(name,subtitle,description,enabled,settings,image,position,upcoming,instance_id) VALUES(?,?,?,?,?,?,?,?,?)',$v);
  flash('ok','Raid enregistré.'); redirect('raid_admin.php');
 }
+$imageLibrary = activity_image_library('raid');
 page_header('Gestion des raids','admin'); admin_tabs('raid_admin');
 $instances=all_options()['instance']; $raids=q('SELECT * FROM raid_catalog ORDER BY position,id')->fetchAll(); $raids[]=['id'=>0,'name'=>'','subtitle'=>'','description'=>'','enabled'=>1,'settings'=>json_encode(['connaissance'=>DEFAULT_OPTIONS['connaissance'],'meilleure_etape'=>['Découverte','Clear'],'objectif'=>DEFAULT_OPTIONS['objectif'],'helper'=>true,'shot_caller'=>true,'clear_semaine'=>true])]; ?>
 <h1>Gestion des raids</h1><p class="hint">Personnalise les raids et les options proposées aux membres. Les progressions existantes sont conservées.</p>
@@ -83,8 +100,14 @@ foreach($raids as $raid): $s=json_decode($raid['settings'],true) ?: []; ?>
 <details class="panel ra-panel"><summary><strong><?= e($raid['name']?:'+ Ajouter un raid') ?></strong><span class="ra-status"><?= !empty($raid['upcoming'])?'Prochainement':($raid['enabled']?'Actif':'Désactivé') ?></span></summary>
 <form method="post" enctype="multipart/form-data" class="ra-form"><?= csrf_field() ?><input type="hidden" name="raid_id" value="<?= (int)$raid['id'] ?>">
 <?php raid_admin_switch('upcoming','Prochainement (non sélectionnable)','Annonce un futur raid : son onglet illustré est visible, mais les membres ne peuvent pas encore le sélectionner ni renseigner leur progression.',!empty($raid['upcoming'])); ?>
-<section class="ra-section"><h2>Informations générales</h2><div class="ra-grid"><label>Nom du raid<input name="name" required maxlength="100" value="<?= e($raid['name']) ?>"></label><label>Instance<select name="instance_id" required><option value="">Choisir une instance</option><?php foreach($instances as $instance): $selected=(int)($raid['instance_id']??0)===(int)$instance['id']; if(!$instance['active']&&!$selected) continue; ?><option value="<?= (int)$instance['id'] ?>"<?= $selected?' selected':'' ?>><?= e($instance['value']) ?><?= !$instance['active']?' (masquée)':'' ?></option><?php endforeach; ?></select></label></div><label>Description<textarea name="description" maxlength="1500" rows="3"><?= e($raid['description']) ?></textarea></label><label>Position d’affichage<input type="number" name="position" min="0" max="99999" value="<?= (int)($raid['position']??999) ?>"></label></section>
-<section class="ra-section"><h2>Illustration de l’onglet</h2><div class="ra-preview"><img data-preview src="<?= e($raid['image']??'') ?>" alt=""<?= empty($raid['image'])?' hidden':'' ?>><div class="ra-overlay"><strong data-preview-name><?= e($raid['name']?:'Nom du raid') ?></strong><small data-preview-subtitle><?= e($raid['subtitle']) ?></small></div></div><label>Choisir ou remplacer l’image<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label><small>JPG, PNG ou WebP · 5 Mo maximum</small><?php if(!empty($raid['image'])): ?><label class="ra-remove-image"><input type="checkbox" name="remove_image" value="1"> Retirer l’image actuelle</label><?php endif; ?></section>
+<section class="ra-section"><h2>Informations générales</h2><div class="ra-grid"><label>Nom du raid<input name="name" required maxlength="100" value="<?= e($raid['name']) ?>"></label><label>Instance<select name="instance_id" required><option value="">Choisir une instance</option><?php foreach($instances as $instance): $selected=(int)($raid['instance_id']??0)===(int)$instance['id']; if(!$instance['active']&&!$selected) continue; ?><option value="<?= (int)$instance['id'] ?>"<?= $selected?' selected':'' ?>><?= e($instance['value']) ?><?= !$instance['active']?' (masquée)':'' ?></option><?php endforeach; ?></select></label></div><label>Description<textarea name="description" maxlength="1500" rows="3"><?= e($raid['description']) ?></textarea></label><label>CP minimum par défaut<input name="min_cp" maxlength="24" placeholder="174k" value="<?= e($s['min_cp'] ?? '') ?>"><small class="hint">Appliqué aux nouvelles salles de cette activité.</small></label><label>Position d’affichage<input type="number" name="position" min="0" max="99999" value="<?= (int)($raid['position']??999) ?>"></label></section>
+<section class="ra-section"><h2>Illustration de l’onglet</h2><div class="ra-preview"><img data-preview src="<?= e($raid['image']??'') ?>" alt=""<?= empty($raid['image'])?' hidden':'' ?>><div class="ra-overlay"><strong data-preview-name><?= e($raid['name']?:'Nom du raid') ?></strong><small data-preview-subtitle><?= e($raid['subtitle']) ?></small></div></div><?php if ($imageLibrary): ?><label>Choisir une image déjà dans le dossier
+<select name="existing_image">
+  <option value="">Conserver le choix actuel</option>
+  <?php foreach ($imageLibrary as $name => $url): ?>
+    <option value="<?= e($name) ?>" data-image-url="<?= e($url) ?>"><?= e($name) ?></option>
+  <?php endforeach; ?>
+</select></label><?php endif; ?><label>Importer une nouvelle image<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label><small>JPG, PNG ou WebP · 5 Mo maximum</small><?php if(!empty($raid['image'])): ?><label class="ra-remove-image"><input type="checkbox" name="remove_image" value="1"> Retirer l’image actuelle</label><?php endif; ?></section>
 <section class="ra-section"><h2>Composition du raid</h2><label>Nombre de troupes<select name="troop_count"><?php for($n=1;$n<=8;$n++): ?><option value="<?= $n ?>"<?= $n===(int)($s['troop_count']??2)?' selected':'' ?>><?= $n ?> troupe<?= $n>1?'s':'' ?> · <?= $n*5 ?> joueurs</option><?php endfor; ?></select></label><p class="hint">Chaque troupe : 1 Tank · 1 Soin · 1 Support · 2 DPS. Les salles existantes conservent leurs places et leurs rôles.</p></section>
 <section class="ra-section"><h2>Modes de difficulté</h2><p class="hint">Configure les difficultés de ce raid dans leur ordre d’affichage. Une liste vide correspond à un raid sans difficulté distincte. Les clears actuels restent inchangés.</p>
 <div class="ra-list" data-list="difficulties"><h3>Difficultés<span class="ra-limit-heading"> · Clears par semaine</span></h3><div data-rows><?php foreach($s['difficulties']??[] as $index=>$v): ?><div class="ra-option"><input type="hidden" name="difficulty_ids[]" value="<?= e($s['difficulty_ids'][$index]??'') ?>"><input name="difficulties[]" maxlength="120" aria-label="Difficulté" value="<?= e($v) ?>"><input class="ra-clear-limit" type="number" name="clear_limits[]" min="1" max="999" required aria-label="Clears par semaine" title="Clears par semaine" value="<?= max(1,min(999,(int)($s['clear_limits'][$s['difficulty_ids'][$index]??'']??1))) ?>"><button type="button" data-action="up" aria-label="Monter">↑</button><button type="button" data-action="down" aria-label="Descendre">↓</button><button type="button" data-action="remove" aria-label="Retirer">×</button></div><?php endforeach; ?></div><button type="button" data-action="add" class="ra-add">＋ Ajouter une difficulté</button></div><?php raid_admin_switch('shared_clears','Clears communs à toutes les difficultés','Un seul compteur par personnage : un clear dans n’importe quelle difficulté compte pour la limite ci-dessous.',!empty($s['shared_clears'])); ?><label><span>Clears par semaine <span class="ra-scope-single">(raid sans difficulté)</span><span class="ra-scope-shared">(toutes difficultés confondues)</span></span><input type="number" name="clear_limit_default" min="1" max="999" required value="<?= raid_clear_limit($s,'') ?>"></label></section>

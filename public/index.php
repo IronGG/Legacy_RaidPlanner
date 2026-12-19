@@ -1,13 +1,13 @@
 <?php
-require __DIR__ . '/../src/bootstrap.php';
 // La racine du site ouvre l'accueil ; index.php reste l'entrée de la page Salles.
 $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
 if (is_string($requestPath) && str_ends_with($requestPath, '/') && !$_GET
     && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
-    redirect('daeva.php');
+    header('Location: home.php', true, 303);
+    exit;
 }
 
-
+require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/room_index_filters.php';
 $me = require_login();
 auto_archive();
@@ -28,11 +28,15 @@ if (isset($_GET['partial'])) {
     exit;
 }
 
+journal_record_activity((int) $me['id'], 'salles');
 page_header('Salles', 'rooms', true);
+if (!site_feature_enabled('portal')) require __DIR__ . '/../src/journal_welcome.php';
 ?>
+<div class="event-frame-shell">
 <section class="rooms-hero">
   <div class="rooms-hero-copy"><span>LÉGION LEGACY · AION 2</span><h1>Salles</h1><p>Rassemblez vos compagnons et partez à la conquête d’Atréia.</p></div>
 </section>
+</div>
 
 <form class="rooms-index-filters" method="get" action="index.php" aria-label="Filtrer les salles ouvertes">
   <label class="rooms-index-filter-search">Rechercher par mots-clés

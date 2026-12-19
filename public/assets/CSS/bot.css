@@ -1,5 +1,7 @@
 /* Administration Bot Discord : mêmes repères visuels que le diagnostic technique. */
 .bot-tabs { margin: 16px 0 24px; flex-wrap: wrap; }
+.bot-tabs:has(+ .bot-subtabs) { margin-bottom: 8px; }
+.bot-subtabs { margin: 0 0 24px; flex-wrap: wrap; }
 .bot-dashboard { display: grid; gap: 16px; }
 .bot-dashboard h2, .bot-dashboard h3 { color: #dfca85; font-family: var(--serif); margin: 0; }
 .bot-dashboard h3 { font-size: 1.15rem; }
@@ -57,3 +59,24 @@
 .bot-diag-ok { color:#83d6a5; }
 .bot-diag-bad { color:#ff9999; }
 .bot-diag-neutral { color:inherit; }
+
+.bot-form:not(:has(input[name="role_filter"]:checked)) .bot-daeva-roles { display: none; }
+.bot-channel-picker { background:var(--abyss-2); border:1px solid var(--rule); border-radius:var(--radius); }
+.bot-channel-picker > summary { font:inherit; font-weight:600; }
+.bot-channel-picker > summary > span:first-child { flex:none; }
+.bot-channel-selection { flex:1; min-width:0; color:var(--mist); text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bot-channel-picker-body { display:grid; gap:.75rem; }
+.bot-channel-options { max-height:min(15rem, 40vh); overflow:auto; }
+.bot-form .bot-channel-option { display:flex; align-items:center; gap:.4rem; padding:.35rem 0; overflow-wrap:anywhere; }
+.bot-form .bot-channel-option input[type=radio] { width:auto; margin:0; accent-color:var(--gold); }
+.bot-form .bot-channel-picker [hidden] { display:none; }
+
+.bot-daeva-preview { margin-top: 1rem; } .bot-daeva-preview figure { margin: 0; min-width: 0; } .bot-daeva-preview img { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); } .bot-daeva-preview figcaption { margin-top: .35rem; color: var(--text-muted); }
+
+.bot-command-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; align-items:start; }
+.bot-command-grid > label:only-child { grid-column:1/-1; }
+@media (max-width:700px) { .bot-command-grid { grid-template-columns:1fr; } }
+
+.bot-command-groups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.bot-command-group-wide { grid-column:1/-1; }
+@media (max-width:700px) { .bot-command-groups { grid-template-columns:1fr; } }

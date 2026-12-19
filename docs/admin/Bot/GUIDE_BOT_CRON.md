@@ -39,6 +39,22 @@ En production sans Docker, conserver le cron général HTTPS décrit ci-dessus :
 
 Validation locale rapportée le 29 novembre : envoi automatique et synchronisation des présences et modifications. Annulation, rappels et comportement en production restent à confirmer.
 
-## Diagnostic après la refonte
+## Diagnostic du planificateur
 
-Activer temporairement Mode diagnostic dans Convocations des rosters, puis Appliquer. Consulter le dernier traitement et les états. Le journal est limité à 50 événements ; les succès techniques détaillés sont masqués par défaut. Le dernier traitement indique un passage du service, pas nécessairement un envoi réussi. Désactiver le diagnostic après contrôle.
+Dans **Bot Discord → Diagnostic**, active la collecte pour voir la file par module. Déplie **Mesures et événements détaillés** pour consulter les derniers passages du planificateur. Un passage enregistré indique que le module a été exécuté. Consulte son résultat et l’état de la file pour vérifier les envois.
+
+Pour ouvrir une nouvelle période de mesure, désactive la collecte puis clique sur **Activer et repartir de zéro**. Les tâches en file, les messages Discord et le journal d’activité restent disponibles. Le planificateur nettoie aussi les tâches terminées et regroupables de plus de sept jours, en conservant les traces des opérations uniques utilisées pour éviter les doublons.
+
+## Annonces du portail
+
+Dans **Configurer le site → Bot Discord**, les onglets **Actualités AION 2** et **Annonces de la légion** ont chacun un salon, un interrupteur et un bouton de test qui publie un message dans le salon saisi. Ils sont désactivés tant qu’ils ne sont pas configurés.
+
+Pour AION 2, le planificateur HTTPS collecte chaque flux au maximum une fois par heure lorsque le portail ou le relais Discord est actif. Sous Docker, `bin/portal-news.php` utilise le même verrou et les mêmes délais. Les publications peuvent partir au passage suivant du planificateur. Sa première collecte après activation mémorise les articles qu’elle voit. Les nouvelles entrées sont ensuite mises en file sans mention Discord. Le portail continue à n’afficher que les trois dernières entrées de chaque catégorie.
+
+Pour la légion, publier depuis **Activités → Annonces de la légion**. La mention choisie dans le module s’applique à la première publication. Une correction actualise le message Discord associé sans nouvelle mention et un retrait le supprime. Si les annonces du portail sont réservées aux membres, le message Discord contient une invitation à se connecter et un lien lorsque l’adresse publique du site est configurée.
+
+Le CRON Discord vide les deux files indépendamment. Les HTTP 429 reportent l’envoi selon le délai fourni par Discord. Dans **Diagnostic**, un envoi à vérifier doit être rapproché du salon avant toute nouvelle publication.
+
+## Salles créées depuis Discord
+
+/raid et /donjon créent la salle dans SQLite, puis utilisent la file persistante des annonces existantes. L’envoi peut commencer après la réponse privée et le planificateur général reprend les tâches en attente ou reportées. Aucune tâche Infomaniak supplémentaire n’est nécessaire. En cas d’annonce absente, ouvrir **Bot Discord → Suivi → Diagnostic**, vérifier la file, puis les passages des modules Raids et Donjons.

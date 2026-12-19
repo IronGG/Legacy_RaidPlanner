@@ -1,0 +1,120 @@
+body[data-event-theme="christmas"] {
+  --christmas-art: url("decorations.webp");
+}
+body[data-event-theme="christmas"]:is([data-event-decor~="hat"], [data-event-decor~="garland"]) .brand {
+  position: relative;
+}
+body[data-event-theme="christmas"][data-event-decor~="hat"] .brand::before,
+body[data-event-theme="christmas"][data-event-decor~="garland"] .brand::after,
+.christmas-frame-decoration {
+  position: absolute;
+  pointer-events: none;
+  background-image: var(--christmas-art);
+  background-repeat: no-repeat;
+}
+body[data-event-theme="christmas"][data-event-decor~="hat"] .brand::before {
+  content: "";
+  width: 25px; aspect-ratio: 387 / 260; top: -8px; left: 0;
+  background-size: 396.90% 393.85%; background-position: 4.53% 37.30%;
+}
+body[data-event-theme="christmas"][data-event-decor~="garland"] .brand::after {
+  content: "";
+  width: min(100%, 155px); aspect-ratio: 473 / 151;
+  top: 100%; left: 50%; transform: translateX(-50%);
+  background-size: 324.74% 678.15%; background-position: 50.14% 7.45%;
+}
+.event-frame-shell,
+.portal-block:has(> .christmas-frame-layer),
+#event-theme-form:has(> .christmas-frame-layer),
+.rooms-index-filters:has(> .christmas-frame-layer),
+.site-footer:has(> .christmas-frame-layer) {
+  position: relative;
+}
+.christmas-frame-layer {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+.christmas-ice {
+  width: clamp(76px, 12vw, 155px); aspect-ratio: 494 / 141;
+  background-size: 311.00% 726.24%; background-position: 98.94% 9.40%;
+}
+.christmas-banner-ice {
+  inset-inline: 0;
+  inset-block-start: 0;
+  height: clamp(20px, 2.3vw, 29px);
+  transform: translateY(-60%);
+  border-radius: .85rem .85rem 0 0;
+  background: url("snow-ledge.webp") center / auto 100% repeat-x;
+}
+.christmas-pine, .christmas-banner-pine {
+  width: clamp(52px, 8vw, 98px); aspect-ratio: 403 / 263;
+  background-size: 381.14% 389.35%; background-position: 9.27% .92%;
+}
+.christmas-banner-pine { width: clamp(76px, 13vw, 175px); }
+.christmas-garland {
+  width: clamp(83px, 13vw, 155px); aspect-ratio: 473 / 151;
+  background-size: 324.74% 678.15%; background-position: 50.14% 7.45%;
+}
+.christmas-bauble {
+  width: clamp(21px, 3vw, 32px); aspect-ratio: 126 / 220;
+  background-size: 1219.05% 465.45%; background-position: 49.65% 69.40%;
+}
+.christmas-gifts {
+  width: clamp(36px, 5vw, 58px); aspect-ratio: 430 / 273;
+  background-size: 357.21% 375.09%; background-position: 50.18% 35.95%;
+}
+.christmas-lantern {
+  width: clamp(20px, 2.4vw, 30px); aspect-ratio: 196 / 302;
+  background-size: 783.67% 339.07%; background-position: 87.46% 35.04%;
+}
+body[data-event-motion="1"]:not([data-event-paused]) .christmas-lantern {
+  animation: christmas-lantern 5s ease-in-out infinite alternate;
+}
+@keyframes christmas-lantern {
+  from { opacity: .78; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-event-motion="1"] .christmas-lantern { animation: none; }
+}
+
+body[data-event-theme="christmas"][data-event-decor~="pine"] .portal-hero-side .portal-player-controls:not([hidden]) {
+  position: relative;
+}
+body[data-event-theme="christmas"][data-event-decor~="pine"] .portal-hero-side .portal-player-controls:not([hidden])::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: clamp(8px, 2vw, 22px);
+  inset-block-end: 100%;
+  width: clamp(120px, 16vw, 216px);
+  aspect-ratio: 1452 / 1004;
+  background: url("hymn-winter-scene.webp") bottom center / contain no-repeat;
+  pointer-events: none;
+}
+@media (max-width: 700px) {
+  body[data-event-theme="christmas"][data-event-decor~="pine"] .portal-hero-side:has(.portal-player-controls:not([hidden])) {
+    padding-block-start: 84px;
+  }
+  body[data-event-theme="christmas"][data-event-decor~="pine"] .portal-hero-side:has(.portal-rules-link):has(.portal-player-controls:not([hidden])) {
+    padding-block-start: 48px;
+  }
+}
+
+@media (max-width: 385px) {
+  body[data-event-theme="christmas"][data-event-decor~="pine"] .portal-hero-side:has(.portal-rules-link):has(.portal-player-controls:not([hidden])) {
+    padding-block-start: 0;
+  }
+  body[data-event-theme="christmas"][data-event-decor~="pine"] .portal-hero-side:has(.portal-rules-link) .portal-player:has(.portal-player-controls:not([hidden])) {
+    margin-block-start: 78px;
+  }
+}
+
+@media (max-width: 700px) {
+  body[data-event-theme="christmas"][data-event-decor~="garland"] .brand::after {
+    transform: translateX(-50%) scaleY(.48);
+    transform-origin: top center;
+  }
+}

@@ -1,0 +1,1055 @@
+.wrap.portal-main {
+  width: 100%;
+  max-width: none;
+  padding-inline: clamp(1rem, 3vw, 4rem);
+}
+
+.portal-layout {
+  margin-top: 1.25rem;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.portal-layout .portal-block {
+  margin: 0;
+}
+
+.portal-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-items: end;
+  min-height: clamp(15rem, 28vw, 22rem);
+  padding: clamp(1.25rem, 3.5vw, 2.75rem);
+  gap: 1rem;
+  align-content: end;
+  background:
+    linear-gradient(90deg, var(--bg-deep), transparent),
+    linear-gradient(0deg, var(--bg-deep), transparent 70%),
+    var(--bg-card-strong) url("../Background/hero-banner-bg.jpg") center / cover no-repeat;
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.portal-hero-game-logo {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-end: 1.25rem;
+  mix-blend-mode: screen;
+}
+
+.portal-hero-game-logo img {
+  display: block;
+  width: clamp(3.75rem, 8vw, 7rem);
+  height: auto;
+  mask-image: radial-gradient(ellipse, black 44%, transparent 74%);
+}
+
+@media (max-width: 759px) {
+  .portal-hero { padding-block-start: 4.5rem; }
+}
+
+.portal-events {
+  display: grid;
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-block.portal-official-news {
+  display: grid;
+  gap: .85rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+}
+
+.portal-official-news h2,
+.portal-news-header h3 {
+  margin: 0;
+}
+
+.portal-news-tabs:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+.portal-news-tabs button {
+  flex: 1 1 auto;
+  padding: .4rem .55rem;
+  font-size: .85rem;
+}
+
+.portal-news-tabs [aria-selected="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--bg-card-strong);
+}
+
+.portal-news-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+
+.portal-news-new {
+  padding: .05rem .3rem;
+  border: 1px solid var(--border-gold);
+  border-radius: .3rem;
+  color: var(--gold);
+  font-size: .7rem;
+  font-weight: 700;
+}
+
+.portal-news-category {
+  --news-accent: var(--gold);
+  overflow: hidden;
+  border: 1px solid var(--border-gold);
+  border-inline-start: 3px solid var(--news-accent);
+  border-radius: .65rem;
+  background: var(--bg-deep);
+}
+
+.portal-news-category[data-category="update"] { --news-accent: #9dc7e7; }
+.portal-news-category[data-category="events"] { --news-accent: #c9acf1; }
+
+.portal-news-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .65rem .8rem;
+}
+
+.portal-news-header h3 {
+  color: var(--news-accent);
+  font-size: 1rem;
+}
+
+.portal-news-header a {
+  color: var(--news-accent);
+  font-size: .85rem;
+  white-space: nowrap;
+}
+
+.portal-news-items {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.portal-news-items a {
+  display: grid;
+  gap: .2rem;
+  padding: .65rem .8rem;
+  border-top: 1px solid var(--border-gold);
+  color: var(--text-main);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.portal-news-items a:hover,
+.portal-news-items a:focus-visible {
+  background: var(--bg-card-strong);
+  text-decoration: underline;
+}
+
+.portal-news-items time {
+  color: var(--news-accent);
+  font-size: .8rem;
+}
+
+.portal-event-row {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) minmax(0, 1.25fr) auto;
+  grid-template-areas: "date title type status";
+  align-items: center;
+  gap: .35rem 1rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--border-gold);
+  border-inline-start: 3px solid var(--gold);
+  border-radius: .65rem;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  text-decoration: none;
+}
+
+.portal-event-row:hover,
+.portal-event-row:focus-visible {
+  border-color: var(--gold);
+}
+
+.portal-event-row[data-kind="donjon"] { border-inline-start-color: #7199c9; }
+.portal-event-row[data-kind="abyss"] { border-inline-start-color: #b985e5; }
+.portal-event-row[data-kind="war"] { border-inline-start-color: #d79185; }
+
+.portal-event-art,
+.portal-event-row::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.portal-event-art {
+  object-fit: cover;
+  object-position: center 42%;
+  z-index: -2;
+}
+
+.portal-event-row::before {
+  content: "";
+  background: linear-gradient(90deg, #141120ed, #141120a8 50%, #141120ed);
+  z-index: -1;
+}
+
+.portal-event-date { grid-area: date; }
+.portal-event-title { grid-area: title; overflow-wrap: anywhere; }
+.portal-event-type { grid-area: type; }
+.portal-event-status {
+  grid-area: status;
+  justify-self: end;
+  padding: .25rem .65rem;
+  border: 1px solid var(--border-gold);
+  border-radius: 999px;
+  background: var(--bg-deep);
+  font-size: .85rem;
+}
+
+@media (max-width: 700px) {
+  .portal-event-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    grid-template-areas: "title title" "date status" "type type";
+  }
+}
+.portal-hero-copy {
+  max-width: 34rem;
+  justify-self: center;
+  text-align: center;
+  color: var(--text-main);
+}
+
+.portal-hero h1 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: clamp(3rem, 8vw, 6.25rem);
+  letter-spacing: .075em;
+  line-height: .96;
+  text-transform: uppercase;
+  text-shadow: 0 2px 12px #000;
+}
+
+.portal-hero-legion {
+  display: block;
+  margin-bottom: .35rem;
+  padding-inline-start: .45em;
+  color: #f7ebd2;
+  font-size: .29em;
+  letter-spacing: .45em;
+}
+
+.portal-hero-legacy {
+  display: block;
+  padding-inline-start: .075em;
+  color: #f1d899;
+  background: linear-gradient(#fff4d8 10%, #e8c479 57%, #bc8950);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 4px #000b);
+}
+
+.portal-hero-welcome {
+  color: #f1d899;
+}
+
+.portal-hero-welcome {
+  margin-block: .6rem 0;
+  font-family: Georgia, serif;
+  font-size: clamp(1.25rem, 2.6vw, 1.85rem);
+  font-weight: 700;
+  text-shadow: 0 2px 6px #000b;
+}
+
+.portal-hero-intro {
+  margin-block: .4rem 0;
+  color: #f7ebd2;
+  font-size: clamp(.85rem, 1.45vw, 1.05rem);
+  line-height: 1.5;
+  text-shadow: 0 1px 5px #000;
+}
+
+.portal-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.portal-block {
+  margin-block: 1.5rem;
+  padding: clamp(1.25rem, 4vw, 2.5rem);
+  background: var(--bg-card-strong);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+}
+
+.portal-block p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.portal-recruitment-group {
+  --recruitment-color: #efcb76;
+  margin-block-start: .85rem;
+  padding: .8rem;
+  border: 1px solid color-mix(in srgb, var(--recruitment-color) 45%, transparent);
+  border-inline-start: 3px solid var(--recruitment-color);
+  border-radius: .65rem;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--recruitment-color) 12%, var(--bg-deep)), var(--bg-deep));
+}
+
+.portal-recruitment-group[data-priority="open"] { --recruitment-color: #98d7af; }
+.portal-recruitment-group[data-priority="closed"] { --recruitment-color: #f0a2aa; }
+
+.portal-recruitment-group h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 0 0 .65rem;
+  color: var(--recruitment-color);
+  font-size: .95rem;
+}
+
+.portal-recruitment-group h3::before {
+  content: "";
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.portal-recruitment-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-recruitment-list li {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .4rem .55rem;
+  background: color-mix(in srgb, var(--bg-deep) 82%, var(--recruitment-color));
+  border: 1px solid color-mix(in srgb, var(--recruitment-color) 25%, transparent);
+  border-radius: .55rem;
+}
+
+.portal-recruitment-list li img {
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.portal-recruitment-list li strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.portal-rules-link,
+.portal-rules-hero {
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card-strong);
+  color: #f3dfaa;
+}
+
+.portal-rules-link {
+  display: inline-grid;
+  box-sizing: border-box;
+  width: min(100%, 8.5rem);
+  aspect-ratio: 1;
+  place-content: center;
+  justify-items: center;
+  gap: .55rem;
+  margin-top: 1.15rem;
+  padding: .65rem;
+  text-align: center;
+  line-height: 1.2;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.portal-rules-icon {
+  font-size: 2.65rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px #0009);
+}
+
+@media (min-width: 760px) {
+  .portal-hero .portal-rules-link {
+    position: absolute;
+    inset-inline-end: clamp(1.25rem, 3.5vw, 2.75rem);
+    inset-block-end: clamp(1.25rem, 3.5vw, 2.75rem);
+    margin: 0;
+  }
+}
+
+.portal-hero .portal-rules-link {
+  justify-self: start;
+  margin-block-start: 0;
+}
+
+.portal-rules-link:hover,
+.portal-rules-link:focus-visible {
+  border-color: var(--gold);
+  color: white;
+}
+
+.portal-rules-page {
+  max-width: 62rem;
+  margin-inline: auto;
+}
+
+.portal-rules-hero {
+  margin-top: 1rem;
+  padding: clamp(1.25rem, 5vw, 3.25rem);
+}
+
+.portal-rules-hero h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-rules-copy {
+  line-height: 1.75;
+}
+
+.portal-signups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.portal-signups a {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--border-gold);
+  border-radius: .6rem;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  text-decoration: none;
+}
+
+.portal-signups a:hover {
+  border-color: var(--gold);
+}
+
+.portal-block.portal-dashboard-stats,
+.portal-block.portal-dashboard-discord {
+  position: relative;
+  isolation: isolate;
+}
+
+.portal-block.portal-dashboard-stats {
+  min-block-size: 225px;
+  background: linear-gradient(150deg, #291a3a, #191125 52%, #130e1c);
+}
+
+.portal-stats-watermark {
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  width: min(45%, 178px);
+  height: min(76%, 178px);
+  transform: translateX(-50%);
+  object-fit: contain;
+  opacity: .14;
+  pointer-events: none;
+}
+
+.portal-stats-divider {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: 1rem 0 1.12rem;
+}
+
+.portal-stats-divider::before,
+.portal-stats-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #bc975c);
+}
+
+.portal-stats-divider::after { transform: scaleX(-1); }
+.portal-stats-divider span {
+  width: 7px;
+  height: 7px;
+  border: 1px solid #d6af6d;
+  transform: rotate(45deg);
+  box-shadow: 0 0 8px #d6af6d33;
+}
+
+.portal-dashboard-stats dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 0;
+}
+
+.portal-dashboard-stats dl div {
+  display: flex;
+  flex: 1 1 4.65rem;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 108px;
+  padding: .5rem .3rem .6rem;
+  border: 1px solid #7b5988;
+  border-radius: .65rem;
+  background:
+    radial-gradient(ellipse at 50% 0%, #8456a44a, transparent 70%),
+    linear-gradient(155deg, #402453eb, #291837f2 54%, #1d142b);
+  box-shadow: inset 0 1px 0 #d9b1f329;
+  text-align: center;
+}
+
+.portal-dashboard-stats dd {
+  margin: 0 0 .24rem;
+  color: #f0d496;
+  font: 700 clamp(1.7rem, 5.2vw, 2.15rem)/1 Georgia, serif;
+}
+
+.portal-dashboard-stats dd span {
+  display: block;
+  margin-bottom: .28rem;
+  font: 1.42rem/1 Georgia, serif;
+}
+
+.portal-dashboard-stats dt {
+  color: #e6d9f3;
+  font-size: .75rem;
+}
+
+.portal-block.portal-dashboard-discord {
+  min-block-size: 160px;
+  background: linear-gradient(125deg, #2c1a42 5%, #262045 48%, #262d68);
+}
+
+.portal-dashboard-discord::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 24px 0 0 auto;
+  width: min(36%, 146px);
+  max-height: 116px;
+  border-radius: 0 .85rem .85rem 0;
+  background: url("../discord-mark.svg") center right / contain no-repeat;
+  opacity: .26;
+  pointer-events: none;
+}
+
+.portal-home-panels .portal-dashboard-discord h2::before { content: none; }
+.portal-dashboard-discord h2 img,
+.portal-dashboard-discord .portal-discord-join img {
+  flex: none;
+  width: 1.15rem;
+}
+
+.portal-dashboard-discord p {
+  max-width: 31ch;
+  margin: .65rem 0 .82rem;
+  color: #eee9ff;
+  font-size: .93rem;
+}
+
+.portal-dashboard-discord .portal-discord-join {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .43rem .7rem;
+  border: 1px solid #9fa5ff;
+  border-radius: .5rem;
+  background: linear-gradient(150deg, #4b54c5, #393ca2);
+  box-shadow: inset 0 1px 0 #dfe0ff38, 0 3px 11px #10102e75;
+  color: white;
+  font: 650 .82rem/1.3 system-ui, sans-serif;
+}
+
+.portal-dashboard-discord .portal-discord-join:hover {
+  background: linear-gradient(150deg, #5865d3, #4448b5);
+  color: white;
+}
+
+.portal-hero-masthead {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: .4rem;
+}
+
+.portal-hero:has(.portal-hero-masthead) h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.portal-hero:has(.portal-hero-masthead) .portal-hero-game-logo {
+  inset-block-start: clamp(2rem, 11vw, 13rem);
+  inset-inline-end: 5%;
+  width: 12%;
+  height: 2rem;
+  z-index: 1;
+}
+
+.portal-hero:has(.portal-hero-masthead) .portal-hero-game-logo img {
+  opacity: 0;
+}
+.portal-hero {
+  grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+  align-items: center;
+  align-content: start;
+  gap: .75rem 1rem;
+  padding: 0 0 1rem;
+  background: #120d1b;
+  border-color: #98734f;
+}
+
+.portal-hero-masthead { grid-column: 1 / -1; border-radius: 0; }
+
+.portal-hero-copy {
+  container-type: inline-size;
+  justify-self: stretch;
+  max-width: none;
+  padding-inline-start: clamp(1rem, 3vw, 2.4rem);
+  text-align: start;
+  min-width: 0;
+}
+
+.portal-hero .portal-actions { justify-content: flex-start; margin-top: .75rem; }
+.portal-hero-welcome {
+  font-size: clamp(1rem, 5cqi, 2rem);
+  overflow-wrap: anywhere;
+}
+.portal-hero-intro { font-size: clamp(.85rem, 1.15vw, 1rem); }
+
+.portal-hero .portal-player {
+  width: auto;
+  margin-inline: 0 clamp(1rem, 2vw, 1.6rem);
+  justify-self: stretch;
+}
+
+.portal-hero .portal-player .portal-player-controls:not([hidden]) {
+  padding: .8rem 1rem;
+  background: linear-gradient(145deg, #21122d, #100b18 62%);
+  border-color: #d3aa69;
+  border-radius: .8rem;
+}
+
+.portal-hero .portal-player [data-player-play] {
+  background: linear-gradient(#bc69f8, #7922ba);
+  color: #fff;
+  border-color: #d493ff;
+}
+
+.portal-hero .portal-rules-link {
+  position: static;
+  grid-column: 1 / -1;
+  width: auto;
+  aspect-ratio: auto;
+  display: inline-flex;
+  align-items: center;
+  margin-inline: clamp(1rem, 3vw, 2.4rem);
+  gap: .5rem;
+}
+
+.portal-hero .portal-rules-icon { font-size: 1.1rem; }
+.portal-home-panels .portal-layout,
+.portal-home-panels .portal-lane { gap: .75rem; }
+
+.portal-home-panels .portal-block {
+  padding: clamp(.7rem, 1.3vw, 1.05rem);
+  color: #faf6ff;
+  background: linear-gradient(150deg, #281738, #171020 40%, #120d19);
+  border: 1px solid #6c4a6b;
+  border-bottom-color: #947053;
+  border-radius: .85rem;
+  box-shadow: inset 0 1px 0 #c281eb2b, 0 4px 12px #08040c66;
+  overflow-wrap: anywhere;
+}
+
+.portal-home-panels .portal-block h2 {
+  margin: 0 0 .65rem;
+  display: flex;
+  align-items: baseline;
+  gap: .55rem;
+  color: #fff8f8;
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
+  line-height: 1.2;
+}
+
+.portal-home-panels h2::before { content: var(--portal-icon); color: #ffda95; flex: none; }
+[data-portal-block="presentation"] { --portal-icon: "✧"; }
+[data-portal-block="actualites"] { --portal-icon: "▤"; }
+[data-portal-block="official"] { --portal-icon: "✦"; }
+[data-portal-block="events"] { --portal-icon: "▦"; }
+[data-portal-block="signups"] { --portal-icon: "✓"; }
+[data-portal-block="recrutement"] { --portal-icon: "♟"; }
+[data-portal-block="stats"] { --portal-icon: "▥"; }
+[data-portal-block="discord"] { --portal-icon: "☁"; }
+
+.portal-home-panels .portal-block .btn {
+  background: linear-gradient(#60288a, #432053);
+  border: 1px solid #a965bf;
+  box-shadow: inset 0 0 .45rem #bd71ef4d;
+  color: #fff;
+  padding: .35rem .7rem;
+}
+
+.portal-home-panels .portal-events { gap: .35rem; margin-block: .4rem; }
+.portal-home-panels .portal-event-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "type type" "title title" "date status";
+  gap: .15rem .5rem;
+  min-height: 4.25rem;
+  padding: .4rem .55rem .4rem 26%;
+  background: #191221;
+  border-color: #594461;
+}
+.portal-home-panels .portal-event-row::before {
+  background: linear-gradient(90deg, transparent, #191221 89%);
+}
+.portal-home-panels .portal-event-art { width: 24%; height: 100%; }
+.portal-home-panels .portal-event-type { color: #e7baed; }
+.portal-home-panels .portal-event-status { background: #342042; border-color: #644878; }
+
+@media (min-width: 851px) {
+  .portal-home-panels .portal-layout-3 { grid-template-columns: minmax(0, 30fr) minmax(0, 41fr) minmax(0, 26fr); }
+}
+
+@media (max-width: 700px) {
+  .portal-hero { grid-template-columns: minmax(0, 1fr); }
+  .portal-hero-copy { padding-inline: 1rem; }
+  .portal-hero .portal-player { margin-inline: 1rem; }
+}
+.portal-hero .portal-player .portal-player-controls:not([hidden]) {
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, .8fr) auto;
+  grid-template-areas: "title title title wave wave" "play jump timeline timeline sound";
+  column-gap: clamp(.3rem, 1vw, .8rem);
+  row-gap: .3rem;
+}
+.portal-hero .portal-player-title {
+  grid-area: title;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+  font-family: inherit;
+  color: #faf6ff;
+}
+.portal-hero .portal-player-wave {
+  grid-area: wave;
+  height: 1.65rem;
+  filter: drop-shadow(0 0 .45rem #bd54f4aa);
+}
+.portal-hero .portal-player [data-player-play] { grid-area: play; }
+.portal-hero .portal-player-jump {
+  grid-area: jump;
+  display: flex;
+  gap: .3rem;
+}
+.portal-player-jump button {
+  padding: .2rem;
+  border: 0;
+  background: transparent;
+  color: #f0d9fa;
+  cursor: pointer;
+}
+.portal-player-jump button:disabled { opacity: .5; cursor: default; }
+.portal-hero .portal-player [data-player-seek] {
+  grid-area: timeline;
+  align-self: end;
+  margin-bottom: .15rem;
+}
+.portal-hero .portal-player [data-player-time] {
+  grid-area: timeline;
+  justify-self: start;
+  align-self: start;
+  color: #eee0f3;
+}
+.portal-hero .portal-player-sound { grid-area: sound; }
+.portal-hero .portal-player input { accent-color: #c367ef; }
+@media (max-width: 470px) {
+  .portal-hero .portal-player .portal-player-controls:not([hidden]) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "title title title" "wave wave wave" "play timeline timeline" "jump sound sound";
+  }
+}
+.wrap.portal-main { padding-top: clamp(.55rem, 1.15vw, 1rem); }
+.portal-hero {
+  min-height: 0;
+  align-items: end;
+  gap: .45rem .8rem;
+  padding-bottom: .65rem;
+}
+.portal-hero:not(:has(.portal-hero-masthead)) { padding-top: .65rem; }
+.portal-hero-masthead { width: 100%; height: auto; }
+.portal-hero-copy { padding-top: .15rem; }
+.portal-hero h1 { font-size: clamp(1.6rem, 4vw, 2.8rem); }
+.portal-hero-welcome { margin-top: .3rem; }
+.portal-hero .portal-player { align-self: end; }
+.portal-hero:not(:has(.portal-hero-masthead)) .portal-hero-game-logo { display: none; }
+.portal-hero .portal-player .portal-player-controls:not([hidden]) { padding-block: .55rem; }
+.portal-home-panels .portal-layout { margin-top: .75rem; }
+.portal-hero .portal-hero-game-logo,
+.portal-hero:has(.portal-hero-masthead) .portal-hero-game-logo,
+.portal-hero:not(:has(.portal-hero-masthead)) .portal-hero-game-logo {
+  display: block;
+  inset-block-start: .55rem;
+  inset-inline-end: 1rem;
+  width: auto;
+  height: auto;
+  z-index: 1;
+}
+.portal-hero:has(.portal-hero-masthead) .portal-hero-game-logo img { opacity: 1; }
+.portal-hero .portal-hero-game-logo img { width: clamp(2.8rem, 5vw, 4.5rem); }
+.portal-hero:not(:has(.portal-hero-masthead)) h1 { text-align: center; }
+.portal-hero:has(.portal-hero-masthead) {
+  grid-template-areas: "banner banner";
+  padding: 0;
+}
+.portal-hero-masthead {
+  grid-area: banner;
+  align-self: start;
+  z-index: -2;
+}
+.portal-hero:has(.portal-hero-masthead)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #100a18ed, #100a1890 42%, transparent 76%);
+}
+.portal-hero:has(.portal-hero-masthead) .portal-hero-copy {
+  grid-area: banner;
+  z-index: 1;
+  justify-self: start;
+  align-self: end;
+  width: 44%;
+  padding: .8rem 1rem .65rem clamp(1rem, 3vw, 2.4rem);
+}
+.portal-hero:has(.portal-hero-masthead) .portal-hero-side {
+  grid-area: banner;
+  justify-self: end;
+  width: min(52%, 34rem);
+  margin: 0 clamp(1rem, 2vw, 1.6rem) .65rem 0;
+}
+.portal-hero-side {
+  display: grid;
+  align-self: end;
+  gap: .55rem;
+  min-width: 0;
+  margin-inline: 1rem;
+}
+
+.portal-hero .portal-hero-side .portal-player {
+  width: 100%;
+  margin: 0;
+}
+
+.portal-hero .portal-rules-link {
+  justify-self: end;
+  margin: 0;
+  padding: .3rem .6rem;
+}
+@media (max-width: 700px) {
+  .portal-hero:has(.portal-hero-masthead) {
+    grid-template-areas: "art" "copy" "player";
+  }
+  .portal-hero-masthead { grid-area: art / art / player / player; }
+  .portal-hero:has(.portal-hero-masthead) .portal-hero-copy {
+    grid-area: copy;
+    width: 100%;
+    padding: .35rem 1rem 0;
+  }
+  .portal-hero:has(.portal-hero-masthead) .portal-hero-side {
+    grid-area: player;
+    width: auto;
+    justify-self: stretch;
+    margin: 0 1rem .65rem;
+  }
+  .portal-hero:has(.portal-hero-masthead)::before {
+    background: linear-gradient(0deg, #100a18 45%, transparent 100%);
+  }
+}
+.portal-hero:has(.portal-hero-masthead) .portal-hero-masthead {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  object-fit: contain;
+}
+@media (min-width: 701px) {
+  .portal-hero:has(.portal-hero-masthead) .portal-hero-masthead {
+    max-height: 27vw;
+    object-fit: cover;
+    object-position: center 40%;
+  }
+}
+.portal-event-filters:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-bottom: .6rem;
+}
+.portal-event-filters button {
+  padding: .25rem .65rem;
+  border: 1px solid #554064;
+  border-radius: .4rem;
+  background: #21162e;
+  color: #faf4ff;
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+.portal-event-filters button[aria-pressed="true"] {
+  border-color: #ba76e4;
+  border-radius: .7rem;
+  background: linear-gradient(#7635a6, #55287a);
+}
+.portal-event-filters button:focus-visible { outline: 2px solid #e6c1fc; outline-offset: 2px; }
+.portal-events-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: .6rem;
+  row-gap: .35rem;
+  margin-bottom: .55rem;
+}
+.portal-home-panels .portal-events-heading h2,
+.portal-events-heading .portal-event-filters { margin: 0; }
+
+.portal-home-panels [data-portal-event-list] .portal-event-row {
+  grid-template-areas: "title type" "date status";
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-content: center;
+  gap: .3rem .6rem;
+  min-height: 4.65rem;
+  padding-inline-start: .65rem;
+}
+.portal-home-panels [data-portal-event-list] .portal-event-row:has(.portal-event-art) {
+  padding-inline-start: calc(24% + .55rem);
+}
+.portal-home-panels [data-portal-event-list] .portal-event-art { object-fit: cover; }
+.portal-home-panels [data-portal-event-list] .portal-event-row::before { content: none; }
+.portal-home-panels [data-portal-event-list] .portal-event-type { justify-self: end; text-align: end; }
+.portal-home-panels [data-portal-event-list] .portal-event-title { line-height: 1.25; }
+.portal-home-panels [data-portal-event-list] .portal-event-date { font-size: .82rem; }
+.portal-home-panels [data-portal-event-list] .portal-event-status { text-align: center; }
+
+@media (max-width: 470px) {
+  .portal-home-panels [data-portal-event-list] .portal-event-row {
+    grid-template-areas: "title title" "date date" "type status";
+  }
+  .portal-home-panels [data-portal-event-list] .portal-event-type { justify-self: start; text-align: start; }
+}
+
+
+.portal-hero-emblem {
+  position: absolute;
+  inset-block-start: 5%;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  inline-size: clamp(4rem, 19vw, 14rem);
+  block-size: 55%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.portal-hero:not(:has(.portal-hero-masthead)) .portal-hero-emblem {
+  position: static;
+  transform: none;
+  justify-self: center;
+  grid-column: 1 / -1;
+  block-size: auto;
+  max-block-size: 8rem;
+}
+
+
+.portal-hero-invitation {
+  display: block;
+  margin-block-start: .65rem;
+  color: var(--gold);
+  font-size: 1.06em;
+  font-weight: 700;
+}
+
+
+.portal-legion-news {
+  display: grid;
+  gap: .55rem;
+  margin-block-start: .7rem;
+}
+
+.portal-legion-news a.portal-legion-announcement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: .75rem;
+  border-top: 0;
+  color: var(--gold);
+}
+
+.portal-announcement-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+
+.portal-news-widget-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .75rem;
+}
+
+.portal-news-widget-heading a {
+  color: var(--gold);
+  font-size: .85rem;
+  white-space: nowrap;
+}
+
+@media (701px <= width <= 1100px) {
+  .portal-hero:has(.portal-hero-masthead) .portal-hero-emblem {
+    inline-size: min(11%, 14rem);
+  }
+}
+@media (max-width: 700px) {
+  .portal-hero:has(.portal-hero-masthead):has(.portal-hero-emblem) {
+    grid-template-rows: clamp(4.5rem, 17vw, 7rem) auto auto;
+  }
+  .portal-hero:has(.portal-hero-masthead) .portal-hero-emblem {
+    grid-area: art;
+    inset-block-start: .25rem;
+    block-size: calc(100% - .5rem);
+    inline-size: min(25%, 8rem);
+  }
+}

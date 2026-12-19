@@ -13,7 +13,7 @@ function privacy_duration(int $days): string
 
 ['controller' => $controller, 'email' => $email] = privacy_contact();
 $legion = (string) (cfg('aion_legion') ?: 'Legacy');
-$server = (string) cfg('aion_server_name');
+$server = (string) aion_settings()['server_name'];
 $purgeDays = (int) (cfg('inactive_purge_days') ?? 0);
 $backupHours = (int) cfg('backup_every_hours');
 $backupDays = (int) round(max(1, (int) cfg('backup_keep')) * $backupHours / 24);

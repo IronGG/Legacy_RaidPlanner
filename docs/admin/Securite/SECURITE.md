@@ -9,7 +9,7 @@ Le cron conserve la compatibilité avec ?key= ; préférer X-Cron-Key si le plan
 Tester les URL /data/guildraid.sqlite, /config.php, /src/auth.php, /.git/config, /.user.ini : aucune donnée ne doit être accessible. Tester aussi les icônes personnalisées et les avatars.
 Vérifier connexion, déconnexion, salles, Wars, polling et sauvegardes. Tester une restauration sur une instance isolée, avec la base et le pepper correspondant, jamais sur la base active. Vérifier les journaux sans exposer de secrets.
 
-Les contrôles de production, la restauration réelle, l'audit API/téléversements complet et Discord restent à valider séparément. La roadmap n'est pas modifiée avant validation.
+Les contrôles de production, la restauration réelle, l'audit API/téléversements complet et Discord restent à valider séparément.
 
 ## Identifiants Discord
 

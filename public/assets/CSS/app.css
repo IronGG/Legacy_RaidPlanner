@@ -45,3 +45,48 @@
 .site-footer a{color:var(--text-muted,#b4a8cc);text-decoration:none}
 .site-footer a:hover,.site-footer a:focus-visible{color:var(--gold,#e6be6a);text-decoration:underline}
 .site-footer a[aria-current=page]{color:var(--gold,#e6be6a)}
+
+
+:root {
+  --violet-gold-border: linear-gradient(125deg, #8065a2, #c0a266 48%, #eccd86 67%, #79618f);
+}
+
+@supports (mask-composite: exclude) {
+  :where(.site-panel-theme main) :where(
+    .card, .panel, .portal-block, .portal-hero, .portal-rules-hero,
+    .member-card, .member-view-form, .member-raid-banner,
+    .roster-card, .bot-war-card, .legion-dashboard-panel, .legion-filters,
+    .daeva-hero, .registration-panel, .privacy-summary,
+    .hero-banner-card, .war-index-hero, .war-index-card, .war-summary,
+    .transfer-review-card, .portal-launcher-link, .portal-layout-editor,
+    .rooms-hero, .rooms-index-filters, .rooms-stat, .rooms-empty
+  ):not(:where(.room-card, .room-card *, .past-list, .past-list *, .raid-room, .raid-room *)) {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: var(--violet-gold-border);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+  }
+}
+
+dialog:is(.portal-edit-dialog, .account-dialog, .roster-dialog) {
+  color: var(--text-main);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(145deg, #21172e, var(--bg-card-strong) 72%) padding-box,
+    var(--violet-gold-border) border-box;
+  box-shadow: 0 1rem 5rem #0009;
+}
+
+dialog:is(.portal-edit-dialog, .account-dialog, .roster-dialog)::backdrop {
+  background: #100d18bf;
+}

@@ -1,6 +1,6 @@
 # Configuration sécurisée des identifiants Discord
 
-Dans Administration → Bot Discord → Configuration, renseigner l’Application ID et la clé publique du portail Discord. Saisir le nouveau token uniquement pour une première installation ou un remplacement. Confirmer avec le mot de passe du chef de Légion. Enregistrer puis tester la connexion Discord. Un token ancien est chiffré lors de cet enregistrement, même si le champ token reste vide. La commande CLI `php bin/discord.php setup` utilise également le chiffrement.
+Dans Administration → Bot Discord → Configuration, renseigner l’Application ID et la clé publique du portail Discord. Saisir le nouveau token uniquement pour une première installation ou un remplacement. Confirmer avec le mot de passe de l’administrateur. Enregistrer puis tester la connexion Discord. Un token ancien est chiffré lors de cet enregistrement, même si le champ token reste vide. La commande CLI `php bin/discord.php setup` utilise également le chiffrement.
 
 Le fichier privé `data/discord.php` contient le token chiffré et la clé cron existante. `data/discord.key` contient la clé de chiffrement propre à l’installation. Sauvegarder ces fichiers de façon sécurisée, idéalement séparément, hors du dossier public. Ne jamais les inclure dans les correctifs ou partager les sauvegardes avec les membres. La perte de la clé empêche le déchiffrement. Le chiffrement ne protège pas contre une compromission complète du serveur. Les anciens backups peuvent encore contenir le token en clair.
 

@@ -1,0 +1,62 @@
+.portal-layout-1 { --portal-columns: 1; }
+.portal-layout-2 { --portal-columns: 2; }
+.portal-layout-3 { --portal-columns: 3; }
+.portal-col-1 { --portal-column: 1; }
+.portal-col-2 { --portal-column: 2; }
+.portal-col-3 { --portal-column: 3; }
+.portal-row-1 { --portal-row: 1; }
+.portal-row-2 { --portal-row: 2; }
+.portal-row-3 { --portal-row: 3; }
+.portal-row-4 { --portal-row: 4; }
+.portal-row-5 { --portal-row: 5; }
+.portal-row-6 { --portal-row: 6; }
+.portal-row-7 { --portal-row: 7; }
+.portal-row-8 { --portal-row: 8; }
+.portal-row-9 { --portal-row: 9; }
+.portal-row-10 { --portal-row: 10; }
+.portal-row-11 { --portal-row: 11; }
+.portal-row-12 { --portal-row: 12; }
+.portal-row-13 { --portal-row: 13; }
+.portal-row-14 { --portal-row: 14; }
+.portal-row-15 { --portal-row: 15; }
+.portal-row-16 { --portal-row: 16; }
+.portal-width-1 { --portal-width: 1; }
+.portal-width-2 { --portal-width: 2; }
+.portal-width-3 { --portal-width: 3; }
+.portal-height-2 { --portal-height: 2; }
+
+.portal-placement-grid,
+.portal-layout,
+.portal-lane {
+  display: grid;
+  grid-template-columns: repeat(var(--portal-columns), minmax(0, 1fr));
+}
+
+.portal-placement-grid > *,
+.portal-cell {
+  min-width: 0;
+  grid-column: var(--portal-column) / span var(--portal-width, 1);
+  grid-row: var(--portal-row) / span var(--portal-height, 1);
+}
+
+.portal-lane {
+  min-width: 0;
+  grid-column: var(--portal-column) / span var(--portal-width, 1);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.portal-lane:not(:has(.portal-cell)) {
+  display: none;
+}
+
+@media (max-width: 850px) {
+  .portal-layout,
+  .portal-lane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-cell,
+  .portal-lane {
+    grid-area: auto;
+  }
+}

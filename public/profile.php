@@ -34,7 +34,6 @@ if (is_post() && $readOnly) {
     redirect($selfUrl);
 }
 
-
 if (is_post() && in_array($_POST['form'] ?? '', ['avatar_upload','avatar_remove'], true)) {
     if (!$self) { http_response_code(403); exit; }
     try {
@@ -44,16 +43,6 @@ if (is_post() && in_array($_POST['form'] ?? '', ['avatar_upload','avatar_remove'
     redirect($selfUrl);
 }
 
-if (is_post() && ($_POST['form'] ?? '') === 'hero_role') {
-    $cid=(int)($_POST['character_id']??0);
-    $target=$cid===-1?$m:q('SELECT * FROM member_characters WHERE id=? AND member_id=?',[$cid,$id])->fetch();
-    if (!$target || $cid===0) { flash('error','Personnage introuvable.'); redirect($selfUrl); }
-    $role=in_choice('character_role',opts('role',$target['role']));
-    if ($role === null) { flash('error','Rôle invalide.'); redirect($selfUrl); }
-    if ($cid===-1) q('UPDATE members SET role=?,verifie=?,updated_at=? WHERE id=?',[$role,$isOfficer?$m['verifie']:0,time(),$id]);
-    else q('UPDATE member_characters SET role=? WHERE id=? AND member_id=?',[$role,$cid,$id]);
-    flash('ok','Rôle enregistré.'); redirect($selfUrl);
-}
 require __DIR__.'/../src/raid_progress.php';
 $maxExtras = 4;
 // Recherche et liaison des personnages secondaires.
@@ -89,16 +78,18 @@ if (is_post() && in_array($_POST['form'] ?? '', ['alt_search','alt_link','alt_re
                 if ($key === ($other['aion_char_id'] ?? '') || aion_fold($info['name']) === aion_fold($other['name'])) throw new AionError('Ce personnage existe déjà.');
             }
             if ($key === (($main ? $m : $old)['aion_char_id'] ?? null)) { foreach (['gs'=>'gs','cp'=>'cp','avatar'=>'aion_avatar'] as $k=>$col) $info[$k] ??= ($main ? $m : $old)[$col] ?? null; }
-            $class = in_array($info['class'],opts('classe',null,true),true) ? $info['class'] : ($old['classe'] ?? 'Autre');
-            $v = [$info['name'],$class,$info['gs'],$info['cp'],$key,$info['avatar'],$info['level'],$info['legion'],time()];
+            $previous = $main ? $m : $old;
+            $class = aion_valid_class($info['class']) ? aion_remember_class($info['class']) : ($previous['classe'] ?? 'Autre');
+            $role = aion_class_role($class);
+            $v = [$info['name'],$class,$role,$info['gs'],$info['cp'],$key,$info['avatar'],$info['level'],$info['legion'],time()];
             if ($main) {
                 $perso = mb_strtolower($info['name']) === mb_strtolower($m['pseudo']) ? null : $info['name'];
                 $changed = $key !== ($m['aion_char_id'] ?? '');
-                q("UPDATE members SET perso=?,classe=?,gs=?,cp=?,aion_char_id=?,aion_avatar=?,aion_level=?,aion_legion=?,synced_at=?,sync_tried_at=?,sync_status='ok',sync_message=NULL,character_removed=0,verifie=?,updated_at=? WHERE id=?", [$perso,$class,$info['gs'],$info['cp'],$key,$info['avatar'],$info['level'],$info['legion'],time(),time(),$changed ? 0 : $m['verifie'],time(),$id]);
-            } elseif ($cid) q('UPDATE member_characters SET name=?,classe=?,gs=?,cp=?,aion_char_id=?,aion_avatar=?,aion_level=?,aion_legion=?,synced_at=? WHERE id=? AND member_id=?',[...$v,$cid,$id]);
+                q("UPDATE members SET perso=?,classe=?,role=?,gs=?,cp=?,aion_char_id=?,aion_avatar=?,aion_level=?,aion_legion=?,synced_at=?,sync_tried_at=?,sync_status='ok',sync_message=NULL,character_removed=0,verifie=?,updated_at=? WHERE id=?", [$perso,...array_slice($v, 1),time(),$changed ? 0 : $m['verifie'],time(),$id]);
+            } elseif ($cid) q('UPDATE member_characters SET name=?,classe=?,role=?,gs=?,cp=?,aion_char_id=?,aion_avatar=?,aion_level=?,aion_legion=?,synced_at=? WHERE id=? AND member_id=?',[...$v,$cid,$id]);
             else {
                 // Insertion conditionnelle atomique pour respecter la limite même en cas de requêtes simultanées.
-                $insert = q('INSERT INTO member_characters(name,classe,gs,cp,aion_char_id,aion_avatar,aion_level,aion_legion,synced_at,member_id) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM member_characters WHERE member_id=?) < ?',[...$v,$id,$id,$maxExtras]);
+                $insert = q('INSERT INTO member_characters(name,classe,role,gs,cp,aion_char_id,aion_avatar,aion_level,aion_legion,synced_at,member_id) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM member_characters WHERE member_id=?) < ?',[...$v,$id,$id,$maxExtras]);
                 if ($insert->rowCount() !== 1) {
                     unset($_SESSION['alt_search'][$id]);
                     throw new AionError('Limite de 4 personnages secondaires atteinte.');
@@ -111,7 +102,7 @@ if (is_post() && in_array($_POST['form'] ?? '', ['alt_search','alt_link','alt_re
     redirect($selfUrl);
 }
 
-if (is_post() && in_array($_POST['form'] ?? '', ['character_save','character_delete','character_remove_main'], true)) {
+if (is_post() && in_array($_POST['form'] ?? '', ['character_delete','character_remove_main'], true)) {
     $action = $_POST['form'];
     $cid = (int) ($_POST['character_id'] ?? 0);
     if (in_array($action,['character_remove_main','character_delete'],true)) {
@@ -124,11 +115,6 @@ if (is_post() && in_array($_POST['form'] ?? '', ['character_save','character_del
     } elseif ($action === 'character_delete') {
         if ($cid <= 0 || !q('SELECT 1 FROM member_characters WHERE id=? AND member_id=?', [$cid,$id])->fetchColumn()) { flash('error','Personnage introuvable.'); redirect($selfUrl); }
         q('DELETE FROM member_characters WHERE id=? AND member_id=?', [$cid,$id]);
-    } else {
-        $existing = $cid ? q('SELECT * FROM member_characters WHERE id=? AND member_id=?',[$cid,$id])->fetch() : null;
-        if ($cid && !$existing) { flash('error','Personnage introuvable.'); redirect($selfUrl); }
-        if (!$existing) { flash('error','Utilise la recherche AION 2.'); redirect($selfUrl); }
-        q('UPDATE member_characters SET role=? WHERE id=? AND member_id=?',[in_choice('character_role',opts('role',$existing['role'])),$cid,$id]);
     }
     if(in_array($action,['character_remove_main','character_delete'],true)) {
         q('DELETE FROM raid_difficulty_clears WHERE member_id=? AND character_id=?',[$id,$ref]);

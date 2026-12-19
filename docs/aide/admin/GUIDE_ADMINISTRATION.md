@@ -1,5 +1,22 @@
 # Administration du RaidPlanner
 
+## Fonctionnalités
+
+Dans **Administration → Configurer le site → Fonctionnalités**, les admins peuvent activer le **Portail d’accueil**, les **Annonces de la Légion**, **Mon stuff**, le **Journal du Daeva** et le **Bot Discord**. Clique sur **Enregistrer** sous le réglage modifié.
+
+Sur une installation neuve, ces fonctions démarrent désactivées. Lors de la première mise à jour qui introduit ces interrupteurs, Legacy reprend les fonctions déjà utilisées d’après les contenus publiés et les réglages existants. Une fonction sans état ni activité enregistrés démarre désactivée. Les choix déjà enregistrés restent en vigueur après une mise à jour, un redémarrage ou une actualisation des données.
+
+Avec le portail désactivé, les membres arrivent sur les salles et les visiteurs sur la connexion. Les officiers gardent l’aperçu du portail. Désactiver les annonces masque leur page et suspend leur relais Discord. Désactiver **Mon stuff** ferme la page et son actualisation sur le site. Les annonces, les médias et les fiches d’équipement enregistrés restent disponibles après réactivation.
+
+## Journal du Daeva
+
+Active le **Journal du Daeva** dans Fonctionnalités. L’onglet apparaît dans **Activités → Mon espace Daeva** et la bibliothèque de tutoriels est accessible depuis le centre d’aide. La progression et les confirmations sont enregistrées par compte dans SQLite. Le module démarre désactivé sur une installation neuve ou à sa première introduction. Dans **Administration → Configurer les activités → Journal du Daeva**, les officiers peuvent modifier les titres et les textes, choisir les illustrations, réordonner les missions non prioritaires et sélectionner ou ajouter une vidéo WebM/MP4 (24 Mio maximum). L’inscription et la liaison Discord restent prioritaires. Désactiver une mission la retire du parcours obligatoire tout en laissant son tutoriel accessible dans l’aide. Les tutoriels complémentaires peuvent être masqués séparément. Les vidéos sont stockées dans `public/assets/journal/`. Les illustrations et les miniatures du journal utilisent le dossier commun `public/assets/Background/`; les images identiques sont partagées. Les vidéos d’origine restent disponibles, et les ressources peuvent être consultées dans Fichiers stockés. Le désactiver masque le journal et conserve les progrès déjà enregistrés. Les missions qui nécessitent Mon stuff ou un règlement publié sont proposées lorsque ces fonctions sont disponibles.
+
+Le catalogue fourni comprend 18 tutoriels vidéo. Les tutoriels complémentaires de la checklist, de la progression raid,
+des archives, des signalements et des commandes Discord restent consultables après le parcours. Pour accueillir les
+nouveaux arrivants sur Discord, partage le lien public du tutoriel Les premiers pas en Atréia (chemin
+/journal_aide.php?tutorial=creation-compte) lorsque le journal est activé.
+
 ## Importer le recensement de l'Excel
 
 `seed/membres.json` (hors git) contient les membres de l'Excel. Il est importé tout seul à la création de la base.
@@ -60,6 +77,23 @@ shot caller et « clear cette semaine » sont des choix du joueur, dans « Ce qu
   objectifs, niveaux de connaissance. Ajouter, renommer (les profils et salles suivent), réordonner, masquer, supprimer
   (si inutilisée). Les icônes de classe fournies sont génériques : envoie tes propres images (PNG, JPG, WebP, GIF) depuis cette page.
 - `public/assets/app.css` : couleurs générales (variables en haut du fichier).
+
+## Actualisation de Mon stuff
+
+Ouvre **Administration → API AION 2 → Délais d’actualisation de l’équipement**. Les deux valeurs sont exprimées en secondes. Le réglage **Par personnage** est de **300 s** par défaut et peut aller jusqu’à **3 600 s**. Le réglage **Par compte** est de **30 s** par défaut et peut aller jusqu’à **600 s**. Enregistre les délais pour les prochaines demandes.
+
+![Les réglages administrateur du délai par personnage et du délai commun à tous les personnages du compte.](assets/docs/daeva-stuff-delais.png)
+
+PHP applique les deux délais et empêche les actualisations simultanées d’un même personnage. Les délais et les fiches sont stockés dans SQLite. Ils restent applicables après un rechargement, une reconnexion ou un changement de personnage. La consultation de la fiche et les changements d’onglet utilisent les données enregistrées. Les visites seules ne déclenchent pas de récupération AION 2.
+
+| Route AION 2 | Données récupérées |
+|---|---|
+| Adresse des fiches configurée, par défaut `/api/character/info` | Caractéristiques du personnage, titres et liste des tableaux Daevanion |
+| `/api/character/equipment` | Équipement, Arcanas, compétences, apparences, ailes et familier |
+| `/api/character/equipment/item` | Fiche de l’objet équipé, améliorations, sertissages et bonus |
+| `/api/character/daevanion/detail` | Nœuds et bonus du tableau sélectionné pendant la récupération |
+
+Une actualisation manuelle charge d’abord les données générales, puis récupère les fiches détaillées par étapes. Chaque requête est limitée au délai configuré pour une fiche, plafonné à **6 secondes** dans Mon stuff. La pause configurée entre les appels AION 2 est appliquée pendant la récupération. En cas de panne ou de réponse **HTTP 429**, la récupération s’interrompt et les dernières données valides restent consultables. Un résultat partiel ne remplace pas la date de la dernière actualisation réussie.
 
 ## Données personnelles et git
 

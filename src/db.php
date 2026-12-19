@@ -21,7 +21,7 @@ function db(): PDO
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
     $pdo->exec('PRAGMA foreign_keys = ON');
-    $pdo->exec('PRAGMA busy_timeout = 5000');
+    $pdo->exec(defined('DISCORD_INTERACTION_REQUEST') ? 'PRAGMA busy_timeout = 350' : 'PRAGMA busy_timeout = 5000');
     migrate($pdo);
     return $pdo;
 }
@@ -478,15 +478,6 @@ function migrate(PDO $pdo): void
         } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     }
 
-    if ($version < 28) {
-        $pdo->beginTransaction();
-        try {
-            $pdo->exec('CREATE TABLE roadmap_state (id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1)');
-            $pdo->exec('PRAGMA user_version = 28');
-            $pdo->commit();
-        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
-    }
-
     if ($version < 29) {
         $pdo->beginTransaction();
         try {
@@ -686,13 +677,61 @@ SQL);
                     $pdo->exec("INSERT INTO bot_log(at,action,war_id,result,actor) SELECT at,action,war_id,result,actor FROM siel_log ORDER BY id");
                     $pdo->exec('DROP TABLE siel_log');
                 }
-                $pdo->exec("UPDATE roadmap_state SET content=replace(content,'siel_modules_initialized','bot_modules_initialized') WHERE instr(content,'siel_modules_initialized')>0");
                 $pdo->exec('PRAGMA user_version = 40');
             }
             $pdo->exec('COMMIT');
         } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
     }
 
+    if ($version < 41 || !$pdo->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'portal_blocks'")->fetchColumn()) {
+        require_once __DIR__ . '/portal_migration.php';
+        migrate_portal($pdo);
+    }
+    if ($version < 44 || !$pdo->query("SELECT 1 FROM sqlite_master WHERE name='portal_media' AND instr(sql, '''emblem''') > 0")->fetchColumn()) {
+        require_once __DIR__ . '/portal_migration.php';
+        migrate_portal_media($pdo);
+    }
+
+    if ($version < 45) {
+        require_once __DIR__ . '/discord_portal_migration.php';
+        migrate_discord_portal($pdo);
+    }
+    if ($version < 46) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 46) {
+                $pdo->exec('ALTER TABLE rooms ADD COLUMN min_cp INTEGER CHECK (min_cp >= 0)');
+                $pdo->exec('PRAGMA user_version = 46');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+
+    if ($version < 47) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 47) {
+                migrate_site_features($pdo, $version > 0);
+                $pdo->exec('PRAGMA user_version = 47');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
+    if ($version < 48) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 48) {
+                $pdo->exec("CREATE TABLE IF NOT EXISTS daeva_journal_progress (
+                    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+                    mission TEXT NOT NULL, completed_at INTEGER NOT NULL,
+                    PRIMARY KEY (member_id, mission)
+                )");
+                $pdo->exec("INSERT OR IGNORE INTO kv (key,value) VALUES ('site_feature_journal','0')");
+                $pdo->exec('PRAGMA user_version = 48');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
 }
 
 /** Remplit les listes avec les valeurs de l'Excel, plus toute valeur déjà utilisée en base. */
@@ -702,7 +741,7 @@ function seed_options(PDO $pdo): void
     foreach (DEFAULT_OPTIONS as $list => $values) {
         $pos = 0;
         foreach ($values as $v) {
-            $st->execute([$list, $v, $pos++, $list === 'classe' ? (DEFAULT_CLASS_ICONS[$v] ?? FALLBACK_ICON) : null,
+            $st->execute([$list, $v, $pos++, null,
                 $list === 'role' ? (DEFAULT_ROLE_COLORS[$v] ?? null) : null,
                 ($list === 'role' && in_array($v, DEFAULT_REQUIRED_ROLES, true)) ? 1 : 0, time()]);
         }
@@ -710,7 +749,7 @@ function seed_options(PDO $pdo): void
             // Table créée par une migration plus récente : rien à reprendre pour l'instant
             if (!$pdo->query('SELECT 1 FROM sqlite_master WHERE type = \'table\' AND name = ' . $pdo->quote($table))->fetchColumn()) continue;
             foreach ($pdo->query("SELECT DISTINCT $col FROM $table WHERE $col IS NOT NULL AND $col <> ''")->fetchAll(PDO::FETCH_COLUMN) as $v) {
-                $st->execute([$list, $v, $pos++, $list === 'classe' ? FALLBACK_ICON : null, null, 0, time()]);
+                $st->execute([$list, $v, $pos++, null, null, 0, time()]);
             }
         }
     }
@@ -739,6 +778,11 @@ function seed_members(PDO $pdo): void
             (int) ($r['verifie'] ?? 0), $now, $now,
         ]);
     }
+}
+
+function db_is_busy(PDOException $e): bool
+{
+    return in_array((int) ($e->errorInfo[1] ?? 0) & 255, [5, 6], true);
 }
 
 /** Transaction en écriture exclusive (évite qu'une salle dépasse sa capacité lors de joins simultanés). */

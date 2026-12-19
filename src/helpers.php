@@ -2,7 +2,14 @@
 declare(strict_types=1);
 
 /** Erreur à afficher telle quelle à l'utilisateur (message déjà rédigé pour lui). */
-class UserError extends RuntimeException {}
+class UserError extends RuntimeException
+{
+    /** Libellé de diagnostic fixé par le code, indépendant du texte destiné au membre. */
+    public function __construct(string $message = '', int $code = 0, ?Throwable $previous = null, public readonly ?string $diagnosticReason = null)
+    {
+        parent::__construct($message, $code, $previous);
+    }
+}
 
 function cfg(string $key): mixed
 {
@@ -169,11 +176,13 @@ function fmt_left(int $secs): string
     return $h > 0 ? sprintf('%d:%02d:%02d', $h, $m, $s) : sprintf('%d:%02d', $m, $s);
 }
 
-/** Emblème de classe (fichier choisi dans Officiers > Listes). */
+/** Emblème officiel AION 2, avec le symbole du site en secours. */
 function class_icon(?string $classe, int $size = 40, string $cls = ''): string
 {
     $classe = $classe ?: 'Autre';
-    return '<img class="emblem ' . e($cls) . '" src="assets/classes/' . e(class_icon_file($classe)) . '" width="' . $size . '" height="' . $size
+    $official = aion_class_emblem($classe);
+    return '<img class="emblem ' . e($cls) . '" src="' . e($official ?? 'assets/favicon.svg') . '"'
+        . ($official ? ' data-class-emblem' : '') . ' width="' . $size . '" height="' . $size
         . '" alt="' . e($classe) . '" title="' . e($classe) . '">';
 }
 

@@ -4,7 +4,7 @@
  const output=document.getElementById('registration-search-result'), status=document.getElementById('registration-search-status');
  const name=f.elements.alt_name; let busy=false;
  const fold=v=>v.trim().toLocaleLowerCase();
- const sync=()=>{const result=output.querySelector('[data-character]'); create.disabled=busy||!(result && f.elements.pseudo.value.trim().length>=2 && f.elements.password.value.length>=8 && fold(name.value)===fold(result.dataset.character) && f.querySelector('input[name="role"]:checked') && f.checkValidity());};
+ const sync=()=>{const result=output.querySelector('[data-character]'); create.disabled=busy||!(result && f.elements.pseudo.value.trim().length>=2 && f.elements.password.value.length>=8 && fold(name.value)===fold(result.dataset.character) && f.checkValidity());};
  const message=(text,error=false)=>{status.textContent=text;status.hidden=!text;status.classList.toggle('flash-error',error);};
  async function lookup(){
   if(busy)return;

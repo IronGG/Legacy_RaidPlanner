@@ -24,23 +24,26 @@ const DEFAULT_OPTIONS = [
     'objectif'     => ['Clear', 'Progression', 'Apprentissage', 'Flexible'],
     'connaissance' => ['Débutant', 'Intermédiaire', 'Confirmé', 'Référent'],
 ];
-const DEFAULT_CLASS_ICONS = [
-    'Gladiateur' => 'gladiateur.svg', 'Templier' => 'templier.svg', 'Assassin' => 'assassin.svg', 'Rôdeur' => 'rodeur.svg',
-    'Sorcier' => 'sorcier.svg', 'Spiritualiste' => 'spiritualiste.svg', 'Clerc' => 'clerc.svg', 'Aède' => 'aede.svg', 'Autre' => 'autre.svg',
-];
 const DEFAULT_ROLE_COLORS = ['Tank' => '#72a3e8', 'Soin' => '#84d3a3', 'Support' => '#c49ce8', 'DPS' => '#ee8f6d', 'Polyvalent' => '#d2c68b'];
 const DEFAULT_REQUIRED_ROLES = ['Tank', 'Soin'];
-const FALLBACK_ICON = 'autre.svg';
 
 // Ces deux listes restent fixes : la logique de l'app en dépend (« Indisponible » bloque les inscriptions, etc.).
 const INSCRIPTION = ['Confirmé', 'À confirmer', 'Indisponible'];
 const DAYS        = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+function is_undefined_role(?string $value): bool
+{
+    return in_array(mb_strtolower(trim($value ?? '')), ['non défini', 'non defini'], true);
+}
 
 function all_options(bool $refresh = false): array
 {
     if ($refresh || !isset($GLOBALS['__options'])) {
         $GLOBALS['__options'] = array_fill_keys(array_keys(OPTION_LISTS), []);
         foreach (q('SELECT * FROM options ORDER BY list, position, id')->fetchAll() as $o) {
+            if ($o['list'] === 'role' && is_undefined_role($o['value'])) {
+                continue;
+            }
             $GLOBALS['__options'][$o['list']][] = $o;
         }
     }
@@ -59,7 +62,8 @@ function opts(string $list, ?string $keep = null, bool $withInactive = false): a
             $values[] = $o['value'];
         }
     }
-    if ($keep !== null && $keep !== '' && !in_array($keep, $values, true)) {
+    if ($keep !== null && $keep !== '' && !in_array($keep, $values, true)
+        && ($list !== 'role' || !is_undefined_role($keep))) {
         $values[] = $keep;
     }
     return $values;
@@ -71,13 +75,6 @@ function opt_row(string $list, ?string $value): ?array
         if ($o['value'] === $value) return $o;
     }
     return null;
-}
-
-/** Fichier d'emblème d'une classe (dans public/assets/classes/). */
-function class_icon_file(?string $classe): string
-{
-    $icon = opt_row('classe', $classe)['icon'] ?? null;
-    return ($icon && valid_icon_name($icon)) ? $icon : FALLBACK_ICON;
 }
 
 function valid_icon_name(string $icon): bool

@@ -50,8 +50,8 @@ function roster_planning_create(int $rosterId, array $me, array $post): string
         if (!$leaderPlaced) throw new RoomError('Place le personnage désigné comme Raid Leader dans une troupe du roster avant de planifier.');
         $slug = bin2hex(random_bytes(8));
         $now = time();
-        q('INSERT INTO rooms (slug,kind,title,etape,objectif,leader_id,capacity,reserve_capacity,starts_at,join_opened_at,join_until,min_gs,allow_cleared,notes,created_at,raid_id,difficulty_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$slug,'raid',$data['title'],$data['etape'],$data['objectif'],(int)$leader['id'],$capacity,0,$data['starts_at'],$now,$data['starts_at'],null,1,null,$now,$data['raid_id'],$data['difficulty_id']]);
+        q('INSERT INTO rooms (slug,kind,title,etape,objectif,leader_id,capacity,reserve_capacity,starts_at,join_opened_at,join_until,min_cp,allow_cleared,notes,created_at,raid_id,difficulty_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$slug,'raid',$data['title'],$data['etape'],$data['objectif'],(int)$leader['id'],$capacity,0,$data['starts_at'],$now,$data['starts_at'],room_catalog_min_cp($data),1,null,$now,$data['raid_id'],$data['difficulty_id']]);
         $id = (int)$pdo->lastInsertId();
         q('INSERT INTO roster_raids (room_id,roster_id,roster_name,visibility) VALUES (?,?,?,?)', [$id,$rosterId,$roster['name'],'private']);
         $roles = array_column(q('SELECT position,role FROM roster_slots WHERE roster_id=?',[$rosterId])->fetchAll(),'role','position');

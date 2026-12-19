@@ -3,7 +3,7 @@
 ## Préparation
 
 - Préparer une archive de code sans base de test, secrets, fichiers personnels ni métadonnées Git.
-- Vérifier PHP 8.4, PDO SQLite, sqlite3, mbstring, cURL, Sodium, GD et FreeType en CLI et côté web.
+- Vérifier PHP 8.4, PDO SQLite, sqlite3, mbstring, cURL, Sodium, GD/FreeType, ZIP et fileinfo en CLI et côté web. Vérifier également allow_url_fopen pour les flux AION 2.
 - Configurer la racine web sur `public/`, HTTPS et les droits d’écriture du compte PHP sur les répertoires nécessaires.
 - Conserver `data/`, `src/`, `bin/`, `docs/` et `config.php` hors de la racine web.
 
@@ -29,11 +29,11 @@ Sauvegarder à part, hors du serveur, la clé de poivre `data/pepper.php` créé
 Configurer [bot Discord](../Bot/GUIDE_BOT_INSTALLATION.md), le [planificateur](../Bot/GUIDE_BOT_CRON.md) et effectuer les [contrôles de sécurité](../Securite/SECURITE.md). Tester les sauvegardes, les permissions et les fonctionnalités avant ouverture.
 
 > [!IMPORTANT]
-> Les tests de compatibilité PHP 8.4 et de production restent à effectuer. Ne pas transférer les secrets de développement.
+> La validation sur le serveur de production reste à effectuer. Ne pas transférer les secrets de développement.
 
 ## Mise à jour d’une installation existante
 
-Principe : remplacer le dossier du code en entier, reprendre `data/` par copie et laisser la base se migrer toute seule. L’ancien dossier reste intact jusqu’à la fin : le retour arrière se fait en une commande. Aucune donnée n’est convertie à la main ; le poivre et les mots de passe restent valables.
+Principe : remplacer le dossier du code en entier, reprendre `data/` et les médias importés par copie, puis laisser la base se migrer toute seule. L’ancien dossier reste intact jusqu’à la fin : le retour arrière se fait en une commande. Aucune donnée n’est convertie à la main ; le poivre et les mots de passe restent valables.
 
 Sur le PC : commiter les changements, lancer `package.bat`, puis transférer `guildraid-app-infomaniak.zip` dans le dossier personnel du serveur (SFTP ou `scp`).
 
@@ -52,30 +52,39 @@ php bin/backup.php
 tar czf ~/site-avant-maj.tar.gz -C "$(dirname "$SITE")" "$(basename "$SITE")"
 ```
 
-**2. Test de la migration sur une copie, site en ligne.** La commande doit afficher « Base prête » avec le même nombre de membres. En cas d’erreur, s’arrêter : le site n’a pas été touché.
+**2. Test de la migration sur une copie, site en ligne.** Utiliser une sauvegarde cohérente SQLite pour la base de test, même si le site reçoit des modifications. La commande doit afficher « Base prête » avec le même nombre de membres. En cas d’erreur, s’arrêter avant la bascule.
 
 ```sh
+cd "$SITE"
+php bin/backup.php "$HOME/legacy-maj-test.sqlite"
 mkdir ~/maj-test && cd ~/maj-test
 unzip -q ~/guildraid-app-infomaniak.zip
 cp -a "$SITE"/data/. guildraid-app/data/
+cp "$HOME/legacy-maj-test.sqlite" guildraid-app/data/guildraid.sqlite
+rm -f guildraid-app/data/guildraid.sqlite-wal guildraid-app/data/guildraid.sqlite-shm
+for d in public/assets/raids public/assets/dungeons public/assets/Background public/assets/classes public/assets/docs public/assets/portal public/assets/journal; do
+    if [ -d "$SITE/$d" ]; then mkdir -p "guildraid-app/$d" && cp -an "$SITE/$d/." "guildraid-app/$d/"; fi
+done
 cd guildraid-app && php bin/install.php
 ```
 
-**3. Bascule, quelques secondes de coupure.**
+**3. Bascule en maintenance.** Suspendre les tâches du planificateur et les écritures des utilisateurs et de Discord avant de copier la base et les médias. Réactiver les tâches après les contrôles.
 
 ```sh
 mv "$SITE" "$SITE.old"
 mkdir ~/maj && unzip -q ~/guildraid-app-infomaniak.zip -d ~/maj
 mv ~/maj/guildraid-app "$SITE"
 cp -a "$SITE.old"/data/. "$SITE"/data/
-for d in public/assets/classes/custom public/assets/raids public/assets/dungeons; do if [ -d "$SITE.old/$d" ]; then mkdir -p "$SITE/$d" && cp -an "$SITE.old/$d/." "$SITE/$d/"; fi; done
+for d in public/assets/raids public/assets/dungeons public/assets/Background public/assets/classes public/assets/docs public/assets/portal public/assets/journal; do
+    if [ -d "$SITE.old/$d" ]; then mkdir -p "$SITE/$d" && cp -an "$SITE.old/$d/." "$SITE/$d/"; fi
+done
 cd "$SITE" && php bin/install.php
 php bin/privacy.php
 ```
 
-La boucle reprend les images envoyées depuis le site (icônes de classe, images de raids et de donjons), qui ne sont pas dans le zip ; un avertissement de `cp` sur l’option `-n` est sans conséquence. `php bin/privacy.php` doit afficher le responsable et le contact ; s’ils manquent (première mise en place), lancer `php bin/privacy.php "Nom affiché" adresse@exemple.ch`.
+La boucle reprend les fichiers ajoutés sur le site, notamment les médias du portail, les icônes, les illustrations et les tutoriels personnalisés ; un avertissement de `cp` sur l’option `-n` est sans conséquence. `php bin/privacy.php` doit afficher le responsable et le contact ; s’ils manquent (première mise en place), lancer `php bin/privacy.php "Nom affiché" adresse@exemple.ch`.
 
-**4. Fichiers oubliés.** La commande liste ce que l’ancien dossier avait et que le nouveau n’a pas. Les anciens fichiers de code retirés par la nouvelle version sont normaux. Ne pas recopier `seed/membres.json` : il ne sert qu’à la toute première installation et contient le recensement de la légion. Recopier depuis `$SITE.old` tout le reste (fichier propre à l’hébergeur comme `.user.ini`, autre fichier ajouté à la main).
+**4. Fichiers oubliés.** La commande liste ce que l’ancien dossier avait et que le nouveau n’a pas. Les anciens fichiers de code retirés par la nouvelle version sont normaux. Ne pas recopier `seed/membres.json` : il ne sert qu’à la toute première installation et contient le recensement de la légion. Recopier uniquement les fichiers personnalisés manquants identifiés, par exemple la configuration propre à l’hébergeur (`.user.ini`) ou des médias importés.
 
 ```sh
 comm -23 <(cd "$SITE.old" && find . -type f ! -path './data/*' | sort) <(cd "$SITE" && find . -type f ! -path './data/*' | sort)
@@ -89,10 +98,26 @@ comm -23 <(cd "$SITE.old" && find . -type f ! -path './data/*' | sort) <(cd "$SI
 mv "$SITE" "$SITE.echec" && mv "$SITE.old" "$SITE"
 ```
 
-**Nettoyage**, après quelques jours sans problème : supprimer `~/maj`, `~/maj-test`, `$SITE.old`, le zip et `~/site-avant-maj.tar.gz` (le télécharger d’abord pour le garder). Effacer aussi la sauvegarde `manuel-…` de `data/backups/` : la page « Protection des données » annonce que les sauvegardes manuelles sont supprimées quand elles ne servent plus.
+**Nettoyage**, après quelques jours sans problème : supprimer `~/maj`, `~/maj-test`, `~/legacy-maj-test.sqlite`, `$SITE.old`, le zip et `~/site-avant-maj.tar.gz` (le télécharger d’abord pour le garder). Effacer aussi la sauvegarde `manuel-…` de `data/backups/` : la page « Protection des données » annonce que les sauvegardes manuelles sont supprimées quand elles ne servent plus.
 
 La commande `bin/discord-migration.php` ne sert pas pour une mise à jour ordinaire : elle est réservée au changement d’hébergeur ci-dessous.
 
 ## Migration d’une installation existante
 
 Avant toute ouverture du site ou démarrage des tâches, suivre le [guide de migration](../Maintenance/GUIDE_MIGRATION.md), notamment la commande de désactivation Discord sur la destination. Ne pas exécuter la commande sur une installation active à conserver.
+
+### Médias du portail
+
+Sauvegarder et conserver au déploiement les imports de `public/assets/portal/`, dont les bannières, emblèmes et hymnes, ainsi que `data/` pour SQLite, les avatars et la corbeille. Donner à PHP les droits d’écriture dans ces répertoires. Le fichier `public/assets/portal/.htaccess` bloque l’accès direct sous Apache. Avant toute mise en service, vérifier qu’une URL directe de média répond en HTTP 403 et que `portal_media.php` sert le média aux utilisateurs autorisés. Garder les anciennes sources jusqu’à vérification de leur déplacement et des références en base.
+
+### Transfert ZIP
+
+Activer l’extension PHP ZIP et prévoir une limite d’envoi de 26 Mio, avec une limite POST d’au moins 28 Mio. Le transfert limite les médias à 24 Mio par archive et à 8 Mio par fichier. Les illustrations associées aux raids et donjons restent limitées à 5 Mio chacune.
+
+### Actualités AION 2
+
+Sans Docker, le planificateur HTTPS général de Legacy collecte les flux AION 2 au maximum une fois par heure, puis les publications sont traitées par les passages suivants. Aucun second planificateur ou service permanent n’est nécessaire. Vérifier le résultat dans Administration → API AION 2, ainsi que l’accès HTTPS aux flux depuis le PHP web.
+
+### Commandes Discord
+
+La mise à jour conserve les sélections et références des commandes existantes. Les nouvelles commandes /raid et /donjon sont désactivées par défaut. Quand tu souhaites les ouvrir, configure les salons dans **Bot Discord → Activités**, puis active et synchronise les commandes dans l’onglet dédié. Le cron HTTPS général reste suffisant.

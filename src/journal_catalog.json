@@ -1,0 +1,207 @@
+{
+  "missions": [
+    {
+      "id": "creation-compte",
+      "title": "Les premiers pas en Atréia",
+      "art": "Legacy-frontend.webp",
+      "tutorial": "creation-compte",
+      "media": "video",
+      "mediaNote": "Recherche AION 2 expliquée et non filmée",
+      "description": "Crée ton compte Legacy et retrouve ton personnage principal pour rejoindre les aventures de la Légion.",
+      "objective": "Créer et activer son compte Legacy",
+      "validation": "Automatique · Compte Legacy créé",
+      "instruction": "1. Ouvre le portail public de Legacy et clique sur « S’inscrire », à côté de « Se connecter », dans la bannière.\n2. Renseigne ton pseudo de connexion et choisis un mot de passe. Saisis le nom exact de ton personnage sur le serveur configuré puis clique sur « Rechercher sur AION 2 ». Sélectionne le résultat correspondant.\n3. Vérifie le personnage, clique sur « Créer mon compte » puis connecte-toi.\nSi tu as déjà un compte, utilise « Se connecter » depuis le portail. Si ton profil a été importé, utilise le code d’activation fourni par un officier.",
+      "link": "home.php",
+      "priority": true
+    },
+    {
+      "id": "discord",
+      "title": "Le lien de la Légion",
+      "art": "journal-aventure.webp",
+      "tutorial": "discord",
+      "description": "Retrouve tes compagnons sur Discord et lie ton compte pour accéder aux interactions, aux annonces et à ton journal de missions.",
+      "objective": "Associer son compte Discord à Legacy",
+      "validation": "Automatique · Compte Discord associé",
+      "instruction": "Dans le menu de ton pseudo, ouvre Paramètres du compte, puis Discord → Consulter → Associer mon compte Discord. Autorise la demande sur Discord et reviens sur Legacy. Si ton compte est déjà lié, la mission se valide automatiquement.",
+      "link": "account_settings.php",
+      "priority": true
+    },
+    {
+      "id": "reglement",
+      "title": "Le pacte de la Légion",
+      "art": "Legacy-frontend.webp",
+      "tutorial": "reglement",
+      "media": "video",
+      "description": "Avant de déployer tes ailes, découvre les règles qui nous permettent de partager nos aventures et de survivre ensemble au chaos.",
+      "objective": "Lire le règlement de la Légion",
+      "validation": "Confirmation de lecture par le membre",
+      "instruction": "Sur l’accueil du membre, ouvre « Lire le règlement », lis les règles de la Légion et reviens au journal.",
+      "manual": true,
+      "link": "reglement.php"
+    },
+    {
+      "id": "profil",
+      "title": "Un Daeva prend son envol",
+      "art": "rooms-daevas.webp",
+      "tutorial": "principal",
+      "media": "video",
+      "mediaNote": "Recherche AION 2 expliquée et non filmée",
+      "description": "Présente ton personnage à la bande, vérifie sa classe et son rôle afin que tes compagnons sachent à qui faire confiance dans le flux tendu.",
+      "objective": "Vérifier et enregistrer son profil",
+      "validation": "Automatique · Profil enregistré",
+      "instruction": "Dans Activités, ouvre Mon espace Daeva, puis « Mon profil ». Vérifie ton personnage et enregistre tes informations.",
+      "link": "profile.php"
+    },
+    {
+      "id": "stuff",
+      "title": "Les armes du chaos",
+      "art": "abyss-background.webp",
+      "tutorial": "stuff",
+      "media": "video",
+      "mediaNote": "Captures du guide existant et étapes locales",
+      "description": "Retrouve l’équipement de ton personnage. Même les héros improbables ont besoin de connaître leurs armes, leurs Arcanas et leur CP.",
+      "objective": "Actualiser l’équipement d’un personnage",
+      "validation": "Automatique · Actualisation réussie",
+      "instruction": "Dans Mon espace Daeva, ouvre Mon stuff, choisis ton personnage et clique sur « Actualiser l’équipement ». Attends la confirmation.",
+      "link": "mon_stuff.php"
+    },
+    {
+      "id": "salles",
+      "title": "La compagnie des cassos",
+      "art": "raid-ludra.jpg",
+      "tutorial": "salles",
+      "media": "video",
+      "description": "Explore les raids et les donjons de la Légion. Trouve une aventure adaptée à ton rôle, à ta disponibilité et à ton niveau.",
+      "objective": "Consulter les salles de la Légion",
+      "validation": "Automatique · Visite de la page Salles",
+      "instruction": "Ouvre Salles, recherche un raid ou un donjon, puis applique tes filtres avec « Filtrer ». Vérifie les conditions des activités ouvertes.",
+      "link": "index.php"
+    },
+    {
+      "id": "inscription",
+      "title": "Ensemble en flux tendu",
+      "art": "war-army.webp",
+      "tutorial": "raid",
+      "media": "video",
+      "description": "Il est temps de rejoindre ta première aventure. Les héros légendaires se forgent en groupe et, chez Legacy, avec une bonne dose de conneries.",
+      "objective": "Rejoindre une première activité",
+      "validation": "Automatique · Inscription acceptée par Legacy",
+      "instruction": "Dans Salles, choisis un raid ou un donjon accessible, sélectionne ton personnage et clique sur « Rejoindre la salle ». Vérifie la confirmation. Depuis Discord, les annonces peuvent aussi permettre une inscription lorsque le module correspondant est activé.",
+      "link": "index.php"
+    }
+  ],
+  "extraTutorials": [
+    {
+      "id": "alts",
+      "title": "Ajouter et gérer mes alts",
+      "art": "rooms-daevas.webp",
+      "tutorial": "alts",
+      "media": "video",
+      "link": "profile.php",
+      "objective": "Enregistrer un personnage secondaire",
+      "instruction": "Ouvre Mon profil, puis la section des personnages secondaires. Recherche le nom exact de l’alt, sélectionne le résultat et confirme. Vérifie le rôle et la fiche du personnage. Le nombre d’emplacements dépend de la configuration."
+    },
+    {
+      "id": "fiche-daeva",
+      "title": "Consulter la fiche Daeva",
+      "art": "abyss-background.webp",
+      "tutorial": "fiche-daeva",
+      "media": "video",
+      "link": "mon_stuff.php",
+      "objective": "Explorer les équipements et statistiques",
+      "instruction": "Ouvre Mon espace Daeva puis Mon stuff. Choisis le personnage. Clique sur une pièce ou un Arcana pour ouvrir ses détails. Consulte Compétences, Stigmas, Daevanion, Progression et Statistiques ; les sections visibles dépendent des données disponibles."
+    },
+    {
+      "id": "disponibilites",
+      "title": "Configurer mes disponibilités",
+      "art": "war-army.webp",
+      "tutorial": "disponibilites",
+      "media": "video",
+      "link": "daeva.php",
+      "objective": "Indiquer les disponibilités de ton compte",
+      "instruction": "Dans Activités, ouvre Mon espace Daeva et descends jusqu’à Mes disponibilités. Choisis les jours et créneaux, puis ton statut pour la semaine. Vérifie le message Enregistré."
+    },
+    {
+      "id": "donjon",
+      "title": "Rejoindre un donjon",
+      "art": "raid-ludra.jpg",
+      "tutorial": "donjon",
+      "media": "video",
+      "link": "index.php",
+      "objective": "Participer à un donjon",
+      "instruction": "Ouvre Salles, filtre par Donjon et choisis une activité ouverte. Vérifie le départ, les rôles, le CP minimum et les places. Sélectionne ton personnage puis rejoins le groupe. Vérifie ton inscription dans Mon espace Daeva."
+    },
+    {
+      "id": "wars",
+      "title": "Participer aux Wars",
+      "art": "abyss-background.webp",
+      "tutorial": "wars",
+      "media": "video",
+      "link": "war.php",
+      "objective": "Répondre à une War et vérifier sa présence",
+      "instruction": "Ouvre War, sélectionne l’événement et ton personnage. Indique Présent, En retard, Provisoire, Banc ou Absent ; choisis l’heure proposée si nécessaire. Vérifie ta réponse et consulte ta troupe après publication de la composition."
+    },
+    {
+      "id": "rosters",
+      "title": "Découvrir les rosters et leurs sorties",
+      "art": "war-army.webp",
+      "tutorial": "rosters",
+      "media": "video",
+      "link": "rosters.php",
+      "objective": "Trouver un roster et répondre à une convocation",
+      "instruction": "Ouvre Rosters, puis le Planning. Consulte les sorties autorisées. Si le recrutement est ouvert, sélectionne ton personnage pour rejoindre la salle. Si tu es convoqué, réponds Présent, Incertain ou Absent dans Ma participation. Vérifie le statut enregistré."
+    },
+    {
+      "id": "commandes",
+      "title": "Utiliser les commandes du bot Discord",
+      "art": "journal-aventure.webp",
+      "tutorial": "commandes",
+      "media": "video",
+      "link": "account_settings.php",
+      "objective": "Consulter les commandes disponibles",
+      "instruction": "Après avoir associé ton compte, ouvre un salon autorisé du serveur. Saisis /help pour consulter les commandes Daeva actives. Utilise /stuff et sélectionne éventuellement un personnage. Navigue dans la fiche avec les boutons. Les commandes disponibles dépendent des réglages et des permissions.",
+      "mediaNote": "Vidéo · Guide Discord de Legacy (réponse en direct non filmée)"
+    },
+    {
+      "id": "signalement",
+      "title": "Signaler un bug ou proposer une idée",
+      "art": "Legacy-frontend.webp",
+      "tutorial": "signalement",
+      "media": "video",
+      "link": "members.php",
+      "objective": "Faire remonter un problème ou une suggestion",
+      "instruction": "Consulte les Annonces de la légion depuis Activités si elles sont activées. Pour signaler un bug ou proposer une idée, ouvre Membres et retrouve un officier. Contacte un responsable dans le canal habituel en indiquant l’écran, les étapes, le résultat attendu et une capture sans données privées si utile.",
+      "mediaNote": "Vidéo · Annonces et contact d’un officier"
+    },
+    {
+      "id": "checklist",
+      "title": "Suivre mes activités et ma checklist",
+      "art": "war-army.webp",
+      "tutorial": "checklist",
+      "media": "video",
+      "link": "checklist.php",
+      "objective": "Retrouver les activités journalières et hebdomadaires",
+      "instruction": "Ouvre Activités, Mon espace Daeva puis Checklist. Sélectionne le personnage concerné, coche les tâches réalisées et vérifie les compteurs. Tu peux aussi ajouter un objectif personnel avec sa fréquence, puis le cocher lorsqu’il est terminé."
+    },
+    {
+      "id": "progression-raid",
+      "title": "Consulter ma progression raid",
+      "art": "raid-ludra.jpg",
+      "tutorial": "progression-raid",
+      "media": "video",
+      "link": "raid_progress.php",
+      "objective": "Retrouver les clears du personnage",
+      "instruction": "Dans Activités, ouvre Mon espace Daeva puis Progression raid. Renseigne tes préférences par raid. Dans Mes clears hebdomadaires, retrouve la ligne du personnage et utilise les boutons + ou − pour enregistrer les clears effectivement réalisés. Vérifie le compteur."
+    },
+    {
+      "id": "archives",
+      "title": "Retrouver mes inscriptions et les archives",
+      "art": "Legacy-frontend.webp",
+      "tutorial": "archives",
+      "media": "video",
+      "link": "index.php",
+      "objective": "Retrouver les activités rejointes et passées",
+      "instruction": "Consulte Mes prochaines aventures dans Mon espace Daeva. Dans Salles, ouvre Historique complet, filtre par type et sélectionne une salle pour consulter son résultat."
+    }
+  ]
+}

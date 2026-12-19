@@ -5,4 +5,4 @@ if (is_post()) {
     session_regenerate_id(true);
     session_destroy();
 }
-redirect('login.php');
+redirect(site_home_url(!is_post() && current_member() !== null));

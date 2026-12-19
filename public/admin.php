@@ -14,7 +14,7 @@ if (is_post()) {
             break;
         case 'aion_sync':
         case 'aion_sync_all':
-            @set_time_limit(60);
+            if (function_exists('set_time_limit')) @set_time_limit(60);
             $sum = aion_sync_batch(200, 20.0, $_POST['form'] === 'aion_sync_all');
             $total = $sum['ok'] + $sum['not_found'] + $sum['error'];
             flash($sum['error'] ? 'warn' : 'ok', $total === 0 ? 'Toutes les fiches sont déjà à jour.'
@@ -49,7 +49,7 @@ $aionIssues = q("SELECT id, pseudo, perso, classe, sync_status, sync_message FRO
 page_header('Officiers', 'admin');
 admin_tabs('admin');
 ?>
-<h1>Espace officiers</h1>
+<h1>Gérer la Légion</h1>
 
 <?php if ($lastCode): ?>
   <section class="code-box" role="status">
@@ -92,7 +92,7 @@ admin_tabs('admin');
 <details class="panel admin-fold">
   <summary><span>GS et CP lus en jeu</span></summary>
   <div class="admin-fold-body">
-  <p>Les fiches sont lues sur le site officiel d'AION 2 (serveur <?= e(cfg('aion_server_name')) ?>) et relues toutes les <?= (int) cfg('aion_refresh_hours') ?> h, en arrière-plan.
+  <p>Les fiches sont lues sur le site officiel d'AION 2 (serveur <?= e(aion_settings()['server_name']) ?>) et relues toutes les <?= (int) aion_settings()['refresh_hours'] ?> h, en arrière-plan.
     <?= $aion['ok'] ?> à jour, <?= $aion['not_found'] ?> introuvable<?= $aion['not_found'] > 1 ? 's' : '' ?>, <?= $aion['error'] ?> en erreur, <?= $aion['never'] ?> jamais lue<?= $aion['never'] > 1 ? 's' : '' ?>.
     Dernière lecture : <?= e(fmt_ago($aion['last'])) ?>.</p>
   <div class="manage-row">

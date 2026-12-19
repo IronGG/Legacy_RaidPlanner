@@ -12,7 +12,7 @@ function room_form_values(?array $room): array
         return [
             'dungeon_source'=>'catalogue','dungeon_id'=>0,'dungeon_instance_id'=>0,'dungeon_name'=>'','dungeon_mode'=>'','dungeon_free_mode'=>'','dungeon_groups'=>1,'raid_id'=>0,'difficulty_id'=>'', 'kind' => 'raid', 'title' => '', 'etape' => opts('etape')[0] ?? null, 'objectif' => opts('objectif')[0] ?? null, 'starts_at' => '',
             'window' => (string) cfg('default_join_window'), 'capacity' => 10,
-            'reserve_capacity' => (int) cfg('default_reserve'), 'min_gs' => '', 'allow_cleared' => 0, 'join_self' => 1, 'notes' => '',
+            'reserve_capacity' => (int) cfg('default_reserve'), 'min_cp' => '', 'allow_cleared' => 0, 'join_self' => 1, 'notes' => '',
         ];
     }
     return [
@@ -21,38 +21,47 @@ function room_form_values(?array $room): array
         'raid_id'=>(int)($room['raid_id']??0),'difficulty_id'=>(string)($room['difficulty_id']??''), 'kind' => $room['kind'] ?? 'raid', 'title' => $room['title'], 'etape' => $room['etape'], 'objectif' => $room['objectif'],
         'starts_at' => $room['starts_at'] ? local_dt((int) $room['starts_at'])->format('Y-m-d\TH:i') : '',
         'window' => 'keep', 'capacity' => (int) $room['capacity'], 'reserve_capacity' => (int) $room['reserve_capacity'],
-        'min_gs' => $room['min_gs'] === null ? '' : (string) $room['min_gs'], 'allow_cleared' => (int) $room['allow_cleared'],
+        'min_cp' => (string) ($room['min_cp'] ?? ''), 'allow_cleared' => (int) $room['allow_cleared'],
         'join_self' => 0, 'notes' => (string) $room['notes'],
     ];
 }
 
 /** Lit le formulaire envoyé. Renvoie [valeurs pour réafficher, erreurs, données prêtes pour la base]. */
-function room_form_read(?array $room): array
+function room_form_read(?array $room, ?array $input = null): array
 {
+    $input ??= $_POST;
     $v = [
-        'raid_id'=>(int)($_POST['raid_id']??0), 'difficulty_id'=>in_str('difficulty_id',64),
-        'kind'             => in_choice('kind', ['raid', 'donjon'], 'raid'),
-        'title'            => in_str('title', 80),
-        'etape'            => in_choice('etape', opts('etape', $room['etape'] ?? null)),
-        'objectif'         => in_choice('objectif', opts('objectif', $room['objectif'] ?? null)),
-        'starts_at'        => in_str('starts_at', 20),
-        'window'           => in_str('window', 10),
-        'capacity'         => in_int('capacity', 2, 40) ?? (int) ($room['capacity'] ?? cfg('default_capacity')),
-        'reserve_capacity' => in_int('reserve_capacity', 0, 30) ?? 0,
-        'min_gs'           => in_int('min_gs', 0, 99999),
-        'allow_cleared'    => in_bool('allow_cleared'),
-        'join_self'        => !$room && !empty($_POST['character_id']),
-        'notes'            => in_str('notes', 600),
+        'raid_id'=>(int)($input['raid_id']??0), 'difficulty_id'=>in_str('difficulty_id',64, $input),
+        'kind'             => in_choice('kind', ['raid', 'donjon'], 'raid', $input),
+        'title'            => in_str('title', 80, $input),
+        'etape'            => in_choice('etape', opts('etape', $room['etape'] ?? null), null, $input),
+        'objectif'         => in_choice('objectif', opts('objectif', $room['objectif'] ?? null), null, $input),
+        'starts_at'        => in_str('starts_at', 20, $input),
+        'window'           => in_str('window', 10, $input),
+        'capacity'         => in_int('capacity', 2, 40, $input) ?? (int) ($room['capacity'] ?? cfg('default_capacity')),
+        'reserve_capacity' => in_int('reserve_capacity', 0, 30, $input) ?? 0,
+        'min_cp'           => in_str('min_cp', 24, $input),
+        'allow_cleared'    => in_bool('allow_cleared', $input),
+        'join_self'        => !$room && !empty($input['character_id']),
+        'notes'            => in_str('notes', 600, $input),
     ];
-    $v += ['dungeon_source'=>in_choice('dungeon_source',['catalogue','free','keep'],'catalogue'), 'dungeon_id'=>(int)($_POST['dungeon_id']??0), 'dungeon_instance_id'=>(int)($_POST['dungeon_instance_id']??0), 'dungeon_name'=>in_str('dungeon_name',100), 'dungeon_mode'=>in_str('dungeon_mode',64), 'dungeon_free_mode'=>in_str('dungeon_free_mode',120), 'dungeon_groups'=>in_int('dungeon_groups',1,8)];
-     $errors = [];
-    if (($room['kind'] ?? null) === 'abyss' || (!$room && ($_POST['kind'] ?? null) === 'abyss')) {
+    $v += ['dungeon_source'=>in_choice('dungeon_source',['catalogue','free','keep'],'catalogue',$input), 'dungeon_id'=>(int)($input['dungeon_id']??0), 'dungeon_instance_id'=>(int)($input['dungeon_instance_id']??0), 'dungeon_name'=>in_str('dungeon_name',100, $input), 'dungeon_mode'=>in_str('dungeon_mode',64, $input), 'dungeon_free_mode'=>in_str('dungeon_free_mode',120, $input), 'dungeon_groups'=>in_int('dungeon_groups',1,8, $input)];
+    $errors = [];
+    $minimumCp = null;
+    if (($input['kind'] ?? null) !== 'abyss') {
+        try {
+            $minimumCp = room_parse_min_cp($input['min_cp'] ?? null);
+        } catch (RoomError $exception) {
+            $errors[] = $exception->getMessage();
+        }
+    }
+    if (($room['kind'] ?? null) === 'abyss' || (!$room && ($input['kind'] ?? null) === 'abyss')) {
         $v['kind'] = 'abyss';
-        $v['abyss_activities'] = array_values(array_filter((array)($_POST['abyss_activities'] ?? []), fn($id) => is_string($id) && ctype_digit($id)));
+        $v['abyss_activities'] = array_values(array_filter((array)($input['abyss_activities'] ?? []), fn($id) => is_string($id) && ctype_digit($id)));
         $v['abyss_groups'] = 0;
         $v['abyss_troops'] = 1;
         $allowed = opts('role');
-        $posted = (array) ($_POST['abyss_roles'] ?? []);
+        $posted = (array) ($input['abyss_roles'] ?? []);
         $v['abyss_roles'] = [];
         for ($i = 0; $i < 20; $i++) {
             $role = $posted[$i] ?? '';
@@ -65,7 +74,7 @@ function room_form_read(?array $room): array
     $startsAt = null;
     if ($v['starts_at'] !== '') {
         $d = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $v['starts_at'], new DateTimeZone(cfg('timezone')));
-        if (!$d) $errors[] = "L'heure de départ n'est pas valide.";
+        if (!$d || $d->format('Y-m-d\TH:i') !== $v['starts_at']) $errors[] = "L'heure de départ n'est pas valide.";
         else $startsAt = $d->getTimestamp();
     }
 
@@ -93,7 +102,8 @@ function room_form_read(?array $room): array
         'capacity' => $v['capacity'], 'reserve_capacity' => $v['reserve_capacity'], 'notes' => $v['notes'] ?: null,
         // Réglages propres au raid : vides pour un donjon
         'etape' => $raid ? $v['etape'] : null, 'objectif' => $raid ? $v['objectif'] : null,
-        'min_gs' => $raid ? $v['min_gs'] : null, 'allow_cleared' => $raid ? $v['allow_cleared'] : 0,
+        'min_gs' => $raid && $minimumCp === null ? ($room['min_gs'] ?? null) : null,
+        'min_cp' => $room ? ($minimumCp ?: null) : $minimumCp, 'allow_cleared' => $raid ? $v['allow_cleared'] : 0,
     ];
     if ($v['kind'] === 'abyss') {
         $data['capacity'] = 20;
@@ -141,7 +151,7 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
       <?php endforeach; ?>
       <?php if (!$rosterPreview && (!$room || $room['kind']==='abyss')): ?><label class="chip-input room-kind-option room-kind-abyss"><input type="radio" name="kind" value="abyss" <?= $v['kind']==='abyss'?'checked':'' ?>><span><b aria-hidden="true">♢</b>Abysses</span></label><?php endif; ?>
     </div>
-    <p class="hint" data-donjon-only<?= $v['kind']!=='donjon'?' hidden':'' ?>>Un donjon n'a ni étape, ni objectif, ni GS minimum, ni délai d'inscription, et ne compte pas pour le clear de la semaine.</p>
+    <p class="hint" data-donjon-only<?= $v['kind']!=='donjon'?' hidden':'' ?>>Un donjon n’a ni étape, ni objectif, ni délai d’inscription et ne compte pas pour le clear de la semaine.</p>
   </fieldset>
   <section class="room-form-section"<?= $raidOnly ?>><h2>Sélection du raid</h2><div class="field-row"><div class="field">
     <label for="f-raid">Raid du catalogue</label>
@@ -245,11 +255,13 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
   <div class="field-row">
 
     <div class="field"><label for="f-res">Places en réserve</label><input id="f-res" type="number" name="reserve_capacity" min="<?= $minRes ?>" max="30" value="<?= (int) $v['reserve_capacity'] ?>"></div>
-    <div class="field"<?= $raidOnly ?>><label for="f-gs">GS minimum <span class="opt">facultatif</span></label><input id="f-gs" type="number" name="min_gs" min="0" value="<?= e($v['min_gs']) ?>" placeholder="2900"></div>
+    <div class="field" data-non-abyss<?= $v['kind'] === 'abyss' ? ' hidden' : '' ?>><label for="f-cp">CP minimum <span class="opt">facultatif</span></label><input id="f-cp" type="text" name="min_cp" maxlength="24" value="<?= e($v['min_cp']) ?>" placeholder="174k">
+      <?php if (!$room): ?><small class="hint">Vide : reprend le minimum du catalogue. 0 : aucun minimum.</small><?php elseif (!empty($room['min_gs'])): ?><small class="hint">Renseigne un CP minimum ou 0 pour retirer l’ancien seuil GS.</small><?php endif; ?>
+    </div>
   </div>
   <?php if ($room): ?>
     <p class="hint form-note">Personne n'est retiré de la salle. Le groupe compte <?= (int) $counts['main'] ?> joueur<?= $counts['main'] > 1 ? 's' : '' ?> et la réserve <?= (int) $counts['reserve'] ?> : il faut au moins autant de places.
-      <span<?= $raidOnly ?>>Le GS minimum et le refus des joueurs déjà clear ne s'appliquent qu'aux prochaines arrivées.</span></p>
+      <span<?= $raidOnly ?>>Le refus des joueurs déjà clear ne s’applique qu’aux prochaines arrivées.</span></p>
   <?php endif; ?>
   <div class="field checks">
     <label class="check"<?= $raidOnly ?>><input type="checkbox" name="allow_cleared" value="1"<?= $v['allow_cleared'] ? ' checked' : '' ?>> Accepter les joueurs déjà clear cette semaine <span class="hint">(helpers)</span></label>
@@ -272,7 +284,7 @@ function room_form_render(array $v, ?array $room, array $counts = ['main' => 0, 
                 <span class="room-character-info">
                   <strong><?= e($c['character_name']) ?><?= $cid === 0 ? ' ★' : '' ?></strong>
                   <span><?= e($c['classe']) ?> · <span class="<?= e(role_class($c['role'] ?? null)) ?>"><?= e($c['role'] ?? '—') ?></span></span>
-                  <small>GS <?= e(fmt_gs($c['gs'] ?? null)) ?></small>
+                  <small>CP <?= e(fmt_cp($c['cp'] ?? null)) ?></small>
                 </span>
               </span>
             </label>

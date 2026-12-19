@@ -15,6 +15,8 @@ try {
             $settings[$key] = false;
         }
         kv_set('bot_settings', json_encode($settings, JSON_THROW_ON_ERROR));
+        site_save_feature('discord', false);
+        kv_set('bot_room_commands', '[]');
         foreach (['bot_roster_enabled','bot_roster_updates','bot_roster_cancel','bot_roster_reminder','discord_oauth_enabled'] as $key) kv_set($key, '0');
     });
     echo "Modules Discord et OAuth2 désactivés. Identifiants, salons et données conservés.\n";

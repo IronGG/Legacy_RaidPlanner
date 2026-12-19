@@ -3,7 +3,12 @@ declare(strict_types=1);
 
 function account_avatar_path(string $key): string {
     if (!preg_match('/\A[a-f0-9]{32}\z/', $key)) throw new InvalidArgumentException('Avatar invalide.');
-    return dirname(cfg('db_path')).'/avatars/'.$key.'.webp';
+    $dataDirectory = dirname(cfg('db_path'));
+    $filename = $key . '.webp';
+    $currentPath = $dataDirectory . '/media/avatars/' . $filename;
+    $legacyPath = $dataDirectory . '/avatars/' . $filename;
+
+    return is_file($currentPath) || !is_file($legacyPath) ? $currentPath : $legacyPath;
 }
 function account_avatar_url(array $member): ?string {
     $key = (string)($member['avatar_key'] ?? '');

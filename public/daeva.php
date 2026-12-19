@@ -57,6 +57,7 @@ foreach($chars as $cid=>$char) { $personal=personal_checklist_rows($id,(int)$cid
 page_header('Mon espace Daeva','progression');
 ?>
 <section class="daeva-hero"><div><small>LÉGION LEGACY · AION 2</small><h1>Mon espace Daeva</h1><p>Retrouve ta progression et prépare tes prochaines aventures.</p></div></section>
+<?php require __DIR__.'/../src/journal_callout.php'; require __DIR__.'/../src/journal_welcome.php'; ?>
 <div class="daeva-stats">
 <?php foreach([['profile.php',count($chars),'Mes personnages'],['#daeva-sorties',count($adventures),'Aventures rejointes'],['raid_progress.php',"$done / $total",'Clears hebdomadaires'],['checklist.php',"$taskDone / $taskTotal",'Activités terminées']] as [$url,$value,$label]): ?>
 <a href="<?= e($url) ?>"><strong><?= e($value) ?></strong><span><?= e($label) ?></span></a><?php endforeach; ?>

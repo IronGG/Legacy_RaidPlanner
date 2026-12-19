@@ -3,6 +3,40 @@
 ## Liaison du compte
 Si la liaison personnelle est activée, ouvrir le bouton Discord du profil Legacy et choisir « Associer mon compte Discord ». Autoriser la demande sur la page officielle Discord (s’y connecter si nécessaire), puis vérifier le retour sur Legacy. Le mot de passe Discord n’est jamais demandé par Legacy. Un compte Discord ne peut être associé qu’à un compte Legacy. La liaison ne modifie ni le grade ni les permissions. Le profil permet également de délier son compte. Si la liaison personnelle est désactivée, contacter un officier. Ne jamais transmettre de token ou de mot de passe.
 
+## Accueillir un nouveau membre
+
+Lorsque le Journal du Daeva est actif, le tutoriel public **Les premiers pas en Atréia** est accessible avant la connexion à Legacy. Le lien à partager dans le salon d’accueil Discord utilise le domaine de Legacy suivi de /journal_aide.php?tutorial=creation-compte. Il explique l’inscription depuis le portail, avec l’accès à la connexion et à l’activation d’un profil existant. Le tutoriel de liaison Discord est lui aussi consultable sans compte associé.
+
+Lorsque les officiers ont publié le message d’accueil, utilise **Créer mon compte**, **Associer mon compte Discord** ou **Consulter les tutoriels**. Le bouton **Consulter mon intégration** et la commande /integration (si activée) affichent ta progression en privé dans le salon d’accueil. Si tu as déjà un compte sans liaison Discord, connecte-toi sur Legacy et associe-le. Après la liaison, les missions sont récupérées directement depuis ton Journal du Daeva.
+
+## Consulter son équipement Daeva
+
+Tape **/help** pour recevoir en privé la liste des commandes Legacy accessibles dans ce salon et leur description. Les commandes d’équipement et d’intégration apparaissent selon tes accès et les réglages du bot. Le tutoriel vidéo Utiliser les commandes du bot Discord dans le journal s’appuie sur ce guide de Legacy.
+
+![Dans le centre d’aide, le guide Discord décrit la commande /help et les commandes d’équipement.](assets/docs/journal-commandes.png)
+
+Dans un salon autorisé, tape **/stuff** pour ouvrir la fiche de ton personnage principal. Pour consulter un alt, utilise l’option **personnage** et sélectionne-le dans les suggestions. Les commandes **/stats**, **/arcanas**, **/skills**, **/daevanion** et **/progression** ouvrent directement la rubrique correspondante lorsqu’elle est activée.
+
+Sous **/stuff**, ouvre **Voir le détail d’une pièce**. Le bot répond en privé avec les statistiques, les lignes du Lien d’âme, les pierres serties et les bonus d’ensemble disponibles pour la pièce sélectionnée. Les ailes et le familier figurent aussi dans le menu quand ils sont équipés. Les détails dépendent de la dernière actualisation sur Legacy.
+
+Les raid leads, officiers et admins peuvent utiliser **/stuff membre:@Pseudo** dans un salon autorisé. Choisis le membre dans les suggestions de Discord. Son compte Legacy doit être actif et lié à Discord. La fiche est toujours privée. L’option **personnage** permet aussi de choisir l’un de ses alts.
+
+Les boutons changent la rubrique du même message. **Compétences** affiche les actives et les passives, **Stigmas** les Stigmas. Dans **Arcanas**, choisis une carte pour recevoir en privé ses statistiques et effets enregistrés. Dans **Daevanion**, choisis un tableau par son nom ou utilise les boutons précédent et suivant. Seule la personne qui a lancé la commande peut naviguer dans sa fiche, même si la réponse est publique.
+
+Les données viennent de la dernière actualisation enregistrée sur Legacy. Si la fiche est vide ou ancienne, ouvre **Mon stuff** sur le site et clique sur **Actualiser l’équipement** pour ce personnage. Le bot indique la date de la dernière actualisation réussie.
+
+## Créer une salle depuis Discord
+
+Si les commandes sont activées, utilise **/raid** dans le salon des raids ou **/donjon** dans le salon des donjons. Ton compte Discord doit être lié à Legacy et ton compte doit pouvoir créer une salle sur le site.
+
+- Dans **activite**, sélectionne le raid ou le donjon et sa difficulté parmi les suggestions.
+- Si nécessaire, renseigne **titre**, **depart** (par exemple `2027-01-15 21:00`, heure du site), **cp** (par exemple 174k), **reserve** et **notes**.
+- Pour /raid, les options **inscriptions**, **etape**, **objectif** et **deja_clear** sont aussi disponibles. Sans choix, les valeurs proposées sur Legacy s’appliquent.
+
+Une confirmation privée indique que la salle est créée. L’annonce se publie dans le salon du module dès que la file Discord la traite. Rejoins ensuite avec le personnage souhaité. Le bouton vers Legacy est disponible en production. Attends quinze secondes avant une autre création.
+
+Pour un donjon libre ou une salle privée réservée à un roster, utilise le formulaire du site.
+
 ## Raids et donjons
 Dans le salon configuré, ouvrir l’annonce de la salle puis utiliser Rejoindre ou Quitter si les boutons sont actifs. Choisir le personnage dans le menu privé lorsque demandé. Le site et Discord utilisent les mêmes règles d’inscription : rôle, places, réserve, restrictions et permissions.
 

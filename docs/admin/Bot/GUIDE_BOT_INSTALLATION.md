@@ -34,7 +34,7 @@ Administration > Espace admin > Bot Discord > Configuration.
 | Application ID | Identifiant de l’application |
 | Clé publique | Public Key |
 | Token | Jeton du bot, uniquement lors de l’installation ou du remplacement |
-| Mot de passe | Mot de passe du chef de Légion |
+| Mot de passe | Mot de passe de l’administrateur |
 | Adresse du site | Domaine HTTPS officiel en production |
 
 Enregistrer les identifiants, vérifier l’indication de chiffrement puis tester la connexion. Laisser le token vide pour conserver le jeton existant. Voir [Sécurité des identifiants](GUIDE_BOT_IDENTIFIANTS.md).
@@ -48,7 +48,7 @@ Dans General Information, renseigner Interactions Endpoint URL avec le domaine H
 
 ## 5. Configurer les modules
 
-Dans Wars, Raids et Donjons, renseigner les identifiants des salons, tester chaque salon sans mention, enregistrer les réglages puis activer les modules voulus. Les inscriptions Discord nécessitent un compte lié (manuellement ou via OAuth2 si activé). Tester les refus et les désactivations avant ouverture.
+Lors de la première installation, enregistrer le salon des Wars par son identifiant pour associer le serveur. Dans **Configuration → Serveur Discord**, cliquer sur **Charger les salons et les rôles**. Choisir ensuite les salons par nom dans les modules, tester chaque salon sans mention, enregistrer les réglages puis activer les modules voulus. Les inscriptions Discord nécessitent un compte lié (manuellement ou via OAuth2 si activé). Tester les refus et les désactivations avant ouverture. Dans **Commandes Discord**, sélectionner les commandes voulues, enregistrer puis synchroniser les commandes Legacy. Les créations /raid et /donjon sont désactivées à l’installation et utilisent les salons de leurs modules. Vérifier /help, les suggestions du catalogue et les permissions sur le serveur de test.
 
 ## 6. Planifier les automatismes
 
@@ -62,7 +62,7 @@ Dans Administration > Bot Discord > Configuration > Liaison Discord OAuth2, rens
 
 ## 8. Remplacer le bot Discord
 
-Désactiver les automatismes, sauvegarder la base et les secrets, puis créer et inviter la nouvelle application selon les étapes précédentes. Configurer ensemble son Application ID, sa clé publique, son token et son Client Secret ; enregistrer ses URL de redirection et d’interactions dans le portail. Vérifier les salons et permissions. Les identifiants Discord des membres restent indépendants de l’application : conserver les colonnes de liaison. Les anciens messages appartiennent à l’ancien bot et peuvent nécessiter un nettoyage ou une nouvelle publication ; ne pas supposer que le nouveau bot peut les modifier. Tester la connexion, les interactions, la liaison et les messages privés avant de réactiver les modules. Révoquer les anciens secrets lorsque le remplacement est validé.
+Désactiver les automatismes, sauvegarder la base et les secrets, puis créer et inviter la nouvelle application selon les étapes précédentes. Configurer ensemble son Application ID, sa clé publique, son token et son Client Secret ; enregistrer ses URL de redirection et d’interactions dans le portail. Vérifier les salons et permissions. Les identifiants Discord des membres restent indépendants de l’application : conserver les colonnes de liaison. Les anciens messages appartiennent à l’ancien bot et peuvent nécessiter un nettoyage ou une nouvelle publication ; ne pas supposer que le nouveau bot peut les modifier. Tester la connexion, les interactions, la liaison et les messages privés avant de réactiver les modules. Synchroniser les commandes pour la nouvelle application et le serveur configurés. Révoquer les anciens secrets lorsque le remplacement est validé.
 
 La liaison OAuth2, la dissociation et la réassociation ont été validées sous Docker le 29 novembre 2026. Le remplacement complet du bot et la production restent à vérifier.
 

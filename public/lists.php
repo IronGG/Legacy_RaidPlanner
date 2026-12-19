@@ -8,8 +8,14 @@ $list = array_key_exists($_GET['l'] ?? '', $visibleLists) ? (string) $_GET['l'] 
 if (is_post()) {
     $id = (int) ($_POST['id'] ?? 0);
     try {
+        if ($list === 'classe' && ($_POST['do'] ?? '') !== 'class_role') {
+            throw new UserError('Les classes sont récupérées depuis AION 2.');
+        }
         $msg = match ((string) ($_POST['do'] ?? '')) {
             'add'        => option_add($list),
+            'class_role' => $list === 'classe'
+                ? aion_save_class_role($id, $_POST['roles'] ?? [])
+                : throw new UserError('Liste invalide.'),
             'save'       => option_save($list, $id),
             'up', 'down' => option_move($list, $id, (string) $_POST['do']),
             'delete'     => option_delete($list, $id),
@@ -50,15 +56,17 @@ admin_tabs('lists');
   <?php endforeach; ?>
 </nav>
 
+<?php if ($list === 'classe'): ?>
+  <?php require __DIR__ . '/../src/aion_class_roles_view.php'; ?>
+<?php else: ?>
 <section class="panel opt-panel list-<?= e($list) ?>">
   <?php foreach ($rows as $i => $o): $used = $usage[$o['value']] ?? 0; ?>
     <form method="post" action="<?= $action ?>" enctype="multipart/form-data" class="opt-row<?= (int) $o['active'] ? '' : ' is-hidden' ?>">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $o['id'] ?>">
-      <?php if ($list === 'classe'): ?><?= class_icon($o['value'], 34) ?><?php endif; ?>
       <?php if ($list === 'role'): ?><?= role_icon($o['value'], 34) ?><input type="color" name="color" value="<?= e($o['color'] ?: '#9aa2c0') ?>" aria-label="Couleur de <?= e($o['value']) ?>"><?php endif; ?>
       <input class="opt-name" name="value" value="<?= e($o['value']) ?>" maxlength="40" required aria-label="Nom">
-      <?php if (in_array($list, ['classe','role'], true)): ?>
-        <span class="opt-icon"><?= icon_select($icons, $o['icon'], $list === 'role') ?>
+      <?php if ($list === 'role'): ?>
+        <span class="opt-icon"><?= icon_select($icons, $o['icon'], true) ?>
           <label class="file-pick"><input type="file" name="icon_upload" accept="image/png,image/jpeg,image/webp,image/gif"><span>Envoyer une image</span></label></span>
       <?php endif; ?>
       <?php if ($list === 'role'): ?>
@@ -79,15 +87,16 @@ admin_tabs('lists');
     <?= csrf_field() ?><input type="hidden" name="do" value="add">
     <?php if ($list === 'role'): ?><input type="color" name="color" value="#9aa2c0" aria-label="Couleur"><?php endif; ?>
     <input class="opt-name" name="value" maxlength="40" required placeholder="Nouvelle option" aria-label="Nouvelle option">
-    <?php if (in_array($list, ['classe','role'], true)): ?>
-      <span class="opt-icon"><?= icon_select($icons, $list === 'role' ? null : FALLBACK_ICON, $list === 'role') ?>
+    <?php if ($list === 'role'): ?>
+      <span class="opt-icon"><?= icon_select($icons, null, true) ?>
         <label class="file-pick"><input type="file" name="icon_upload" accept="image/png,image/jpeg,image/webp,image/gif"><span>Envoyer une image</span></label></span>
     <?php endif; ?>
     <?php if ($list === 'role'): ?><label class="check"><input type="checkbox" name="required" value="1"> Alerte si absent d'un groupe</label><?php endif; ?>
     <button class="btn btn-gold" type="submit">Ajouter</button>
   </form>
-  <?php if (in_array($list, ['classe','role'], true)): ?>
+  <?php if ($list === 'role'): ?>
     <p class="hint">Icônes : PNG, JPG, WebP ou GIF, 300 Ko maximum, idéalement carrées (64×64 ou plus).</p>
   <?php endif; ?>
 </section>
+<?php endif; ?>
 <?php page_footer();
