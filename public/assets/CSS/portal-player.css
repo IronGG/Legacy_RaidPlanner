@@ -1,0 +1,171 @@
+.portal-player {
+  width: min(100%, 19rem);
+}
+
+.portal-player audio {
+  max-width: 100%;
+}
+
+.portal-player-controls:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  padding: .35rem .65rem .35rem .35rem;
+  color: var(--text-main);
+  background: var(--bg-deep);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-lg);
+}
+
+.portal-player-controls input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.portal-hero .portal-player {
+  width: min(100%, 29rem);
+  justify-self: center;
+}
+
+.portal-hero .portal-player-controls:not([hidden]) {
+  --player-gold: #e8cb8e;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: clamp(.35rem, 1.4vw, .8rem);
+  row-gap: .2rem;
+  padding: .6rem .8rem;
+  background:
+    radial-gradient(ellipse at 12% 0%, #53422b66, transparent 56%),
+    linear-gradient(165deg, #202536f5, #0b101cf7 72%);
+  border: 1px solid #af8d58;
+  border-radius: .75rem .35rem;
+  box-shadow: inset 0 0 0 2px #10121e, inset 0 0 0 3px #b0905770,
+    0 4px 12px #0008;
+}
+
+.portal-player-title {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  color: #f4d492;
+  font: 700 1rem Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.portal-player-wave {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  width: 100%;
+  height: 1.55rem;
+}
+
+.portal-hero .portal-player-controls input {
+  accent-color: var(--player-gold);
+}
+
+.portal-hero .portal-player-controls :focus-visible {
+  outline: 2px solid var(--player-gold);
+  outline-offset: 3px;
+}
+
+.portal-hero [data-player-play] {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  color: #24190f;
+  background: radial-gradient(circle at 38% 25%, #f9e9bd, #ddba76 62%, #9a6d39);
+  border: 1px solid #f1d49a;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #caa76a43, 0 2px 6px #0009;
+}
+
+.portal-hero [data-player-play]:hover {
+  filter: brightness(1.12);
+}
+
+.portal-hero [data-player-seek] {
+  grid-column: 2;
+  grid-row: 3;
+  height: .85rem;
+}
+
+.portal-hero [data-player-time] {
+  grid-column: 2;
+  grid-row: 4;
+  color: #e2d7bf;
+  line-height: 1;
+  justify-self: end;
+}
+
+.portal-player-sound {
+  grid-column: 3;
+  grid-row: 3 / span 2;
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.portal-player-sound [data-player-volume] {
+  width: clamp(1.7rem, 5vw, 3.25rem);
+  height: .85rem;
+}
+
+.portal-player-sound .btn {
+  min-width: 2rem;
+  min-height: 1.8rem;
+  padding: .15rem .3rem;
+  border-color: transparent;
+  background: transparent;
+  color: #f3dfaa;
+  line-height: 1.2;
+}
+
+.portal-player-sound .btn:hover {
+  background: #b8945e35;
+}
+
+.portal-player-sound [aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.portal-player [data-player-time] {
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-player-controls [role="status"]:empty {
+  display: none;
+}
+
+.portal-player-controls [role="status"] {
+  grid-column: 1 / -1;
+}
+
+
+.portal-player-floating {
+  position: fixed;
+  inset-inline-end: 1rem;
+  inset-block-end: 1rem;
+  z-index: 20;
+  width: min(calc(100% - 2rem), 19rem);
+}
+
+.portal-player-floating .portal-player-controls:not([hidden]) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.portal-player-floating.is-compact {
+  width: auto;
+}
+
+.portal-player-floating.is-compact .portal-player-controls:not([hidden]) {
+  grid-template-columns: auto auto;
+}
+
+.portal-player-floating.is-compact input,
+.portal-player-floating.is-compact [data-player-time] {
+  display: none;
+}

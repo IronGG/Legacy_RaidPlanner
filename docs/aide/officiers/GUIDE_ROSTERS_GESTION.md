@@ -128,7 +128,7 @@ Consulte les compteurs. Glisse un joueur sur une place, ou clique sur lui puis s
 
 ![Composition de la salle.](assets/docs/rosters-11.png)
 
-1. Fiche du personnage : rôle, GS et statut.
+1. Fiche du personnage avec son rôle, son CP et son statut.
 2. Place libre : clique sur + ou Changer le rôle selon l’action voulue.
 
 Un titulaire doit confirmer son absence avant de libérer sa place. Si le Raid Leader est absent, désigne un autre responsable avant de le retirer. La composition de cette salle ne modifie pas le roster permanent.
@@ -180,19 +180,19 @@ Repasser en privé ferme le recrutement général sans retirer les personnes dé
 
 ## Modifier la salle et les inscriptions
 
-Modifier la salle permet d’ajuster les informations de sortie, les conditions d’inscription, la réserve, le GS minimum et les notes. Prolonger de 30 min ou Clore les inscriptions agit sur la salle, pas sur le roster permanent.
+Modifier la salle permet d’ajuster les informations de sortie, les conditions d’inscription, la réserve, le CP minimum et les notes. Prolonger de 30 min ou Clore les inscriptions agit sur la salle, pas sur le roster permanent.
 
 ![Formulaire de modification de la salle.](assets/docs/rosters-19.png)
 
 1. Modifie le raid et la difficulté si nécessaire.
 2. Ajuste le nom, l’étape, l’objectif ou le départ.
 3. Choisis la durée des inscriptions ou Ne pas changer.
-4. Renseigne la réserve et le GS minimum si nécessaire.
+4. Renseigne la réserve et le CP minimum si nécessaire.
 5. Choisis si les joueurs déjà clear sont acceptés.
 6. Ajoute les notes utiles.
 7. Enregistre les changements.
 
-Ne pas changer conserve la durée actuelle. Une nouvelle durée est comptée à partir de maintenant et peut rouvrir les inscriptions. Le GS minimum et le refus des joueurs déjà clear concernent les prochaines arrivées ; les personnes déjà inscrites ne sont pas retirées. Les notes peuvent préciser le vocal, les consommables et la stratégie.
+Ne pas changer conserve la durée actuelle. Une nouvelle durée est comptée à partir de maintenant et peut rouvrir les inscriptions. Les conditions de CP et de clear s’appliquent aux nouvelles inscriptions. Les personnes déjà en place restent dans la salle. Lors d’un changement de personnage, le site vérifie les conditions pour le personnage choisi. Les notes peuvent préciser le vocal, les consommables et la stratégie.
 
 ![Commandes de gestion.](assets/docs/rosters-09.png)
 

@@ -1,27 +1,31 @@
 <?php
 declare(strict_types=1);
 
-/*
- * Bot Discord des wars. Il fonctionne par « interactions HTTP » : pas de programme allumé en permanence,
- * c'est Discord qui appelle public/discord.php à chaque clic (requête signée Ed25519).
- *
- *  - Le bot poste le message d'une war (compteurs par rôle, boutons de réponse) dans le salon des wars :
- *    bouton « Publier sur Discord » de la page War, ou tout seul « auto_post_hours » avant (public/cron.php).
- *  - Un clic : les interactions War utilisent uniquement un compte Discord déjà lié manuellement.
- *  - Une réponse donnée sur le site met aussi le message à jour (au plus une modification toutes les 2 s).
- *  - Annonce « compo publiée » et rappel avant la war dans le salon.
- * Réglages non secrets : 'discord' dans config.php. Jeton du bot et clé du cron : data/discord.php (bin/discord.php setup).
- */
+// Client Discord partagé par les modules Legacy ; les interactions HTTP sont vérifiées dans public/discord.php.
 
-final class DiscordError extends UserError {}
+class DiscordError extends UserError {}
+
+final class DiscordRateLimited extends DiscordError
+{
+    public function __construct(public readonly int $retryAt, public readonly bool $requestSent = true)
+    {
+        parent::__construct('Discord limite les envois pour le moment ; nouvel essai sous peu.', 429);
+    }
+}
+
+final class DiscordTransportError extends DiscordError {}
 require_once __DIR__ . "/discord_credentials.php";
 require_once __DIR__ . "/bot_diagnostic.php";
+require_once __DIR__ . '/discord_cron.php';
+require_once __DIR__ . '/discord_queue.php';
+require_once __DIR__ . '/bot_portal_announcements.php';
+require_once __DIR__ . '/discord_replays.php';
+require_once __DIR__ . '/bot_war_publication.php';
 
 const DISCORD_API      = 'https://discord.com/api/v10';
 const DISCORD_SYNC_GAP = 2;      // secondes minimum entre deux modifications d'un même message
 const DISCORD_EPHEMERAL = 64;    // message visible seulement par la personne qui a cliqué
 const DISCORD_STATUS_STYLE = ['present' => 3, 'late' => 1, 'tentative' => 2, 'bench' => 2, 'absent' => 4]; // vert, bleu, gris, gris, rouge
-const DISCORD_STATUS_MARK  = ['late' => ' ⏳', 'tentative' => ' ❔'];
 
 /** Réglage du bot (config.php > 'discord'). */
 function dcfg(string $key): mixed
@@ -31,7 +35,7 @@ function dcfg(string $key): mixed
         $private = discord_secrets();
         if (isset($private[$key])) return $private[$key];
     }
-    $editable = ['raid_enabled','raid_interactions','raid_create','raid_channel_id','raid_mention','raid_mention_role','local_mode','dungeon_enabled','dungeon_interactions','dungeon_create','dungeon_channel_id','dungeon_mention','dungeon_mention_role','bot_enabled','enabled','war_interactions','application_id','guild_id','war_channel_id','site_url','auto_post_hours','remind_minutes','announce_compo','post_time','reminders','compo_channel_id','war_mention','war_mention_role'];
+    $editable = ['raid_enabled','raid_interactions','raid_channel_id','raid_mention','raid_mention_role','local_mode','dungeon_enabled','dungeon_interactions','dungeon_channel_id','dungeon_mention','dungeon_mention_role','bot_enabled','enabled','war_interactions','application_id','guild_id','war_channel_id','site_url','remind_minutes','announce_compo','post_time','reminders','compo_channel_id','war_mention','war_mention_role'];
     if (in_array($key, $editable, true)) {
         $saved = json_decode(kv_get('bot_settings', '{}'), true);
         if (is_array($saved) && array_key_exists($key, $saved)) return $saved[$key];
@@ -52,7 +56,7 @@ function discord_secrets(bool $reload = false): array
 /** Le bot peut poster : activé, identifiants renseignés et jeton présent. */
 function bot_bot_enabled(): bool
 {
-    return (bool) (dcfg('bot_enabled') ?? true);
+    return site_feature_enabled('discord');
 }
 
 function discord_enabled(): bool
@@ -75,10 +79,47 @@ function discord_verify(string $sigHex, string $timestamp, string $body): bool
     }
 }
 
+/** Clé partagée pour une route Discord et sa ressource principale. */
+function discord_rate_limit_key(string $method, string $path): string
+{
+    $route = preg_replace('~(/messages)/[0-9]+(?=/|$)~', '$1/:id', explode('?', $path, 2)[0]);
+    return 'discord_rate_limit_' . hash('sha256', $method . ' ' . $route);
+}
+
+function discord_rate_bucket_key(string $bucket, string $path): string
+{
+    preg_match('~^/(channels|guilds|webhooks)/(\d+)(?:/([^/?]+))?~', $path, $parts);
+    $major = ($parts[1] ?? '').'/'.($parts[2] ?? '');
+    if (($parts[1] ?? '') === 'webhooks') $major .= '/'.($parts[3] ?? '');
+    return 'discord_rate_bucket_'.hash('sha256', $bucket.' '.$major);
+}
+
+function discord_retry_deadline(mixed $seconds): int
+{
+    $delay = is_numeric($seconds) ? (float) $seconds : 1.0;
+    return (int) ceil(microtime(true) + max(0.1, $delay));
+}
+
+function discord_rate_limit_store(string $key, int $until): void
+{
+    q('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value
+       WHERE CAST(kv.value AS INTEGER) < CAST(excluded.value AS INTEGER)', [$key, (string) $until]);
+}
+
 /** Appel à l'API de Discord (JSON). Lance DiscordError avec un message lisible si Discord refuse. */
 function discord_api(string $method, string $path, ?array $json = null, bool $auth = true): array
 {
     if (!function_exists('curl_init')) throw new DiscordError("L'extension cURL de PHP manque sur ce serveur.");
+    $rateKey = discord_rate_limit_key($method, $path);
+    $globalKey = 'discord_rate_limit_global';
+    $bucketKey = '';
+    if ($auth) {
+        $bucketKey = kv_get($rateKey.'_bucket');
+        $blockedUntil = max((int) kv_get($globalKey), (int) kv_get($rateKey),
+            $bucketKey === '' ? 0 : (int) kv_get($bucketKey));
+        if ($blockedUntil > time()) throw new DiscordRateLimited($blockedUntil, false);
+    }
+    $rateHeaders = [];
     $base = rtrim((string) (dcfg('api_base') ?: DISCORD_API), '/');
     $headers = ['Accept: application/json', 'User-Agent: DiscordBot (' . (dcfg('site_url') ?: 'https://localhost') . ', 1.0)'];
     if ($auth) $headers[] = 'Authorization: Bot ' . (discord_secrets()['bot_token'] ?? '');
@@ -89,18 +130,29 @@ function discord_api(string $method, string $path, ?array $json = null, bool $au
         CURLOPT_TIMEOUT        => 8,
         CURLOPT_CONNECTTIMEOUT => 4,
         CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$rateHeaders): int {
+            if (str_starts_with($line, 'HTTP/')) $rateHeaders = [];
+            $parts = explode(':', $line, 2);
+            if (count($parts) === 2) {
+                $name = strtolower(trim($parts[0]));
+                if (in_array($name, ['retry-after', 'x-ratelimit-reset-after', 'x-ratelimit-remaining', 'x-ratelimit-global', 'x-ratelimit-bucket'], true)) {
+                    $rateHeaders[$name] = trim($parts[1]);
+                }
+            }
+            return strlen($line);
+        },
     ]);
     if ($json !== null) {
         // La bannière locale est transmise directement à Discord, même sous Docker.
-        $dungeonImage = $json['_bot_dungeon_image'] ?? null;
-        unset($json['_bot_dungeon_image']);
+        $attachment = $json['_bot_attachment'] ?? $json['_bot_dungeon_image'] ?? null;
+        unset($json['_bot_attachment'], $json['_bot_dungeon_image']);
         $banner = $json['_bot_banner'] ?? null;
         $image = $json['_bot_compo_image'] ?? null;
         unset($json['_bot_compo_image']);
         unset($json['_bot_banner']);
-        if ($dungeonImage !== null) {
-            $json['attachments'] = [['id'=>0,'filename'=>$dungeonImage['name']]];
-            curl_setopt($ch, CURLOPT_POSTFIELDS, ['payload_json'=>json_encode($json, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'files[0]'=>new CURLFile($dungeonImage['path'],$dungeonImage['mime'],$dungeonImage['name'])]);
+        if ($attachment !== null) {
+            $json['attachments'] = [['id'=>0,'filename'=>$attachment['name']]];
+            curl_setopt($ch, CURLOPT_POSTFIELDS, ['payload_json'=>json_encode($json, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'files[0]'=>new CURLFile($attachment['path'],$attachment['mime'],$attachment['name'])]);
         } elseif ($image !== null) {
             $json['attachments'] = [['id'=>0,'filename'=>'composition.png']];
             curl_setopt($ch, CURLOPT_POSTFIELDS, ['payload_json'=>json_encode($json, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), 'files[0]'=>new CURLFile($image,'image/png','composition.png')]);
@@ -125,9 +177,25 @@ function discord_api(string $method, string $path, ?array $json = null, bool $au
     $err = curl_error($ch);
     bot_diag_queue('api', in_array($method,['GET','POST','PATCH','DELETE','PUT'],true)?$method:'Autre', (hrtime(true)-$diagStart)/1e6,$code,$body===false?'Transport':($code>=400?'Erreur HTTP':'Réponse'));
     unset($ch);
-    if ($body === false) throw new DiscordError("Discord injoignable ($err).");
+    if ($body === false) throw new DiscordTransportError("Discord injoignable ($err).");
     $data = json_decode((string) $body, true);
-    if ($code === 429) throw new DiscordError('Discord limite les envois pour le moment ; nouvel essai sous peu.', 429);
+    if ($auth && !empty($rateHeaders['x-ratelimit-bucket'])) {
+        $updatedBucket = discord_rate_bucket_key($rateHeaders['x-ratelimit-bucket'], $path);
+        if ($updatedBucket !== $bucketKey) kv_set($rateKey.'_bucket', $updatedBucket);
+        $bucketKey = $updatedBucket;
+    }
+    if ($code === 429) {
+        $retryAfter = $data['retry_after'] ?? $rateHeaders['retry-after'] ?? $rateHeaders['x-ratelimit-reset-after'] ?? null;
+        $retryAt = discord_retry_deadline($retryAfter);
+        if ($auth) {
+            $global = !empty($data['global']) || ($rateHeaders['x-ratelimit-global'] ?? '') === 'true';
+            discord_rate_limit_store($global ? $globalKey : ($bucketKey ?: $rateKey), $retryAt);
+        }
+        throw new DiscordRateLimited($retryAt);
+    }
+    if ($auth && ($rateHeaders['x-ratelimit-remaining'] ?? '') === '0' && isset($rateHeaders['x-ratelimit-reset-after'])) {
+        discord_rate_limit_store($bucketKey ?: $rateKey, discord_retry_deadline($rateHeaders['x-ratelimit-reset-after']));
+    }
     if ($code === 401) throw new DiscordError('Jeton du bot refusé par Discord : refais « php bin/discord.php setup ».', 401);
     if ($code === 403 && (int)($data['code'] ?? 0) === 50007) throw new DiscordError('Discord HTTP 403 / code 50007 : impossible d’envoyer un message privé à cet utilisateur.', 403);
     if ($code === 403) throw new DiscordError('Le bot n\'a pas les droits nécessaires dans ce salon (voir, envoyer des messages, intégrer des liens).', 403);
@@ -189,25 +257,6 @@ function discord_message_link(array $war): string
 function discord_escape(string $s): string
 {
     return preg_replace('/([\\\\*_~`|>#\[\]()-])/u', '\\\\$1', $s) ?? $s;
-}
-
-/** Liste de joueurs pour un champ du message (1024 caractères au plus par champ). */
-function discord_names(array $players, bool $inline = false): string
-{
-    $emojis = (array) dcfg('class_emojis');
-    $parts = [];
-    $len = 0;
-    foreach (array_values($players) as $i => $s) {
-        $line = (isset($emojis[$s['classe']]) ? $emojis[$s['classe']] . ' ' : '') . discord_escape($s['pseudo'])
-            . ($s['cp'] !== null && $s['cp'] !== '' && !$inline ? ' · ' . fmt_cp($s['cp']) : '') . (DISCORD_STATUS_MARK[$s['status']] ?? '');
-        if ($len + mb_strlen($line) + 1 > 980) {
-            $parts[] = '… et ' . (count($players) - $i) . ' autre' . (count($players) - $i > 1 ? 's' : '');
-            break;
-        }
-        $parts[] = $line;
-        $len += mb_strlen($line) + 1;
-    }
-    return $parts ? implode($inline ? ', ' : "\n", $parts) : '—';
 }
 
 /** Les inscriptions Discord sont indépendantes des annonces automatiques. */
@@ -279,87 +328,6 @@ function discord_war_message(array $war): array
     return $payload;
 }
 
-/* ---------------------------------------------------------------------------------------------------------
- * Liaison des comptes : l'identifiant Discord est la clé ; le pseudo ne sert qu'au tout premier clic.
- * ------------------------------------------------------------------------------------------------------- */
-
-/** « [Legacy]Junee » → « Junee » ; « 𝕰𝖑𝖊𝖓𝖆 » → « Elena » ; garde lettres, chiffres, - et _. */
-function discord_clean_name(string $s): string
-{
-    if (class_exists('Normalizer')) $s = Normalizer::normalize($s, Normalizer::FORM_KC) ?: $s;
-    do {
-        $before = $s;
-        $s = preg_replace('/^\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*/u', '', $s) ?? $s; // tags de guilde en tête
-    } while ($s !== $before);
-    return preg_replace('/[^\p{L}\p{N}_\-]+/u', '', $s) ?? '';
-}
-
-/** Pseudos possibles d'un membre Discord : pseudo du serveur, nom d'affichage, nom d'utilisateur, et leurs morceaux. */
-function discord_name_candidates(array $dm): array
-{
-    $user = (array) ($dm['user'] ?? []);
-    $out = [];
-    foreach ([$dm['nick'] ?? null, $user['global_name'] ?? null, $user['username'] ?? null] as $src) {
-        if (!is_string($src) || trim($src) === '') continue;
-        $whole = discord_clean_name($src);
-        $stripped = preg_replace('/^\s*(?:\[[^\]]*\]|\([^)]*\)|\{[^}]*\})\s*/u', '', $src) ?? $src;
-        $parts = array_map('discord_clean_name', preg_split('/[|\/\\\\,;•·]+|\s+/u', $stripped) ?: []);
-        foreach ([$whole, ...$parts] as $c) {
-            if ($c !== '' && validate_pseudo($c) === null && !isset($out[mb_strtolower($c)])) $out[mb_strtolower($c)] = $c;
-        }
-    }
-    return array_values($out);
-}
-
-/**
- * Membre du site pour la personne qui a cliqué. Lie ou crée le profil au premier clic si $create.
- * Renvoie [membre, note à lui montrer ou null]. Lance DiscordError (message à montrer) si c'est impossible.
- */
-function discord_member_for(array $dm, bool $create = true): array
-{
-    $user = (array) ($dm['user'] ?? []);
-    $did = (string) ($user['id'] ?? '');
-    if ($did === '' || !ctype_digit($did)) throw new DiscordError('Compte Discord inconnu.');
-    $required = array_map('strval', (array) dcfg('member_role_ids'));
-    if ($required && !array_intersect($required, array_map('strval', (array) ($dm['roles'] ?? [])))) {
-        throw new DiscordError('Réservé aux membres de la légion ' . cfg('aion_legion') . ' (il te manque le rôle Discord de la légion).');
-    }
-    $display = (string) ($dm['nick'] ?? $user['global_name'] ?? $user['username'] ?? '');
-    return tx(function () use ($did, $display, $dm, $create) {
-        $m = q('SELECT * FROM members WHERE discord_id = ?', [$did])->fetch();
-        if ($m) {
-            if ((string) $m['discord_name'] !== $display) q('UPDATE members SET discord_name = ? WHERE id = ?', [$display, $m['id']]);
-            return [$m, null];
-        }
-        $cands = discord_name_candidates($dm);
-        $found = [];
-        foreach ($cands as $c) {
-            foreach (q('SELECT * FROM members WHERE pseudo = ?', [$c])->fetchAll() as $row) $found[(int) $row['id']] = $row;
-        }
-        $free = array_filter($found, fn($r) => $r['discord_id'] === null);
-        if (count($free) === 1) {
-            $m = reset($free);
-            q('UPDATE members SET discord_id = ?, discord_name = ?, updated_at = ? WHERE id = ?', [$did, $display, time(), $m['id']]);
-            return [member_by_id((int) $m['id']), 'Ton compte Discord est maintenant lié au profil « ' . $m['pseudo'] . ' » du site.'];
-        }
-        if (count($free) > 1) {
-            throw new DiscordError('Plusieurs profils du site correspondent à ton pseudo (' . names_list(array_column($free, 'pseudo')) . '). Demande à un officier de lier ton compte.');
-        }
-        if ($found) {
-            throw new DiscordError('Le profil « ' . reset($found)['pseudo'] . ' » est déjà lié à un autre compte Discord. Demande à un officier.');
-        }
-        if (!$create) {
-            throw new DiscordError('Ton compte Discord n\'est pas encore lié à un profil du site : réponds d\'abord à une war avec les boutons.');
-        }
-        $pseudo = $cands[0] ?? null;
-        if ($pseudo === null) {
-            throw new DiscordError('Ton pseudo Discord ne peut pas servir de pseudo sur le site (2 à 20 lettres, chiffres, - ou _). Demande à un officier.');
-        }
-        q('INSERT INTO members (pseudo, discord_id, discord_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [$pseudo, $did, $display, time(), time()]);
-        return [member_by_pseudo($pseudo), 'Profil « ' . $pseudo . ' » créé sur le site et lié à ton compte Discord. Ta classe et ton CP seront lus en jeu ; un officier vérifiera tes infos.'];
-    });
-}
-
 /** Lien fait par un officier depuis le profil (identifiant Discord, vide pour délier). */
 function discord_set_link(array $member, string $discordId, array $me): string
 {
@@ -409,40 +377,30 @@ function bot_test_mention(): string {
     return bot_mention_result($msg,$mention);
 }
 
-function discord_post_war(int $warId, ?array $me = null, bool $force = false, bool $ping = false): string
+function discord_post_war(int $warId, ?array $me = null, bool $force = false, bool $ping = false, bool $confirmRetry = false): string
 {
     if (!bot_bot_enabled()) throw new DiscordError('Le bot Discord est désactivé.');
     if (!$force && !discord_enabled()) throw new DiscordError('Module War désactivé.');
-    return bot_lock(function () use ($warId,$force,$ping) {
+    return bot_lock(function () use ($warId,$force,$ping,$confirmRetry) {
         $war=war_by_id($warId);
         if (!$war) throw new DiscordError('War introuvable.');
-        $channel=(string)dcfg('war_channel_id');
         if ($war['discord_message_id']) {
             try {
                 discord_api('PATCH','/channels/'.$war['discord_channel_id'].'/messages/'.$war['discord_message_id'],discord_war_message($war));
-                q('UPDATE wars SET discord_synced_at=?, discord_dirty=0, discord_error=NULL WHERE id=?',[time(),$warId]);
+                q('UPDATE wars SET discord_synced_at=?, discord_dirty=CASE WHEN version=? THEN 0 ELSE 1 END, discord_error=NULL WHERE id=?',[time(),$war['version'],$warId]);
+                if ($force) kv_set('bot_suppressed_'.$warId, '');
                 return 'Annonce actualisée.';
-            } catch (DiscordError $e) { if ($e->getCode()!==404) throw $e; }
+            } catch (DiscordError $e) {
+                if ($e->getCode() !== 404) throw $e;
+                if ($war['cancelled'] || $war['starts_at'] <= time()) throw new DiscordError('War annulée ou déjà commencée.');
+                q('UPDATE wars SET discord_channel_id=NULL,discord_message_id=NULL,discord_dirty=0 WHERE id=?', [$warId]);
+                // Seule l'action manuelle autorise la recréation d'un message supprimé.
+                kv_set('bot_suppressed_'.$warId, '1');
+                $war = war_by_id($warId);
+            }
         }
         if ($war['cancelled'] || $war['starts_at'] <= time()) throw new DiscordError('War annulée ou déjà commencée.');
-        // Une nouvelle annonce ne doit pas hériter de la mention d’un message supprimé.
-        kv_set('bot_war_ping_'.$warId,'');
-        $payload=discord_war_message($war);
-        $mention='';
-        unset($payload['content'],$payload['embeds']);
-        if (!$force || $ping) {
-            [$mention,$allowed]=bot_war_mention();
-            if ($mention!=='') { array_unshift($payload['components'],['type'=>10,'content'=>$mention]); $payload['allowed_mentions']=$allowed; }
-        }
-        $payload['nonce']='war-'.$warId.'-'.bin2hex(random_bytes(5)); $payload['enforce_nonce']=true;
-        $msg=discord_api('POST','/channels/'.$channel.'/messages',$payload);
-        if (empty($msg['id'])) throw new DiscordError('Message non confirmé.');
-        if ($mention!=='') {
-            kv_set('bot_war_ping_'.$warId,$mention);
-            bot_log('Mention annonce',$warId,bot_mention_result($msg,$mention));
-        }
-        q('UPDATE wars SET discord_channel_id=?,discord_message_id=?,discord_dirty=0,discord_synced_at=?,discord_error=NULL WHERE id=?',[$channel,$msg['id'],time(),$warId]);
-        return 'Annonce publiée.';
+        return bot_war_publish_manual($war, !$force || $ping, $force && $confirmRetry);
     });
 }
 
@@ -450,44 +408,62 @@ function discord_post_war(int $warId, ?array $me = null, bool $force = false, bo
  * Met le message Discord à jour s'il y a eu des changements depuis la dernière fois, au plus une fois toutes les
  * DISCORD_SYNC_GAP secondes. En cas d'échec, le message reste à mettre à jour et l'erreur s'affiche chez les officiers.
  */
-function discord_sync_war(int $warId, bool $force = false): bool
+function discord_sync_war(int $warId, bool $force = false, bool $queueWorker = false): bool
 {
     if (!$force && !discord_enabled()) return false;
     if (!bot_bot_enabled()) return false;
-    return bot_lock(function () use ($warId, $force) {
-    $now = time();
-    $claimed = q('UPDATE wars SET discord_dirty = 0, discord_synced_at = ? WHERE id = ? AND discord_message_id IS NOT NULL
-                  AND discord_dirty = 1 AND COALESCE(discord_synced_at, 0) <= ?', [$now, $warId, $now - ($force ? 0 : DISCORD_SYNC_GAP)])->rowCount();
-    if (!$claimed) return false;
-    $war = war_by_id($warId);
-    try {
-        discord_api('PATCH', '/channels/' . $war['discord_channel_id'] . '/messages/' . $war['discord_message_id'], discord_war_message($war));
-        q('UPDATE wars SET discord_error = NULL WHERE id = ?', [$warId]);
-        return true;
-    } catch (DiscordError $e) {
-        // 404 : message supprimé sur Discord, inutile d'insister (un officier peut le republier)
-        q('UPDATE wars SET discord_dirty = ?, discord_error = ? WHERE id = ?', [$e->getCode() === 404 ? 0 : 1, $e->getMessage(), $warId]);
-        return false;
-    }
+    return bot_lock(function () use ($warId, $force, $queueWorker) {
+        $war = war_by_id($warId);
+        if (!$war || !$war['discord_message_id'] || !$war['discord_dirty']) return false;
+        if (!$force && (int) $war['discord_synced_at'] + DISCORD_SYNC_GAP > time()) return false;
+        try {
+            discord_api('PATCH', '/channels/' . $war['discord_channel_id'] . '/messages/' . $war['discord_message_id'], discord_war_message($war));
+            q('UPDATE wars SET discord_dirty=CASE WHEN version=? THEN 0 ELSE 1 END, discord_synced_at=?, discord_error=NULL
+               WHERE id=? AND discord_message_id=?', [$war['version'],time(),$warId,$war['discord_message_id']]);
+            return true;
+        } catch (DiscordError $e) {
+            if ($e->getCode() === 404) {
+                q('UPDATE wars SET discord_dirty=0, discord_error=? WHERE id=? AND discord_message_id=?',
+                    [$e->getMessage(),$warId,$war['discord_message_id']]);
+            } else {
+                q('UPDATE wars SET discord_error=? WHERE id=? AND discord_message_id=?',
+                    [$e->getMessage(),$warId,$war['discord_message_id']]);
+                if ($queueWorker) throw $e;
+            }
+            return false;
+        }
     });
 }
 
-/** Après l'envoi de la page : met à jour le message de la war (le visiteur n'attend pas). */
+function discord_queue_war_refresh(array $war): void
+{
+    if (!$war['discord_message_id'] || !$war['discord_dirty']) return;
+    $id = (int) $war['id'];
+    discord_queue_enqueue('war:refresh:'.$war['discord_message_id'], 'war', 'refresh', (string) $id,
+        (int) $war['discord_synced_at'] + DISCORD_SYNC_GAP, coalesce:true, replaySafe:true);
+}
+
+function discord_drain_war_refreshes(int $limit, ?DiscordCronModule $progress = null): void
+{
+    discord_queue_drain_refreshes('war', $limit, static function (array $job): ?int {
+        if (!discord_enabled()) return time() + 60;
+        $war = war_by_id((int) $job['target']);
+        if (!$war || !$war['discord_dirty'] || $job['job_key'] !== 'war:refresh:'.$war['discord_message_id']) return null;
+        $due = (int) $war['discord_synced_at'] + DISCORD_SYNC_GAP;
+        if ($due > time()) return $due;
+        discord_sync_war((int) $job['target'], true, true);
+        return null;
+    }, $progress);
+}
+
+/** La mise à jour Discord ne bloque pas la réponse au membre. */
 function discord_sync_soon(int $warId): void
 {
     if (!discord_enabled()) return;
-    discord_after_response(fn() => discord_sync_war($warId));
-}
-
-/** Annonce dans le salon des wars (rappel, compo publiée), avec la mention du rôle choisi. */
-function discord_announce(string $text): void
-{
-    if (!discord_enabled()) return;
-    $ping = (string) dcfg('ping_role_id');
-    discord_api('POST', '/channels/' . dcfg('war_channel_id') . '/messages', [
-        'content'          => ($ping !== '' ? '<@&' . $ping . '> ' : '') . $text,
-        'allowed_mentions' => $ping !== '' ? ['roles' => [$ping]] : ['parse' => []],
-    ]);
+    discord_after_response(static function () use ($warId): void {
+        $war = war_by_id($warId);
+        if ($war && $war['discord_message_id'] && $war['discord_dirty']) discord_drain_war_refreshes(1);
+    });
 }
 
 /** Annonce « compo publiée » (bouton Publier la compo du site). */
@@ -512,6 +488,7 @@ function discord_announce_compo_soon(int $warId): void
     $snapshot=json_encode(['troops'=>$troops],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
     kv_set('bot_compo_snapshot_'.$warId,$snapshot);
     kv_set('bot_compo_pending_'.$warId,$snapshot);
+    bot_compo_enqueue($warId);
     if (bot_bot_enabled()) discord_after_response(fn()=>bot_compo($warId,true));
     } catch (Throwable $e) { error_log('Bot Discord : '.$e->getMessage()); }
 }
@@ -530,39 +507,68 @@ function discord_after_response(callable $task): void
     });
 }
 
-/**
- * Tâches à heure fixe (public/cron.php, planificateur du serveur toutes les 15 min) :
- * poster les wars qui approchent, rappeler les wars qui commencent bientôt, mettre à jour les messages en retard
- * (et désactiver les boutons des wars terminées). Renvoie un résumé lisible.
- */
+/** Exécute les modules planifiés indépendamment et renvoie leur résumé. */
 function discord_cron(): array
 {
-    $start=hrtime(true); $ok=false;
-    try { $result=discord_cron_run(); $ok=true; return $result; }
-    finally { bot_diag_queue('cron','Planificateur',(hrtime(true)-$start)/1e6,0,$ok?'Terminé (voir journal)':'Exception'); }
+    $modules = [
+        'Donjons' => fn(DiscordCronModule $progress) => bot_dungeon_cron('dungeon', $progress),
+        'Raids' => fn(DiscordCronModule $progress) => bot_dungeon_cron('raid', $progress),
+        'Rosters' => fn(DiscordCronModule $progress) => bot_roster_cron($progress),
+        'Wars' => fn(DiscordCronModule $progress) => discord_war_cron($progress),
+        'Actualités AION 2' => fn(DiscordCronModule $progress) => bot_portal_cron('aion_news', $progress),
+        'Annonces de la légion' => fn(DiscordCronModule $progress) => bot_portal_cron('legion_news', $progress),
+    ];
+    require_once __DIR__ . '/portal_news_collect.php';
+    try {
+        if (portal_news_due()) {
+            $modules['Collecte des flux AION 2'] = fn(DiscordCronModule $progress) => portal_news_collect($progress)['lines'];
+        }
+    } catch (Throwable $e) {
+        $modules['Collecte des flux AION 2'] = static function (DiscordCronModule $progress) use ($e): array {
+            throw $e;
+        };
+    }
+    $log = discord_cron_run_modules($modules);
+    try {
+        discord_prune_interaction_replays(time());
+        discord_queue_prune(time()-7*86400);
+    }
+    catch (Throwable $e) { error_log('Legacy CRON Discord · nettoyage des interactions · '.get_class($e)); }
+    return $log;
 }
-function discord_cron_run(): array
+
+function discord_war_cron(DiscordCronModule $progress): array
 {
-     $log=array_merge(bot_dungeon_cron(),bot_dungeon_cron('raid'),bot_roster_cron());
-    if (!discord_enabled()) return array_merge($log,['Module War désactivé.']);
-    $now=time();
+    if (!discord_enabled()) {
+        $progress->recordDisabled();
+        return ['Module War désactivé.'];
+    }
+    $now = time();
+    wars_ensure_upcoming($now);
+    $log = bot_war_publication_cron($now, $progress);
+    discord_drain_war_refreshes(4, $progress);
+    bot_compo_drain($progress, 1);
     q('UPDATE wars SET discord_dirty=1 WHERE discord_message_id IS NOT NULL AND starts_at + ? <= ? AND COALESCE(discord_synced_at,0)<starts_at + ?',[war_length(),$now,war_length()]);
     foreach (q('SELECT * FROM wars WHERE starts_at + ? > ? OR discord_dirty=1',[war_length(),$now])->fetchAll() as $war) {
+        if (!$progress->canContinue()) break;
         $id=(int)$war['id'];
         try {
-            $due=(new DateTimeImmutable('@'.$war['starts_at']))->setTimezone(new DateTimeZone(date_default_timezone_get()))->modify('-2 days');
-            [$h,$m]=explode(':',dcfg('post_time')?:'18:00'); $due=$due->setTime((int)$h,(int)$m);
-            if (!$war['discord_message_id'] && kv_get('bot_suppressed_'.$id)==='' && !$war['cancelled'] && $war['starts_at']>$now && $now >= $due->getTimestamp()) { $log[]=discord_post_war($id); bot_log('Publication automatique',$id,'OK'); }
-            elseif ($war['discord_message_id'] && $war['discord_dirty']) discord_sync_war($id);
-            if (!$war['cancelled'] && $war['starts_at']>$now && war_by_id($id)['discord_message_id']) {
-                $remaining=$war['starts_at']-$now;
-                $reminders=dcfg('reminders')??[1440,60,15]; sort($reminders);
-                foreach ($reminders as $minutes) if ($remaining <= $minutes*60) { bot_reminder($id,(int)$minutes,false); break; }
+            if ($war['discord_message_id'] && $war['discord_dirty']) discord_queue_war_refresh($war);
+            $minutes = bot_war_reminder_due($war, $now);
+            if ($minutes !== null && kv_get('bot_reminder_'.$id.'_'.$minutes) === '') {
+                $target = $id.':'.$minutes;
+                discord_queue_enqueue('war:reminder:'.$target, 'war', 'reminder', $target);
             }
-            if (kv_get('bot_compo_pending_'.$id)!=='') bot_compo($id);
-        } catch (Throwable $e) { bot_log('Automatisation',$id,$e->getMessage(),'Bot Discord','error'); $log[]='War '.$id.' : '.$e->getMessage(); }
+            if (kv_get('bot_compo_pending_'.$id)!=='') bot_compo_enqueue($id, replaceRunning:false);
+        } catch (DiscordRateLimited $e) {
+            $progress->recordDeferred();
+            $log[] = 'War '.$id.' : travail différé par Discord.';
+        } catch (Throwable $e) { $progress->recordFailure(); bot_log('Automatisation',$id,$e->getMessage(),'Bot Discord','error'); $log[]='War '.$id.' : '.$e->getMessage(); }
     }
-    return $log ?: ['Rien à faire.'];
+    bot_war_drain_reminders($progress);
+    discord_drain_war_refreshes(4, $progress);
+    bot_compo_drain($progress, 1);
+    return $log;
 }
 require_once __DIR__.'/bot.php';
 

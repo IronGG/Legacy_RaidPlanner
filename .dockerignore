@@ -12,3 +12,11 @@ public/assets/classes/custom/*
 .env
 .env.*
 __pycache__/
+
+# Médias importés du portail
+public/assets/portal/bannieres/*
+!public/assets/portal/bannieres/portal-legacy-citadelle.jpg
+!public/assets/portal/bannieres/portal-legacy-masthead.jpg
+public/assets/portal/hymnes/*
+public/assets/portal/emblemes/*
+public/assets/journal/personnalise-*

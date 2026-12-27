@@ -1,8 +1,7 @@
 <?php
-// Point d'entrée des interactions Discord (« Interactions Endpoint URL » du portail développeur).
-// Discord y envoie chaque clic sur un bouton du message d'une war, signé avec la clé de l'application.
-// Pas de session ni de jeton CSRF ici : c'est la signature Ed25519 qui prouve que la requête vient de Discord.
+// Point d’entrée HTTP des interactions signées par Discord.
 define('NO_SESSION', true);
+define('DISCORD_INTERACTION_REQUEST', true);
 require __DIR__ . '/../src/bootstrap.php';
 $GLOBALS['bot_diag_module']='Non authentifiée';
 $GLOBALS['bot_diag_outcome']='Réponse';
@@ -13,7 +12,14 @@ header('Cache-Control: no-store');
 function discord_reply(array $payload, int $code = 200): void
 {
     http_response_code($code);
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    $deferred = !empty($GLOBALS['bot_daeva_after_response']) || !empty($GLOBALS['bot_room_after_response']) || in_array($payload['type'] ?? null, [5, 6], true);
+    if ($deferred) header('Content-Length: ' . strlen($json));
+    echo $json;
+    if ($deferred && !function_exists('fastcgi_finish_request')) {
+        if (ob_get_level()) ob_flush();
+        flush();
+    }
     bot_diag_queue('interaction', $GLOBALS['bot_diag_module'], max(0,(microtime(true)-(float)($_SERVER['REQUEST_TIME_FLOAT']??microtime(true)))*1000), $code, $code===401?'Signature refusée':$GLOBALS['bot_diag_outcome']);
 }
 
@@ -28,7 +34,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit;
 }
 $body = (string) file_get_contents('php://input');
-if (!discord_verify((string) ($_SERVER['HTTP_X_SIGNATURE_ED25519'] ?? ''), (string) ($_SERVER['HTTP_X_SIGNATURE_TIMESTAMP'] ?? ''), $body)) {
+try {
+    $verified = discord_verify((string) ($_SERVER['HTTP_X_SIGNATURE_ED25519'] ?? ''), (string) ($_SERVER['HTTP_X_SIGNATURE_TIMESTAMP'] ?? ''), $body);
+} catch (PDOException $e) {
+    if (!db_is_busy($e)) throw $e;
+    $GLOBALS['bot_diag_outcome']='Base temporairement occupée';
+    discord_reply(['error' => 'temporarily unavailable'], 503);
+    exit;
+}
+if (!$verified) {
     discord_reply(['error' => 'invalid request signature'], 401);
     exit;
 }
@@ -46,13 +60,23 @@ if ((int) ($in['type'] ?? 0) === 1) {
 }
 
 require __DIR__ . '/../src/bot_interactions.php';
+$failureReply = static fn(string $text): array => (int) ($in['type'] ?? 0) === 4
+    ? ['type' => 8, 'data' => ['choices' => []]]
+    : discord_private($text);
 try {
     discord_reply(bot_handle_interaction($in));
 } catch (UserError $e) {
-    $GLOBALS['bot_diag_outcome']='Refus applicatif';
-    discord_reply(discord_private($e->getMessage()));
+    $GLOBALS['bot_diag_outcome'] = $e->diagnosticReason !== null
+        ? 'Refus applicatif · ' . $e->diagnosticReason
+        : 'Refus applicatif';
+    discord_reply($failureReply($e->getMessage()));
 } catch (Throwable $e) {
-    $GLOBALS['bot_diag_outcome']='Erreur technique';
-    error_log('Interactions Discord : '.$e->getMessage());
-    discord_reply(discord_private('Erreur technique. Réessaie depuis le RaidPlanner.'));
+    if ($e instanceof PDOException && db_is_busy($e)) {
+        $GLOBALS['bot_diag_outcome']='Base temporairement occupée';
+        discord_reply($failureReply('Legacy est temporairement occupé. Réessaie dans un instant.'));
+    } else {
+        $GLOBALS['bot_diag_outcome']='Erreur technique';
+        error_log('Interactions Discord : '.get_class($e));
+        discord_reply($failureReply('Erreur technique. Réessaie depuis le RaidPlanner.'));
+    }
 }

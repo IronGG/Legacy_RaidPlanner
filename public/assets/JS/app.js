@@ -17,9 +17,14 @@ initRaidRoom(state,say);
 import {initWarArrival} from './war-arrival.js';
 initWarArrival();
 
-// Emblème officiel introuvable (site d'Aion indisponible ou classe renommée) : on le masque et l'icône locale reste visible,
-// sans cadre d'image cassée. Capture : les erreurs d'image ne remontent pas, et les salles rechargent leur HTML.
-const hideEmblem=img=>{img.hidden=true;};
-const officialEmblem='.character-emblem-official,.hero-class-official';
-document.addEventListener('error',e=>{if(e.target instanceof HTMLImageElement && e.target.matches(officialEmblem))hideEmblem(e.target);},true);
-document.querySelectorAll(officialEmblem).forEach(img=>{if(img.complete && !img.naturalWidth)hideEmblem(img);});
+const officialEmblem = '[data-class-emblem]';
+function fallbackEmblem(img) {
+  img.removeAttribute('data-class-emblem');
+  img.src = 'assets/favicon.svg';
+}
+document.addEventListener('error', event => {
+  if (event.target instanceof HTMLImageElement && event.target.matches(officialEmblem)) fallbackEmblem(event.target);
+}, true);
+document.querySelectorAll(officialEmblem).forEach(img => {
+  if (img.complete && !img.naturalWidth) fallbackEmblem(img);
+});

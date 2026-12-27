@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
-if (current_member()) redirect('daeva.php');
+if (current_member()) redirect(site_home_url(true));
 
 $error = null;
 $pseudo = '';

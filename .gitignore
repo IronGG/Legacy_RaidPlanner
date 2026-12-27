@@ -16,3 +16,12 @@ public/assets/classes/custom/*
 *.zip
 # Cache Python (tools/)
 __pycache__/
+
+# Médias importés du portail
+public/assets/portal/bannieres/*
+!public/assets/portal/bannieres/portal-legacy-citadelle.jpg
+!public/assets/portal/bannieres/portal-legacy-masthead.jpg
+public/assets/portal/hymnes/*
+public/assets/portal/emblemes/*
+# Vidéos ajoutées depuis la configuration du journal
+public/assets/journal/personnalise-*

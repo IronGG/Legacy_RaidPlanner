@@ -1,8 +1,48 @@
 for (const form of document.querySelectorAll('.ra-form')) {
-  const image=form.querySelector('[data-preview]'), file=form.elements.image, remove=form.elements.remove_image;
-  const original=image.getAttribute('src');
-  function preview(){ const selected=file.files[0]; if(selected && selected.size<=5*1024*1024 && /^image\/(jpeg|png|webp)$/.test(selected.type)){ const reader=new FileReader(); reader.onload=()=>{if(file.files[0]===selected){image.src=reader.result;image.hidden=false;}};reader.readAsDataURL(selected);return;} image.hidden=!original||!!remove?.checked;if(original)image.src=original; }
-  file.addEventListener('change',preview);remove?.addEventListener('change',preview);
+  const image = form.querySelector('[data-preview]');
+  const file = form.elements.image;
+  const existing = form.elements.existing_image;
+  const remove = form.elements.remove_image;
+  const original = image.getAttribute('src');
+
+  function preview() {
+    const selected = file.files[0];
+    if (selected && selected.size <= 5 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(selected.type)) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (file.files[0] === selected) {
+          image.src = reader.result;
+          image.hidden = false;
+        }
+      };
+      reader.readAsDataURL(selected);
+      return;
+    }
+    const source = existing?.selectedOptions[0]?.dataset.imageUrl || (remove?.checked ? '' : original);
+    image.hidden = !source;
+    if (source) image.src = source;
+  }
+  file.addEventListener('change', () => {
+    if (file.files[0]) {
+      if (existing) existing.value = '';
+      if (remove) remove.checked = false;
+    }
+    preview();
+  });
+  existing?.addEventListener('change', () => {
+    if (existing.value) {
+      file.value = '';
+      if (remove) remove.checked = false;
+    }
+    preview();
+  });
+  remove?.addEventListener('change', () => {
+    if (remove.checked) {
+      if (existing) existing.value = '';
+      file.value = '';
+    }
+    preview();
+  });
   for(const [name,selector,fallback] of [['name','[data-preview-name]',form.dataset.previewFallback || 'Nom du raid'],['subtitle','[data-preview-subtitle]','']]) {
     const field=form.elements[name] || (name==='subtitle'?form.elements.instance_id:null);
     if(!field) continue;

@@ -25,5 +25,20 @@ services:
     command: ["while true; do php bin/discord.php roster-cron; sleep 60; done"]
     restart: unless-stopped
 
+  portal-news:
+    build: .
+    user: www-data
+    working_dir: /var/www/app
+    environment:
+      - TZ=Europe/Paris
+    volumes:
+      - .:/var/www/app
+      - guildraid-data:/var/www/app/data
+    depends_on:
+      - app
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["while true; do php bin/portal-news.php; sleep 3600; done"]
+    restart: unless-stopped
+
 volumes:
   guildraid-data:

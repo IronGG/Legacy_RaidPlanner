@@ -26,7 +26,7 @@ Le site ne propose volontairement aucun téléchargement de la base : on la réc
   `php bin/pepper.php` affiche son état ; `php bin/pepper.php rotate` la change (tout le monde doit alors
   réactiver son profil avec un nouveau code).
 - Mettre à jour l'app : remplace tous les fichiers **sauf** `data/` et les images envoyées depuis le site
-  (`public/assets/classes/custom/`, `public/assets/raids/`, `public/assets/dungeons/`). Les évolutions de la base se
+  (notamment `public/assets/portal/`, `public/assets/classes/custom/`, `public/assets/raids/`, `public/assets/dungeons/` et `public/assets/journal/`). Les évolutions de la base se
   font toutes seules (`php bin/install.php` ou premier chargement). Procédure pas à pas : section « Mise à jour d’une
   installation existante » du [guide de production](../Installation/GUIDE_PRODUCTION.md).
 
@@ -38,4 +38,4 @@ Conserver séparément les configurations privées et les fichiers importés né
 Conserver `data/discord.php` et `data/discord.key` de manière sécurisée et séparée des archives distribuées. La restauration du token chiffré exige la clé correspondante. Arrêter aussi le cron et les interactions pendant une restauration.
 
 ## Fichiers complémentaires
-Sauvegarder également `data/avatars/` pour les avatars personnels, les images importées et les configurations privées, dont `data/privacy.php` (responsable et contact de la page « Protection des données », recréable avec `php bin/privacy.php "Nom affiché" adresse@exemple.ch`). Les portraits AION 2 sont des URL enregistrées dans la base ; ils ne sont pas des fichiers locaux. La base `data/performance.sqlite` est distincte et peut être conservée si l’historique de diagnostic est utile. Ne jamais inclure les secrets ni les données personnelles dans un ZIP de code distribué.
+Sauvegarder les avatars dans `data/media/avatars/` et dans le dossier historique `data/avatars/`. Restaurer ensemble les médias importés et la base qui les référence. Conserver les configurations privées, dont `data/privacy.php` (responsable et contact de la page « Protection des données », recréable avec `php bin/privacy.php "Nom affiché" adresse@exemple.ch`). Les portraits AION 2 sont des URL enregistrées dans la base ; ils ne sont pas des fichiers locaux. La base `data/performance.sqlite` est distincte et peut être conservée si l’historique de diagnostic est utile. Ne jamais inclure les secrets ni les données personnelles dans un ZIP de code distribué.

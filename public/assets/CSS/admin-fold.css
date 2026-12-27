@@ -7,3 +7,13 @@
 .admin-fold[open] > summary { border-bottom: 1px solid var(--rule); }
 .admin-fold-body { padding: 1rem 1.25rem; }
 @media (max-width: 600px) { .admin-fold > summary, .admin-fold-body { padding: .85rem; } .admin-fold .access-list li { flex-wrap: wrap; } }
+.aion-diagnostic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.aion-diagnostic-grid code {
+  overflow-wrap: anywhere;
+}

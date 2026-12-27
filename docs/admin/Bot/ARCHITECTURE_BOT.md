@@ -11,7 +11,10 @@ Inventaire établi par comparaison des archives `Legacy_RaidPlanner_sans bot.zip
 | `public/assets/CSS/bot.css` | Styles de l'administration |
 | `src/discord_credentials.php` | Lecture, chiffrement et écriture des identifiants privés |
 | `src/bot.php` | Verrouillage, journal, rappels, compositions et suppression |
-| `src/bot_interactions.php` | Interactions entrantes Wars et Donjons |
+| `src/bot_interactions.php` | Interactions entrantes et dispatch des modules |
+| `src/bot_commands.php`, `src/bot_commands_admin.php`, `src/bot_commands_admin_view.php` | Catalogue, activation, aide et synchronisation des commandes |
+| `src/bot_room_commands.php` | Création des raids et donjons, suggestions du catalogue, accès et anti-spam |
+| `src/discord_queue.php`, `src/discord_replays.php`, `src/discord_cron.php` | File persistante, protection des interactions répétées et isolation des modules du planificateur |
 | `src/bot_dungeons.php` | Annonces et synchronisation Donjons |
 | `src/bot_compo_image.php` | Images PNG des troupes |
 | `docs/admin/Bot/GUIDE_BOT_DOCKER.md` | Guide Docker |
@@ -88,11 +91,11 @@ Cette procédure est un plan de retrait, non une désinstallation exécutée ou 
 ## Extensions Donjons et environnement commun
 
 - `src/discord.php` : `bot_local_mode()` lit le réglage `local_mode` (vrai par défaut) ; `bot_public_site_url()` centralise la validation des URL ; `bot_site_button()` produit un lien ou un bouton désactivé. `bot_public_war_url()` délègue à cette validation commune. Le cron Discord appelle également le cron Donjons.
-- `public/bot_admin.php` : enregistrement de `local_mode` dans `kv.bot_settings` et demande de synchronisation ; réglages Donjons `dungeon_enabled`, `dungeon_channel_id`, `dungeon_mention`, `dungeon_mention_role`, `dungeon_interactions`, `dungeon_create` dans le même objet JSON.
+- `public/bot_admin.php` : enregistrement de `local_mode` dans `kv.bot_settings` et demande de synchronisation ; réglages Donjons `dungeon_enabled`, `dungeon_channel_id`, `dungeon_mention`, `dungeon_mention_role`, `dungeon_interactions` dans le même objet JSON. Les commandes de création se configurent dans Commandes Discord.
 - `src/bot.php` : rappels et compositions utilisent la validation commune des liens.
 - `src/bot_dungeons.php` : lecture du catalogue et des places natives, illustration jointe depuis `public/assets/dungeons`, Components V2, suivi par clé `bot_dungeon_message_<slug>` dans `kv` (salon, message, version, état interactif et URL de navigation). Synchronisation sous verrou Discord ; suppression du message si la salle disparaît. Les rôles sont dynamiques, les pastilles de couleur sont prédéfinies.
 - `src/rooms.php` : intégration de la synchronisation Donjons dans les mutations des salles ; préserver les fonctions natives lors d’un retrait du bot Discord.
-- `src/bot_interactions.php` : traitement des inscriptions et désinscriptions Donjons en complément des Wars. Gestion des salles disponible ; création depuis Discord reportée.
+- `src/bot_interactions.php` : traitement des inscriptions et désinscriptions Donjons en complément des Wars. Gestion des salles et dispatch des commandes de création vers le formulaire et les fonctions natives.
 
 Le mode local est une politique de navigation, non une frontière réseau ni une désactivation des interactions. La validation HTTPS ne réalise pas de contrôle DNS ou de disponibilité. Aucune nouvelle migration SQLite n’est requise par le correctif de mode local.
 
@@ -137,3 +140,11 @@ Pour retirer cette extension, désactiver le module, arrêter le service dédié
 ## Transfert d’hébergement
 
 La commande `php bin/discord-migration.php --confirm` désactive explicitement les modules et OAuth2 sur la destination restaurée. Elle ne s’exécute pas lors d’une mise à jour ordinaire. Voir le guide Migration. Ne jamais démarrer le planificateur de destination avant cette étape.
+
+## Commandes de création et synchronisation
+
+Les définitions des commandes sont regroupées dans `bot_commands_catalog()`. Les sélections existantes Daeva et Intégration restent dans leurs réglages. Les créations /raid et /donjon sont enregistrées dans la clé SQLite `bot_room_commands`, vide par défaut. La référence `bot_commands_owned_<application>_<serveur>` reprend les anciennes références de commandes ; la synchronisation compare leurs définitions et intervient uniquement sur les commandes gérées par Legacy.
+
+`bot_room_commands.php` lit le catalogue et vérifie le compte lié, la permission `can_create_room()`, le salon, le serveur, le rôle et l’activation. Les données passent par `room_form_read()` et `room_create()`. Le garde transactionnel réserve l’interaction et le délai de quinze secondes dans SQLite avant l’insertion. Le journal de salle déclenche le mécanisme de publication persistant existant ; la réponse privée peut être envoyée avant le traitement Discord.
+
+Aucun nouveau processus, tunnel, service ni migration de schéma n’est nécessaire. Le module utilise le même point d’entrée signé et le même planificateur que les autres modules. Les diagnostics enregistrent les créations sous Raid et Donjon et les motifs fixes des refus.

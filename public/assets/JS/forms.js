@@ -16,6 +16,7 @@ export function initForms({board,unpick,post},initConfirm) {
     form.querySelectorAll('[data-donjon-only]').forEach(el => { el.hidden = !donjon; el.querySelectorAll('input').forEach(input => { input.disabled = !donjon; }); });
     form.querySelectorAll('[data-abyss-only]').forEach(el => { el.hidden = !abyss; el.querySelectorAll('input,select').forEach(input => { input.disabled = !abyss; }); });
     form.querySelectorAll('[data-raid-only]').forEach(function (el) { el.hidden = donjon || abyss; });
+    form.querySelectorAll('[data-non-abyss]').forEach(el => { el.hidden = abyss; el.querySelector('input').disabled = abyss; });
   }
   document.querySelectorAll('form').forEach(function (f) { if (f.querySelector('input[name="kind"]')) syncKind(f); });
   document.addEventListener('change', function (ev) {

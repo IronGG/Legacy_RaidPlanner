@@ -23,23 +23,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--aether); outline
 .check input { width: 1.05rem; height: 1.05rem; accent-color: var(--gold); }
 
 .chips { display: flex; flex-wrap: wrap; gap: .4rem; }
-.chip-input input, .class-option input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-input input { position: absolute; opacity: 0; pointer-events: none; }
 .chip-input span {
   display: inline-block; padding: .45rem .8rem; border: 1px solid var(--rule); border-radius: 999px;
   cursor: pointer; font-size: .92rem; user-select: none;
 }
 .chip-input input:checked + span { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); font-weight: 600; }
 .chip-input input:focus-visible + span { outline: 2px solid var(--aether); outline-offset: 2px; }
-
-.class-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: .5rem; }
-.class-option {
-  display: flex; flex-direction: column; align-items: center; gap: .35rem; padding: .7rem .3rem .55rem;
-  border: 1px solid var(--rule); border-radius: var(--radius); cursor: pointer; font-size: .85rem; text-align: center;
-}
-.class-option:hover { border-color: var(--mist); }
-.class-option:has(input:checked) { border-color: var(--gold); background: rgba(227, 184, 102, .1); }
-.class-option:has(input:focus-visible) { outline: 2px solid var(--aether); outline-offset: 2px; }
-.class-option:has(input:checked) span { color: var(--gold); font-weight: 600; }
 
 .auth { max-width: 440px; margin: 2rem auto; }
 .auth-wide { max-width: 760px; }

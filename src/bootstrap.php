@@ -15,6 +15,8 @@ require __DIR__ . '/performance.php';
 perf_start();
 require __DIR__ . '/lists.php';
 require __DIR__ . '/db.php';
+require __DIR__ . '/site_features.php';
+require __DIR__ . '/daeva_journal.php';
 require __DIR__ . '/auth.php';
 require __DIR__ . '/account_avatar.php';
 require __DIR__ . '/rooms.php';
@@ -42,7 +44,9 @@ if (PHP_SAPI !== 'cli') {
         if (is_post()) {
             csrf_check();
         }
-        // Avant tout traitement, pour que la page et les inscriptions voient déjà la nouvelle semaine
-        weekly_reset_if_due();
+        if (!defined('SKIP_WEEKLY_RESET')) {
+            // Avant tout traitement, pour que la page et les inscriptions voient déjà la nouvelle semaine.
+            weekly_reset_if_due();
+        }
     }
 }

@@ -24,9 +24,22 @@ switch ($cmd) {
         echo $secrets ? "Laisse vide pour garder le jeton actuel.\n" : '';
         echo 'Jeton : ';
         $tty = stream_isatty(STDIN);
-        if ($tty) system('stty -echo');
-        $token = trim((string) fgets(STDIN));
-        if ($tty) system('stty echo');
+        if ($tty) {
+            if (!function_exists('system')) {
+                fwrite(STDERR, "La saisie masquée est indisponible ; utilise Configuration dans l’administration du bot.\n");
+                exit(1);
+            }
+            system('stty -echo', $status);
+            if ($status !== 0) {
+                fwrite(STDERR, "Impossible de masquer la saisie ; utilise Configuration dans l’administration du bot.\n");
+                exit(1);
+            }
+        }
+        try {
+            $token = trim((string) fgets(STDIN));
+        } finally {
+            if ($tty) system('stty echo');
+        }
         echo "\n";
         if ($token === '' && empty($secrets['bot_token'])) {
             fwrite(STDERR, "Aucun jeton saisi.\n");

@@ -11,33 +11,49 @@ declare(strict_types=1);
  */
 
 final class AionError extends UserError {}
+require_once __DIR__ . '/aion_class_roles.php';
+require_once __DIR__ . '/aion_settings.php';
 
 const AION_SEARCH_URL = 'https://api-search.plaync.com/aion2global/search/v2/character';
 const AION_INFO_URL   = 'https://aion2.plaync.com/api/character/info';
-const AION_PAUSE_US   = 400000;   // pause entre deux requêtes (0,4 s) : on reste discret
 const AION_RETRY_ERR  = 3600;     // après une erreur réseau, nouvel essai au bout d'une heure
 
 function aion_enabled(): bool
 {
-    return (bool) cfg('aion_sync');
+    return aion_settings()['enabled'];
+}
+
+function aion_pause(): void
+{
+    usleep(aion_settings()['pause_ms'] * 1000);
 }
 
 /** GET JSON sur le site officiel (cURL si disponible, sinon flux PHP). */
-function aion_get(string $url, array $query): array
+function aion_get(string $url, array $query, int $timeout): array
 {
     $perfTimer = function_exists("perf_profile_timer") ? perf_profile_timer() : null;
     try {
+    if ((int) kv_get('aion_rate_limit_until', '0') > time()) {
+        throw new AionError('AION 2 limite les requêtes. Réessaie plus tard.', 429);
+    }
     $full = $url . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
     $headers = ['Accept: application/json', 'User-Agent: ' . cfg('aion_user_agent')];
+    $responseHeaders = [];
 
     if (function_exists('curl_init')) {
         $ch = curl_init($full);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 10,
-            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT        => $timeout,
+            CURLOPT_CONNECTTIMEOUT => min(5, $timeout),
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $line) use (&$responseHeaders): int {
+                if (stripos($line, 'Retry-After:') === 0) {
+                    $responseHeaders[] = $line;
+                }
+                return strlen($line);
+            },
         ]);
         if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')) {
             // PHP sous Windows n'a pas de liste de certificats : on utilise celle de Windows
@@ -51,15 +67,17 @@ function aion_get(string $url, array $query): array
             throw new AionError("Impossible de joindre le site officiel d'AION 2 ($err).");
         }
     } else {
-        $ctx = stream_context_create(['http' => ['timeout' => 10, 'header' => implode("\r\n", $headers), 'ignore_errors' => true, 'follow_location' => 0]]);
+        $ctx = stream_context_create(['http' => ['timeout' => $timeout, 'header' => implode("\r\n", $headers), 'ignore_errors' => true, 'follow_location' => 0]]);
         $body = @file_get_contents($full, false, $ctx);
         if ($body === false) {
             throw new AionError("Impossible de joindre le site officiel d'AION 2.");
         }
         $code = preg_match('#^HTTP/\S+\s+(\d{3})#', $http_response_header[0] ?? '', $mm) ? (int) $mm[1] : 0;
+        $responseHeaders = $http_response_header ?? [];
     }
 
     if ($code === 429) {
+        kv_set('aion_rate_limit_until', (string) aion_retry_at($responseHeaders, time()));
         throw new AionError("Le site officiel limite les requêtes pour l'instant. Nouvel essai plus tard.", 429);
     }
     if ($code !== 200) {
@@ -97,20 +115,20 @@ function aion_search(string $name): array
 {
     $rows = [];
     for ($page = 1; $page <= 3; $page++) {
-        $d = aion_get(AION_SEARCH_URL, [
-            'keyword' => $name, 'page' => $page, 'size' => 40, 'serverId' => (int) cfg('aion_server_id'),
-            'region' => cfg('aion_region'), 'localeInfo' => cfg('aion_lang'),
-        ]);
+        $d = aion_get(aion_settings()['search_url'], [
+            'keyword' => $name, 'page' => $page, 'size' => 40, 'serverId' => (int) aion_settings()['server_id'],
+            'region' => aion_settings()['region'], 'localeInfo' => cfg('aion_lang'),
+        ], aion_settings()['search_timeout']);
         if (!isset($d['list']) || !is_array($d['list'])) {
             throw new AionError("Format de recherche inattendu : le site officiel a peut-être changé.");
         }
         foreach ($d['list'] as $r) {
-            if ((int) ($r['serverId'] ?? 0) !== (int) cfg('aion_server_id') || empty($r['characterId'])) continue;
+            if ((int) ($r['serverId'] ?? 0) !== (int) aion_settings()['server_id'] || empty($r['characterId'])) continue;
             $rows[] = ['id' => rawurldecode((string) $r['characterId']), 'name' => aion_clean_name((string) ($r['name'] ?? '')), 'level' => (int) ($r['level'] ?? 0), 'charKey' => aion_portrait_key($r)];
         }
         $found = array_filter($rows, fn($r) => mb_strtolower($r['name']) === mb_strtolower($name));
         if ($found || $page >= (int) ($d['pagination']['endPage'] ?? 1)) break;
-        usleep(AION_PAUSE_US);
+        aion_pause();
     }
     return $rows;
 }
@@ -145,10 +163,10 @@ function aion_class_emblem(?string $class): ?string
 /** Fiche officielle d'un personnage, ou null s'il n'existe pas (ou plus). */
 function aion_info(string $characterId): ?array
 {
-    $d = aion_get(AION_INFO_URL, [
-        'lang' => cfg('aion_lang'), 'region' => cfg('aion_region'),
-        'serverId' => (int) cfg('aion_server_id'), 'characterId' => $characterId,
-    ]);
+    $d = aion_get(aion_settings()['info_url'], [
+        'lang' => cfg('aion_lang'), 'region' => aion_settings()['region'],
+        'serverId' => (int) aion_settings()['server_id'], 'characterId' => $characterId,
+    ], aion_settings()['info_timeout']);
     $p = $d['profile'] ?? null;
     if (!is_array($p)) {
         throw new AionError("Format de fiche inattendu : le site officiel a peut-être changé.");
@@ -161,7 +179,7 @@ function aion_info(string $characterId): ?array
         if (($s['type'] ?? '') === 'ItemLevel') $itemLevel = (int) $s['value'];
     }
 
-    $serverId = (int) cfg('aion_server_id');
+    $serverId = (int) aion_settings()['server_id'];
     $charKey = aion_portrait_key($p) ?: aion_portrait_key($d);
     // La recherche peut fournir la clé numérique absente de la fiche.
     if (!$charKey && !empty($p['characterName'])) {
@@ -210,8 +228,8 @@ function aion_armory_links(array $m): array
     // Identifiant officiel (base64url, p. ex. « uKNAI_…Lb4= ») : gardé tel quel, Questlog l'attend avec son « = ».
     $charId = (string) ($m['aion_char_id'] ?? '');
     $vars = [
-        '{region}' => rawurlencode(strtolower((string) cfg('aion_region'))),
-        '{server}' => rawurlencode(mb_strtolower((string) cfg('aion_server_name'))),
+        '{region}' => rawurlencode(strtolower((string) aion_settings()['region'])),
+        '{server}' => rawurlencode(mb_strtolower((string) aion_settings()['server_name'])),
         '{name}'   => rawurlencode(aion_char_name($m)),
         '{id}'     => preg_match('/^[A-Za-z0-9_\-]+=*$/', $charId) ? $charId : '',
     ];
@@ -260,7 +278,7 @@ function aion_sync_member(array $m): array
             $exact = array_values(array_filter($rows, fn($r) => mb_strtolower($r['name']) === mb_strtolower($name)));
             if (!$exact && !$rows && mb_strlen($name) > 4) {
                 // Rien ne contient le nom (souvent un accent différent) : on élargit aux 4 premières lettres
-                usleep(AION_PAUSE_US);
+                aion_pause();
                 $rows = aion_search(mb_substr($name, 0, 4));
             }
             if (!$exact) {
@@ -270,11 +288,11 @@ function aion_sync_member(array $m): array
             }
             if (!$exact) {
                 q("UPDATE members SET aion_char_id = NULL, sync_status = 'not_found', sync_message = ?, sync_tried_at = ? WHERE id = ?",
-                    ['Aucun personnage « ' . $name . ' » sur ' . cfg('aion_server_name') . '.', $now, $m['id']]);
-                return ['status' => 'not_found', 'message' => 'Aucun personnage « ' . $name . ' » trouvé sur ' . cfg('aion_server_name') . '.',
+                    ['Aucun personnage « ' . $name . ' » sur ' . aion_settings()['server_name'] . '.', $now, $m['id']]);
+                return ['status' => 'not_found', 'message' => 'Aucun personnage « ' . $name . ' » trouvé sur ' . aion_settings()['server_name'] . '.',
                     'candidates' => array_slice($rows, 0, 12)];
             }
-            usleep(AION_PAUSE_US);
+            aion_pause();
             $charId = $exact[0]['id'];
             $info = aion_info($charId);
             if (!$info) {
@@ -282,14 +300,14 @@ function aion_sync_member(array $m): array
             }
         }
 
-        // La classe vient du jeu si elle existe dans la liste du site (noms identiques en fr-FR)
-        $classe = in_array($info['class'], opts('classe', null, true), true) ? $info['class'] : $m['classe'];
+        $classe = aion_valid_class($info['class']) ? aion_remember_class($info['class']) : $m['classe'];
+        $role = aion_class_role($classe);
         // On garde l'orthographe exacte du jeu si elle diffère du pseudo (accents, majuscules…)
         $perso = mb_strtolower($info['name']) === mb_strtolower((string) $m['pseudo']) ? null : $info['name'];
         $avatar = $info['avatar'] ?? ($m['aion_avatar'] ?? null);
-        q("UPDATE members SET gs = ?, cp = ?, classe = ?, perso = ?, aion_char_id = ?, aion_level = ?, aion_legion = ?, aion_avatar = ?,
+        q("UPDATE members SET gs = ?, cp = ?, classe = ?, role = ?, perso = ?, aion_char_id = ?, aion_level = ?, aion_legion = ?, aion_avatar = ?,
                               synced_at = ?, sync_status = 'ok', sync_message = NULL, sync_tried_at = ? WHERE id = ?",
-            [$info['gs'] ?? $m['gs'], $info['cp'] ?? $m['cp'], $classe, $perso, $charId, $info['level'], $info['legion'] ?: null, $avatar, $now, $now, $m['id']]);
+            [$info['gs'] ?? $m['gs'], $info['cp'] ?? $m['cp'], $classe, $role, $perso, $charId, $info['level'], $info['legion'] ?: null, $avatar, $now, $now, $m['id']]);
         return ['status' => 'ok', 'message' => $info['name'] . ' : GS ' . fmt_gs($info['gs']) . ', CP ' . fmt_cp($info['cp']) . '.', 'info' => $info];
     } catch (AionError $e) {
         q("UPDATE members SET sync_status = 'error', sync_message = ?, sync_tried_at = ? WHERE id = ?", [$e->getMessage(), $now, $m['id']]);
@@ -303,7 +321,7 @@ function aion_due_members(int $limit, bool $all = false): array
     if ($all) {
         return q('SELECT * FROM members WHERE character_removed = 0 ORDER BY sync_tried_at IS NOT NULL, sync_tried_at, id LIMIT ?', [$limit])->fetchAll();
     }
-    $fresh = time() - (int) cfg('aion_refresh_hours') * 3600;
+    $fresh = time() - (int) aion_settings()['refresh_hours'] * 3600;
     return q("SELECT * FROM members
               WHERE character_removed = 0 AND (sync_tried_at IS NULL
                  OR (sync_status = 'error' AND sync_tried_at < ?)
@@ -330,7 +348,7 @@ function aion_sync_batch(int $max, float $budgetSeconds, bool $all = false, ?cal
             $sum['remaining'] = count($members) - $i - 1;
             break;
         }
-        usleep(AION_PAUSE_US);
+        aion_pause();
     }
     return $sum;
 }
@@ -351,10 +369,4 @@ function aion_stats(): array
     }
     $s['last'] = (int) q('SELECT MAX(synced_at) FROM members')->fetchColumn();
     return $s;
-}
-
-function aion_legion_mismatch(array $m): bool
-{
-    return cfg('aion_legion') && ($m['sync_status'] ?? '') === 'ok'
-        && mb_strtolower((string) $m['aion_legion']) !== mb_strtolower((string) cfg('aion_legion'));
 }

@@ -12,10 +12,13 @@ function option_find(string $list, int $id): array
     return $o;
 }
 
-function option_value_input(): string
+function option_value_input(string $list): string
 {
     $v = in_str('value', 40);
     if ($v === '') throw new UserError('Le nom ne peut pas être vide.');
+    if ($list === 'role' && is_undefined_role($v)) {
+        throw new UserError('Choisis un nom de rôle.');
+    }
     return $v;
 }
 
@@ -45,10 +48,6 @@ function save_uploaded_icon(): ?string
 function option_extras(string $list, array $current = []): array
 {
     $x = ['icon' => $current['icon'] ?? null, 'color' => $current['color'] ?? null, 'required' => (int) ($current['required'] ?? 0)];
-    if ($list === 'classe') {
-        $picked = in_str('icon', 80);
-        $x['icon'] = save_uploaded_icon() ?? (valid_icon_name($picked) ? $picked : ($x['icon'] ?: FALLBACK_ICON));
-    }
     if ($list === 'role') {
         $picked = in_str('icon', 80);
         $x['icon'] = save_uploaded_icon() ?? ($picked === '' ? null : (valid_icon_name($picked) ? $picked : $x['icon']));
@@ -61,7 +60,7 @@ function option_extras(string $list, array $current = []): array
 
 function option_add(string $list): string
 {
-    $value = option_value_input();
+    $value = option_value_input($list);
     if (option_taken($list, $value)) throw new UserError("« $value » existe déjà dans cette liste.");
     $x = option_extras($list);
     $pos = (int) q('SELECT COALESCE(MAX(position), -1) + 1 FROM options WHERE list = ?', [$list])->fetchColumn();
@@ -75,7 +74,7 @@ function option_save(string $list, int $id): string
 {
     return tx(function () use ($list, $id) {
         $o = option_find($list, $id);
-        $value = option_value_input();
+        $value = option_value_input($list);
         $updated = 0;
         if ($value !== $o['value']) {
             if (option_taken($list, $value, $id)) throw new UserError("« $value » existe déjà dans cette liste.");
@@ -144,7 +143,7 @@ function options_add_used_values(): int
         foreach ($def['columns'] as [$table, $col]) {
             foreach (q("SELECT DISTINCT $col FROM $table WHERE $col IS NOT NULL AND $col <> ''")->fetchAll(PDO::FETCH_COLUMN) as $v) {
                 $n = q('INSERT OR IGNORE INTO options (list, value, position, icon, updated_at) VALUES (?,?,?,?,?)',
-                    [$list, $v, $pos, $list === 'classe' ? FALLBACK_ICON : null, time()])->rowCount();
+                    [$list, $v, $pos, null, time()])->rowCount();
                 $pos += $n;
                 $added += $n;
             }

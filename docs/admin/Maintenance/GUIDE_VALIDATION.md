@@ -1,7 +1,7 @@
 # Validation et maintenance de la version
 
 ## Référence
-Sources du 29 novembre 2026, migration SQLite 40, complétées par les patchs Rosters — Filtres et ergonomie et Correctif Rosters Charte. Le module Rosters et sa sécurité ont été déclarés validés par le responsable du projet. Ce guide ne constitue pas un nouvel audit indépendant.
+Les vérifications locales couvrent les migrations, les écrans, les ressources et les modules du site. Les tests de production restent à effectuer sur l’hébergeur.
 
 ## Avant une mise à jour
 - Sauvegarder la base et les fichiers privés associés ; voir [Sauvegarde et restauration](SAUVEGARDE_RESTAURATION.md).
@@ -20,6 +20,14 @@ Les statistiques résident dans `data/performance.sqlite` avec une rétention ap
 ## Avant la production
 Vérifier HTTPS, racine web public/, permissions de stockage, configuration Discord, planificateur et restauration de sauvegarde. Tester les liens depuis un autre appareil. Le tableau tactique interactif reste un projet en attente, non disponible dans cette livraison.
 
-## Revue du 29 novembre — archive 15h31
+## Validation locale avant déploiement
 
-Contrôle statique PHP et actualisation des guides ; ne pas assimiler ce contrôle à un audit de sécurité complet. Vérifier en Docker : les sept onglets, les interrupteurs, le diagnostic masqué, le journal (50 entrées, 10 par page, filtres et nettoyage), la synchronisation automatique, les annulations et rappels. Tester la commande de migration sur une copie de la base, avec les tâches arrêtées. Vérifier la roadmap après deux chargements et les images du centre d’aide. La mise en production reste à valider.
+Les environnements PHP 8.3 et 8.4 ont chargé les écrans principaux et les onglets du Bot Discord, avec une base de démonstration. La simulation a désactivé les fonctions PHP bloquées sur l’hébergement mutualisé, dont set_time_limit. Le planificateur reste opérationnel et la collecte AION 2 conserve son cache lorsque le réseau est indisponible.
+
+La migration du dernier commit enregistré vers les sources actuelles a conservé le compte, son mot de passe, les réglages Discord existants et les données de suivi. Les extensions SQLite, GD/FreeType, ZIP, Sodium, cURL, mbstring et fileinfo ont été vérifiées. La création et la relecture d’une sauvegarde SQLite ont également été testées.
+
+Sur Infomaniak, vérifier en dernier lieu les mêmes extensions côté web et CLI, les droits d’écriture, la racine public/, les limites d’envoi de fichiers, l’exécution du cron HTTPS et les échanges réels avec Discord et AION 2. La production n’a pas été utilisée pour ces tests.
+
+## Contrôle des commandes et de la navigation
+
+Sous Docker avec PHP 8.3, les vérifications couvrent les 164 fichiers PHP, les 29 fichiers JavaScript et les ressources documentaires. Les écrans principaux ainsi que les treize modules de l’administration Discord ont été chargés sur une base de démonstration. La création /raid et /donjon a été testée dans un conteneur sans réseau : catalogue actif, difficulté, date, CP, capacité, permissions, salon, compte lié, doublons, délai de création et réservation dans la file persistante. La synchronisation a été simulée, y compris les commandes inchangées et les désactivations. Les tests de commandes et publications sur un véritable serveur Discord, ainsi que l’exécution sur Infomaniak, restent à effectuer.

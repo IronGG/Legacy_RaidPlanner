@@ -2,19 +2,83 @@
 
 Administration > Espace admin > Bot Discord. Configurer le site et les salons dans les onglets Configuration et Wars. Tester la connexion, enregistrer les réglages, choisir les mentions et rappels. Publier ou actualiser une annonce pour une War future. Consulter le journal en cas d’erreur. Les inscriptions Wars disposent d’un réglage indépendant dans l’onglet Wars. Les comptes doivent être liés manuellement ou via OAuth2 si activé. Les tests de refus et de désactivation restent à confirmer individuellement. Voir le guide Docker pour les commandes et l’architecture de l’intégration Discord pour les dépendances.
 
+L’interrupteur général du bot est aussi disponible dans **Configurer le site → Fonctionnalités**. Sur une installation neuve, le bot démarre désactivé. À la première mise à jour qui introduit les interrupteurs, Legacy reprend l’ancien réglage général du bot. Si ce réglage était implicite, Legacy reprend l’activation d’après les modules déjà activés. Les mises à jour suivantes conservent le choix enregistré.
+
+## Choisir les salons Discord
+
+Dans **Configuration → Serveur Discord**, clique sur **Charger les salons et les rôles**. Dans chaque onglet, ouvre le menu du salon et saisis quelques lettres pour filtrer la liste. **Wars**, **Raids**, **Donjons**, **Actualités AION 2** et **Annonces de la légion** permettent de choisir un seul salon par destination. Dans **Équipement Daeva**, tu peux cocher plusieurs salons autorisés. La liste est triée par nom et la recherche conserve les sélections, même si elle les masque.
+
+Si la liste est vide, tu peux saisir l’identifiant du salon. Pour une première installation, enregistre les identifiants du bot et le salon des Wars, puis charge la liste. Recharge-la après la création ou le renommage d’un salon. Les convocations de roster passent en message privé.
+
 ## Mode local / développement
 
-Dans Administration > Espace admin > Bot Discord > Configuration, cocher « Activer le mode local / développement » puis enregistrer. Ce mode est actif par défaut si aucun réglage n’existe. Il désactive les boutons de navigation vers le site dans les annonces Wars, Raids et Donjons ainsi que dans les nouveaux rappels et compositions concernés. Les inscriptions, les permissions et la vérification des signatures restent indépendantes. Ce réglage ne démarre ni n’arrête Cloudflared ou Nginx.
+Dans Administration > Espace admin > Bot Discord > Configuration, déplier **Configuration générale**, cocher « Activer le mode local / développement » puis enregistrer. Ce mode est actif par défaut si aucun réglage n’existe. Il désactive les boutons de navigation vers le site dans les annonces Wars, Raids et Donjons ainsi que dans les nouveaux rappels et compositions concernés. Les inscriptions, les permissions et la vérification des signatures restent indépendantes. Ce réglage ne démarre ni n’arrête Cloudflared ou Nginx.
 
 Pour la production, renseigner le domaine HTTPS officiel, décocher le mode local et enregistrer. Les liens localhost, les adresses IP littérales et les domaines temporaires trycloudflare.com restent refusés. La validation du format ne prouve pas que le domaine est accessible : vérifier le lien depuis un autre appareil. L’enregistrement demande la synchronisation des annonces actives lorsque le bot Discord est activé ; contrôler le résultat sur Discord. Les anciens rappels et compositions ne sont pas automatiquement réédités.
 
 ## Raids et Donjons
-Configurer séparément les salons, mentions, annonces et inscriptions de chaque module. Tester le salon puis enregistrer. Les annonces actives sont actualisées sans répéter la mention. Les comptes doivent être liés et les règles natives du site s’appliquent.
+Configurer séparément les salons, mentions, annonces et inscriptions de chaque module. Tester le salon puis enregistrer. Les annonces actives sont actualisées sans répéter la mention. Les comptes doivent être liés. Le site vérifie notamment le CP du personnage choisi si la salle fixe un minimum.
 
-Le bouton Gérer la salle permet aux responsables autorisés d’accéder à la composition, aux déplacements et à la réserve, à la fermeture ou prolongation des inscriptions et à la finalisation. Les raids peuvent enregistrer un clear pour les participants sélectionnés ; les donjons ne le peuvent pas. La création de salles depuis Discord n’est pas documentée comme disponible.
+Le bouton Gérer la salle permet aux responsables autorisés d’accéder à la composition, aux déplacements et à la réserve, à la fermeture ou prolongation des inscriptions et à la finalisation. Les raids peuvent enregistrer un clear pour les participants sélectionnés ; les donjons ne le peuvent pas. La création depuis Discord est disponible avec /raid et /donjon après activation des commandes.
+
+## Annonces du portail
+
+Dans **Configurer le site → Bot Discord**, ouvre **Actualités**, puis **Actualités AION 2** ou **Annonces de la légion**, sélectionne le salon textuel du module, puis enregistre. **Tester le salon Discord** envoie un vrai message de test sans mention. Chaque module a son propre interrupteur et son propre salon.
+
+- **Actualités AION 2** relaie les nouveautés des flux officiels activés pour le portail. La première collecte prend les articles déjà présents comme référence.
+- **Annonces de la légion** relaie les nouvelles annonces publiées dans **Activités → Annonces de la légion**. Tu peux choisir **Aucune**, **@everyone**, **@here** ou **Rôle personnalisé**. La mention s’applique uniquement à la première publication. Les corrections actualisent le même message et les retraits le suppriment.
+- Le planificateur traite les envois. En cas de retard ou d’erreur, consulte **Diagnostic**.
+
+![Réglages de mention des annonces de la légion avec l’option Rôle personnalisé.](assets/docs/bot-annonces-mentions.png)
+
+## Diagnostic Discord
+
+Quand la collecte est active, **File Discord** résume, par module, les envois **En attente**, **Échecs** et **À vérifier**. Ouvre **Consulter les envois à traiter** pour voir les erreurs et remettre un échec certain en file. Pour un envoi à vérifier, contrôle d’abord le salon Discord. **Mesures et événements détaillés** contient les durées, les appels API et les derniers passages du planificateur.
+
+![File Discord dans le diagnostic avec les compteurs par module et le lien vers les envois à traiter.](assets/docs/bot-diagnostic-file.png)
+
+Les mesures sont conservées au maximum sept jours ou 10 000 événements. Pour repartir de zéro, clique sur **Désactiver**, puis sur **Activer et repartir de zéro**. La réactivation réinitialise uniquement l’historique des mesures. Les envois en attente, en échec ou à vérifier restent dans la file. Quand la collecte est désactivée, le détail des envois en échec ou à vérifier reste accessible.
 
 ## Contrôles
 Tester les inscriptions, désinscriptions, menus privés, refus de permissions, salles fermées et mises à jour des annonces. Contrôler le journal en cas d’erreur. Les menus de gestion expirent ; rouvrir le menu si nécessaire. Pour les grandes compositions, finaliser le clear depuis le site si le bot le demande.
+
+## Commandes Discord
+
+L’onglet **Bot Discord → Commandes Discord** rassemble les commandes par module. Active ou désactive individuellement /help, les six commandes Équipement Daeva, /integration, /raid et /donjon. Les liens **Configurer les accès** ouvrent les réglages de chaque module.
+
+1. Active les modules voulus et règle leurs accès.
+2. Choisis les commandes et clique sur **Enregistrer les commandes**.
+3. Coche la confirmation, puis clique sur **Synchroniser les commandes Legacy** pour appliquer le choix sur le serveur Discord configuré. Répète cette opération après un changement de commandes ou d’activation de module.
+
+Les choix existants sont repris. Les nouvelles commandes /raid et /donjon démarrent désactivées. La synchronisation ne supprime que les commandes précédemment enregistrées par Legacy, signale les conflits de noms et évite les appels de modification quand leur définition est déjà à jour. /help affiche en privé les commandes accessibles dans le salon, selon les permissions des modules, y compris les informations d’intégration pour un nouveau membre.
+
+![Onglet Commandes Discord avec les interrupteurs et la synchronisation centralisée.](assets/docs/bot-commandes.png)
+
+## Création de salles depuis Discord
+
+1. Dans **Bot Discord → Activités → Raids** et **Donjons**, configure les salons et active les modules concernés. Enregistre.
+2. Ouvre **Commandes Discord**, active /raid ou /donjon, enregistre puis synchronise.
+3. Depuis le salon configuré, un membre lié et autorisé à créer une salle sur Legacy choisit l’activité et la difficulté dans les suggestions. Il peut préciser le titre, le départ, le CP minimum, la réserve et les notes. Pour un raid, il peut aussi choisir la durée des inscriptions, l’étape, l’objectif et l’acceptation des personnages déjà clear.
+4. Le bot confirme la création en privé. La salle apparaît dans Legacy et son annonce rejoint la file d’attente Discord. Le créateur peut rejoindre ensuite avec le personnage de son choix.
+
+Un délai de quinze secondes par compte s’applique aux deux commandes. Chaque interaction ne peut créer qu’une seule salle. La capacité et les restrictions viennent du catalogue et du formulaire commun. Les commandes concernent les activités du catalogue ; les donjons libres et les raids privés de roster se créent depuis le site.
+
+![Configuration du module Raid dans la nouvelle rubrique Activités.](assets/docs/bot-raid-commandes.png)
+
+## Équipement Daeva
+
+Dans **Bot Discord → Membres → Équipement Daeva**, choisis les salons autorisés et le rang Legacy requis. Pour limiter l’accès à certains rôles Discord, active le filtre et sélectionne un ou plusieurs rôles. Le membre doit en posséder au moins un. Quand le filtre est désactivé, Discord gère l’accès aux salons autorisés et les rôles sélectionnés restent enregistrés. Un compte Discord associé à un compte Legacy actif reste obligatoire. La réponse est éphémère par défaut et le délai entre deux commandes du même compte est de 5 secondes.
+
+1. Dans **Bot Discord → Configuration**, ouvre **Serveur Discord** et clique sur **Charger les salons et les rôles**. Tu peux aussi saisir leurs identifiants dans l’onglet **Équipement Daeva**.
+2. Active le module, sélectionne au moins un salon, puis enregistre.
+3. Dans **Commandes Discord**, sélectionne les commandes Daeva souhaitées, enregistre et synchronise.
+4. Choisis l’un de tes personnages et clique sur **Préparer les aperçus** pour voir les cartes sans les publier. Les fiches proviennent de **Mon stuff** et les images sont réutilisées tant que les données du personnage restent identiques.
+
+![Réglages des accès et de la fréquence des commandes Équipement Daeva.](assets/docs/bot-daeva-commandes-acces.png)
+
+L’option **membre** permet aux raid leads, officiers et admins de consulter la fiche d’un autre joueur en le choisissant par son pseudo Discord. Le bot vérifie que le compte Legacy du joueur est actif et lié à Discord. La fiche reste privée, même si les réponses de tes propres commandes sont publiques. Les boutons vérifient à nouveau les permissions à chaque clic.
+
+L’onglet **Diagnostic** affiche les interactions, refus et résultats de rendu du module. La fiche de la commande est visible immédiatement, puis l’image peut la compléter sur le même message. Un HTTP 429 est consigné et le délai demandé par Discord est respecté.
 
 Pour installer le bot, consulter la documentation technique, catégorie Bot Discord.
 
@@ -28,9 +92,9 @@ Activer le module uniquement après le MP de test. Les membres concernés et li�
 
 ## Navigation et réglages
 
-![Navigation réelle du Bot Discord, avant la refonte des cartes](assets/docs/bot-navigation.png)
+![Navigation du Bot Discord avec la rubrique Activités et ses quatre modules.](assets/docs/bot-navigation.png)
 
-Les sept onglets séparent les modules, le journal et la configuration. Les cartes de la vue d’ensemble reflètent les réglages enregistrés ; elles ne prouvent pas la connexion réelle à Discord. Utiliser le test de connexion dans Configuration.
+La navigation regroupe Wars, Raids, Donjons et Convocations des rosters dans **Activités** ; Équipement Daeva et Intégration dans **Membres** ; les deux canaux d’annonces dans **Actualités** ; le journal et le diagnostic dans **Suivi**. **Commandes Discord** et **Configuration** restent accessibles directement. Le badge **Automatisation active** ou **Automatisation inactive** indique si les conditions d’activation du module sont réunies. Pour vérifier l’accès à Discord, utilise le test de connexion dans **Configuration**.
 
 ![Exemple réel d’interrupteur désactivé dans Legacy, utilisé comme référence graphique](assets/docs/interrupteur-legacy.png)
 
@@ -43,6 +107,22 @@ Dans Convocations des rosters, activer Mode diagnostic puis Appliquer pour affic
 ![Bouton réel de traitement manuel et avertissement](assets/docs/traitement-manuel.png)
 
 Le bouton peut envoyer des messages réels (cinq traitements maximum). Le désactiver visuellement en coupant le mode diagnostic après dépannage.
+
+## Intégration des membres
+
+Dans **Configurer le site → Fonctionnalités**, active le Journal du Daeva. Ouvre ensuite **Bot Discord → Membres → Intégration des membres**. Le module démarre désactivé ; les réglages enregistrés restent en vigueur après les mises à jour.
+
+1. Sélectionne le salon d’accueil, personnalise le titre et le message, choisis les boutons et enregistre.
+2. Consulte l’aperçu. En mode local les liens vers Legacy sont désactivés ; en production, configure l’adresse HTTPS du site.
+3. Envoie un message de test après confirmation, puis active et publie le message permanent. Une nouvelle publication actualise le même message. Pour changer de salon, retire d’abord l’ancien message permanent.
+4. Si tu souhaites proposer /integration, active-la dans **Commandes Discord**, enregistre puis synchronise. Fais de même après désactivation.
+5. Le bouton Consulter mon intégration et /integration affichent la progression personnelle dans le salon d’accueil, en réponse privée.
+
+![Configuration de l’intégration Discord, choix du salon, aperçu et actions de publication.](assets/docs/bot-integration.png)
+
+Les missions et vidéos se configurent dans Configurer les activités → Journal du Daeva. Le message d’accueil est permanent et fonctionne avec l’architecture HTTP actuelle ; l’envoi individuel à l’arrivée sur Discord nécessiterait de pouvoir recevoir les événements Gateway. Il n’est pas activé par ce module.
+
+En cas d’envoi incertain, vérifie le salon avant de rattacher le message retrouvé ou de libérer la réservation. Les actions manuelles apparaissent dans le journal d’activité, et les interactions dans le diagnostic.
 
 ## Journal d’activité
 
