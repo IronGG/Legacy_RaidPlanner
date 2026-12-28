@@ -21,12 +21,14 @@ function delete_account(int $actorId, int $targetId, string $password, string $c
 
 /**
  * Efface un membre et ses données (à appeler dans une transaction) : les clés étrangères suppriment
- * personnages, inscriptions, disponibilités et progression ; les journaux gardent les événements sans son nom.
+ * personnages, inscriptions, disponibilités et progression ; les relevés « Mon stuff » de ses personnages sont
+ * effacés ici ; les journaux gardent les événements sans son nom.
  * Retourne la clé de l'avatar, dont le fichier est supprimé après la transaction.
  */
 function erase_member_data(PDO $pdo, array $target): string
 {
     $targetId = (int) $target['id'];
+    $aionIds = q('SELECT aion_char_id FROM members WHERE id=? UNION SELECT aion_char_id FROM member_characters WHERE member_id=?', [$targetId,$targetId])->fetchAll(PDO::FETCH_COLUMN);
     $rooms = q('SELECT DISTINCT r.* FROM rooms r LEFT JOIN room_members rm ON rm.room_id=r.id WHERE rm.member_id=? OR r.leader_id=?', [$targetId,$targetId])->fetchAll();
     $wars = q('SELECT war_id FROM war_signups WHERE member_id=? UNION SELECT war_id FROM war_places WHERE member_id=?', [$targetId,$targetId])->fetchAll();
     // Les anciens journaux sont du texte libre : conserver les événements, masquer les noms connus.
@@ -41,6 +43,14 @@ function erase_member_data(PDO $pdo, array $target): string
         q("UPDATE bot_log SET actor='[Compte supprimé]' WHERE actor=? COLLATE NOCASE", [$target['pseudo']]);
     }
     q('DELETE FROM members WHERE id=?', [$targetId]);
+    // Relevés « Mon stuff » (kv), sauf si un autre compte utilise encore le même personnage AION 2.
+    require_once __DIR__ . '/aion_equipment.php';
+    foreach (array_unique(array_filter(array_map('strval', $aionIds))) as $aionId) {
+        if (q('SELECT 1 FROM members WHERE aion_char_id=? UNION ALL SELECT 1 FROM member_characters WHERE aion_char_id=? LIMIT 1', [$aionId,$aionId])->fetchColumn()) continue;
+        $key = aion_equipment_cache_key($aionId);
+        q('DELETE FROM kv WHERE key IN (?,?,?)', [$key, $key.'_retry', $key.'_job']);
+    }
+    q('DELETE FROM kv WHERE key=?', ['aion_equipment_account_'.$targetId]);
     foreach ($rooms as $room) {
         $rid=(int)$room['id'];
         log_room($pdo,$rid,'Un compte a été supprimé de la légion.');

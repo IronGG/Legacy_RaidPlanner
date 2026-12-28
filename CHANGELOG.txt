@@ -1,6 +1,7 @@
 CHANGELOG - Legacy RaidPlanner
 Rédigé le 1er décembre 2026, par comparaison fichier par fichier (fins de ligne ignorées).
-Mis à jour le 2 décembre 2026 pour la v0.3.1, puis le 3 décembre 2026 pour la v0.3.2.
+Mis à jour le 2 décembre 2026 pour la v0.3.1, le 3 décembre 2026 pour la v0.3.2, puis le
+28 décembre 2026 pour la v0.4.
 
 VERSIONS
 --------
@@ -14,8 +15,244 @@ v0.3.1  Protection des données (LPD) et suppression automatique des comptes ina
         2 décembre 2026, sur v0.3 (dossier AquarionImport\ver2, branche dev).
 v0.3.2  Corrections issues des retours des membres, 3 décembre 2026, sur v0.3.1
         (dossier AquarionImport\ver2, branche dev).
+v0.4  Portail, Journal du Daeva, Mon stuff et commandes Discord (contribution d'Aquarion,
+      pull request n° 3), 28 décembre 2026, sur v0.3.2. Commit 4314d84, branche dev.
 
 Les versions sont présentées de la plus récente à la plus ancienne.
+
+
+================================================================================
+v0.4  (branche dev du dépôt GitHub, comparé à v0.3.2)
+================================================================================
+
+RÉSUMÉ
+------
+- Contribution d'Aquarion (pull request n° 3, commit 8b34201 du 19 décembre 2026,
+  fusionnée le 27 décembre 2026 par le commit 4314d84) : portail d'accueil, annonces de
+  la légion, Journal du Daeva et tutoriels vidéo, page Mon stuff, rôles du site, thèmes
+  événementiels, transfert de contenu, commandes Discord et fiabilisation du bot.
+- Chaque nouveauté a son interrupteur dans Administration > Configurer le site >
+  Fonctionnalités. À la mise à jour, seules restent actives celles qui étaient déjà
+  utilisées (en pratique, le bot Discord).
+- La roadmap est retirée. Le rôle d'un personnage découle maintenant de sa classe.
+- Ajouts après la relecture : le relevé Mon stuff est effacé avec le compte
+  (src/account_delete.php) et la page de protection des données est mise à jour
+  (public/confidentialite.php).
+- 246 fichiers dans la pull request : 161 ajoutés, 80 modifiés, 5 supprimés. Parmi les
+  ajouts : 58 fichiers dans src/, 16 pages dans public/, 18 vidéos de tutoriels,
+  21 captures pour les guides, 16 fonds de tutoriels et le thème Noël. Puis 2 fichiers
+  modifiés après la relecture, et ce changelog.
+- Base de données : migrations 41 à 48, appliquées automatiquement à la première visite.
+
+
+1. NOUVELLES FONCTIONNALITÉS (CONTRIBUTION D'AQUARION)
+-------------------------------------------------------
+
+1.1 Portail d'accueil (public/home.php, public/portal_admin.php, public/portal_media.php,
+    public/legion_content.php, public/reglement.php, src/portal_*.php)
+    - Page d'accueil pour les visiteurs et les membres : présentation de la légion,
+      règlement, annonces, recrutement (priorités par classe), actualités officielles
+      d'AION 2, invitation Discord, « La Légion en chiffres », et, pour les membres
+      seulement, les prochains événements et « Mes inscriptions ».
+    - Officiers : textes en brouillon puis publiés (Contenu de la Légion), disposition
+      distincte pour les visiteurs et pour les membres, visibilité de chaque bloc par
+      rôle, bannière, galerie, emblème et musique d'ambiance (Personnaliser l'accueil).
+    - Médias : JPEG, PNG, WebP (2 Mo) et MP3 (10 Mo), type vérifié sur le contenu, noms
+      aléatoires, servis par portal_media.php selon leur visibilité. Le dossier
+      public/assets/portal/ est fermé à l'accès direct (.htaccess).
+    - Les visiteurs ne voient que des nombres (membres, personnages, raids actifs),
+      jamais de pseudo ni d'inscription.
+    - Arrivée sur le site : l'adresse du site et le logo mènent au portail. Portail
+      désactivé, les membres arrivent sur la page Salles (et non plus sur « Mon espace
+      Daeva ») et les visiteurs sur la connexion.
+
+1.2 Annonces de la légion (public/annonce.php, public/legion_content.php,
+    src/bot_portal_announcements.php)
+    - Annonces publiées par les officiers, affichées sur le portail et sur leur page.
+    - Relais facultatif sur Discord : titre et texte si l'annonce est visible des
+      visiteurs, sinon un simple avis. Une correction met à jour le message Discord sans
+      nouvelle mention, un retrait le supprime.
+
+1.3 Actualités officielles d'AION 2 (public/aion_admin.php, src/portal_official_news.php,
+    src/portal_news_collect.php, bin/portal-news.php)
+    - Collecte des titres et des liens des flux officiels (aion2.plaync.com), au plus une
+      fois par heure, par le cron existant. Relais facultatif sur Discord.
+
+1.4 Journal du Daeva (public/journal.php, public/journal_aide.php, public/journal_admin.php,
+    src/daeva_journal.php, src/journal_catalog.json, public/assets/journal/)
+    - Parcours d'intégration en 7 missions, dans Mon espace Daeva : créer son compte,
+      lier Discord, lire le règlement, renseigner son personnage, relever son équipement,
+      trouver une salle, s'inscrire. Plusieurs missions se valident toutes seules.
+    - 18 tutoriels vidéo, accessibles sans connexion depuis journal_aide.php quand le
+      Journal est activé. Ils ne montrent que des comptes de démonstration et les
+      personnages d'Aquarion.
+    - Officiers : activer et ordonner les missions et les tutoriels, changer une vidéo
+      (WebM ou MP4, 24 Mo).
+    - Progression enregistrée par compte (table daeva_journal_progress), visible
+      seulement par le membre.
+
+1.5 Mon stuff (public/mon_stuff.php, src/aion_equipment.php, src/aion_equipment_view.php)
+    - Fiche détaillée de chacun de ses personnages : équipement et Arcanas, apparences,
+      ailes et familier, compétences et Stigmas, statistiques, titres, Daevanion.
+    - Relevé uniquement à la demande du membre, sur l'API officielle d'AION 2, par
+      étapes. Délais réglables dans API AION 2 : 300 s par personnage (jusqu'à 3600 s)
+      et 30 s par compte (jusqu'à 600 s). Relevé gardé dans la table kv.
+
+1.6 Bot Discord : commandes (src/bot_commands*.php, src/bot_daeva*.php,
+    src/bot_integration*.php, src/bot_room_commands.php)
+    - Onglet « Commandes Discord » : choix des commandes par module, puis synchronisation
+      avec le serveur Discord. Seules les commandes enregistrées par Legacy sont
+      remplacées.
+    - /help ; /stuff, /stats, /arcanas, /skills, /daevanion, /progression (fiche Daeva,
+      en texte puis en image) ; /integration (progression du Journal) ; /raid et /donjon
+      (création d'une salle, désactivées par défaut).
+    - Réponses privées par défaut. Les raid leads, officiers et admins peuvent consulter
+      la fiche d'un autre membre, toujours en privé. Une option permet d'afficher dans le
+      salon la fiche de son propre personnage.
+    - Contrôles : serveur, salon, rôles Discord, compte Legacy lié et actif, droit de
+      créer une salle, délai de 15 s par compte et protection contre les doubles envois.
+    - Message d'accueil permanent dans le salon d'accueil, avec les liens vers
+      l'inscription, la liaison Discord et les tutoriels.
+
+1.7 Administration
+    - Fonctionnalités (public/site_features.php) : portail, annonces, Journal, Mon stuff
+      et bot Discord.
+    - Rôles du site (public/site_roles.php) : rôles personnalisés attribués à des
+      membres, utilisés pour la visibilité des blocs du portail.
+    - API AION 2 (public/aion_admin.php) : serveur, délais et adresses de l'API, flux
+      d'actualités. Ces réglages passent de config.php à la base.
+    - Rôles des classes (Listes > Classe) : le rôle de chaque classe est réglable
+      (Gladiateur et Templier Tank, Clerc Soin, Aède Support, les autres DPS par défaut).
+    - Fichiers stockés (public/stored_files.php) : fichiers envoyés, avec corbeille.
+    - Transfert de contenu (public/content_transfer.php) : export ZIP du catalogue des
+      raids et donjons et des médias, import avec vérification avant validation.
+    - Thèmes événementiels (public/ambiences.php) : thème Noël (neige, guirlande, sapin,
+      glaçons), avec bouton de pause des animations.
+
+
+2. CHANGEMENTS
+--------------
+- Rôle des personnages : il n'est plus choisi à l'inscription ni dans le profil. Il
+  découle de la classe et s'applique à chaque relecture de la fiche AION 2 (public/
+  register.php, public/profile.php, src/aion.php, src/aion_class_roles.php).
+- Salles : CP minimum (par défaut celui du catalogue, 0 = aucun), à la place du GS
+  minimum pour les nouvelles salles. Le choix du personnage affiche le CP au lieu du GS
+  (src/rooms.php, src/room_form.php, src/room_view.php).
+- Bot Discord :
+  - file d'attente persistante pour toutes les publications (table discord_jobs),
+    reprise après erreur, délais imposés par Discord (HTTP 429) respectés par route ;
+  - publication des wars par cette file, toujours deux jours avant à l'heure réglée ;
+    une publication incertaine est rapprochée du salon avant toute nouvelle tentative.
+    Le réglage auto_post_hours disparaît de config.php ;
+  - choix des salons et des rôles par leur nom (« Charger les salons et les rôles ») ;
+  - Diagnostic : file par module, envois en échec ou à vérifier, remise en file ;
+  - public/discord.php répond 503 quand la base est occupée, et les erreurs ne sont
+    journalisées que par leur type ;
+  - bin/discord.php : la saisie du jeton refuse de continuer si elle ne peut pas être
+    masquée. bin/discord-migration.php (changement d'hébergement) coupe aussi
+    l'interrupteur du bot et les commandes /raid et /donjon.
+- Menus : « Espace officiers » devient « Gérer la Légion » ; Journal du Daeva et Mon
+  stuff rejoignent Mon espace Daeva.
+- Docker : extension zip, envois jusqu'à 26 Mo (POST 28 Mo), dossier des médias du
+  portail fermé, service portal-news (collecte horaire des actualités).
+- Guides : nouveau guide du portail (docs/aide/admin/GUIDE_PORTAIL.md) et 18 guides mis
+  à jour.
+
+
+3. SUPPRESSIONS
+---------------
+- Roadmap : public/roadmap.php, public/roadmap_admin.php, src/roadmap.php,
+  public/assets/CSS/roadmap.css et public/assets/JS/raids-config.js. La table
+  roadmap_state reste dans les bases existantes, sans être utilisée.
+
+
+4. AJOUTS APRÈS LA RELECTURE
+----------------------------
+4.1 Suppression des comptes (src/account_delete.php)
+    - Un compte supprimé (par le membre, par un admin ou après la période d'inactivité)
+      laissait dans la base le relevé Mon stuff de ses personnages.
+    - Le relevé et ses délais sont maintenant effacés avec le compte, sauf si un autre
+      compte utilise encore le même personnage AION 2.
+
+4.2 Protection des données (public/confidentialite.php, mise à jour du 28 décembre 2026)
+    - Nouvelles données : relevé Mon stuff, Journal du Daeva, salles créées depuis
+      Discord, numéros des interactions Discord (gardés 15 minutes).
+    - Qui voit quoi : fiches Daeva sur Discord, Journal, et pages visibles sans connexion
+      quand le portail, les annonces ou le Journal sont activés (texte adapté à
+      l'activation).
+    - Discord : annonces de la légion, actualités officielles, message d'accueil et
+      commandes. NCSOFT : relevés Mon stuff et actualités officielles.
+    - Effacement du relevé et du Journal avec le compte, et deux réglages d'affichage
+      gardés par le navigateur (pause des animations, lecteur audio).
+
+
+5. SÉCURITÉ (RELECTURE DU 27 DÉCEMBRE 2026)
+-------------------------------------------
+- Aucune faille relevée. Protection CSRF générale, politique CSP et vérification de
+  signature des interactions Discord inchangées ; redirection après connexion toujours
+  limitée au site.
+- Accès vérifiés avec quatre profils (visiteur, membre, officier, admin) : transfert de
+  contenu, fichiers stockés, rôles, fonctionnalités et bot réservés aux admins ; portail,
+  Journal et contenu de la légion gérés par les officiers.
+- Envois de fichiers : type réel vérifié, taille limitée, noms aléatoires ou imposés.
+  L'import ZIP lit chaque fichier par son nom, sans extraction sur le disque (26 Mo par
+  archive, 8 Mo par fichier, 500 éléments).
+- Appels sortants limités aux adresses officielles d'AION 2 et de NCSOFT, sans suivre
+  les redirections.
+- Dépôt public : aucun secret, aucune base, aucun identifiant Discord ; images et vidéos
+  sans données de membres ni métadonnées personnelles.
+
+
+6. BASE DE DONNÉES (migrations 41 à 48)
+---------------------------------------
+41     Contenu du portail (portal_blocks).
+42-44  Médias du portail (portal_media : bannière, galerie, audio, emblème).
+45     File Discord (discord_jobs), interactions déjà traitées
+       (discord_interaction_replays) et lien entre annonces et messages Discord
+       (portal_discord_announcements).
+46     CP minimum des salles (rooms.min_cp).
+47     Interrupteurs des fonctionnalités (clés site_feature_* de kv), repris des usages
+       existants.
+48     Progression du Journal (daeva_journal_progress), Journal désactivé.
+- Réglages dans kv : API AION 2, rôles des classes, rôles du site, visibilité et
+  disposition du portail, modules du bot, relevés Mon stuff.
+
+
+7. VÉRIFICATIONS
+----------------
+- PHP 8.3 : les 165 fichiers PHP passent la vérification de syntaxe.
+- Migration d'une base v0.3.2 (version 40) : version 48 atteinte, membres, salles et
+  inscriptions conservés ; un bot actif le reste ; portail, annonces, Journal et Mon
+  stuff désactivés.
+- Navigateur, portail activé : un visiteur voit l'accueil, les annonces et les tutoriels,
+  avec des nombres seulement ; les pages réservées renvoient à la connexion ou
+  répondent 403 selon le rang.
+- Suppression d'un compte : personnage principal, autre personnage et Journal effacés ;
+  relevé conservé pour un personnage aussi lié à un autre compte.
+- Page de protection des données affichée sans erreur, portail activé et désactivé.
+
+
+8. POINTS D'ATTENTION AVANT LA MISE EN PRODUCTION
+-------------------------------------------------
+- Sauvegarder data/guildraid.sqlite par SSH avant l'envoi, puis envoyer les fichiers
+  sans toucher à data/.
+- Supprimer sur le serveur les 5 fichiers de la section 3 : un envoi par WinSCP ne les
+  efface pas.
+- Vérifier que public/assets/portal/.htaccess est bien en ligne.
+- PHP chez Infomaniak : extensions zip et fileinfo, allow_url_fopen actif, durée
+  d'exécution d'au moins 60 s, upload_max_filesize 26M et post_max_size 28M.
+- Rôles : avant la mise en ligne, contrôler la correspondance classe → rôle dans
+  Listes > Classe. Le rôle choisi par chaque membre sera remplacé par celui de sa
+  classe à la prochaine relecture de sa fiche.
+- Activer les fonctionnalités voulues dans Administration > Configurer le site >
+  Fonctionnalités, une fois cette page de protection des données en ligne.
+- Commandes Discord : les choisir dans Bot Discord > Commandes Discord, enregistrer, puis
+  synchroniser. Sans synchronisation, aucune commande n'apparaît sur Discord.
+- Aucune nouvelle tâche planifiée chez Infomaniak : le cron existant (cron.php) traite
+  aussi la file Discord et les actualités.
+- Rôles du site : les membres d'un rôle personnalisé sont enregistrés par leur numéro.
+  Retirer un membre de ses rôles avant de supprimer son compte, sinon un nouveau
+  compte peut reprendre ce numéro et ses rôles.
 
 
 ================================================================================
