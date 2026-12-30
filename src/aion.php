@@ -13,6 +13,7 @@ declare(strict_types=1);
 final class AionError extends UserError {}
 require_once __DIR__ . '/aion_class_roles.php';
 require_once __DIR__ . '/aion_settings.php';
+require_once __DIR__ . '/aion_class_sync.php';
 
 const AION_SEARCH_URL = 'https://api-search.plaync.com/aion2global/search/v2/character';
 const AION_INFO_URL   = 'https://aion2.plaync.com/api/character/info';
@@ -153,10 +154,18 @@ function aion_portrait_url(int $server, string $key): string
 {
     return 'https://profileimg.plaync.com/game_profile_images/aion2global/images?' . http_build_query(['gameServerKey'=>$server,'charKey'=>$key]);
 }
-/** Emblème officiel de la classe (le site d'Aion 2 nomme le Spiritualiste « elementalist »). */
+/** Correspondance de secours avant la première synchronisation du catalogue NC. */
+function aion_class_slug(?string $class): ?string
+{
+    if (!$class) return null;
+    $official = aion_class_lookup($class);
+    if ($official) return $official['slug'];
+    return AION_INITIAL_CLASSES[$class] ?? null;
+}
+
 function aion_class_emblem(?string $class): ?string
 {
-    $slug = ['Gladiateur'=>'gladiator','Templier'=>'templar','Assassin'=>'assassin','Rôdeur'=>'ranger','Sorcier'=>'sorcerer','Spiritualiste'=>'elementalist','Clerc'=>'cleric','Aède'=>'chanter'][$class ?? ''] ?? null;
+    $slug = aion_class_slug($class);
     return $slug ? 'https://assets.playnccdn.com/static-aion2/characters/img/class/class_icon_'.$slug.'.png' : null;
 }
 
@@ -196,7 +205,7 @@ function aion_info(string $characterId): ?array
         'cp'     => isset($p['combatPower']) ? (int) $p['combatPower'] : null,
         'gs'     => $itemLevel,
         'level'  => (int) ($p['characterLevel'] ?? 0),
-        'class'  => (string) ($p['className'] ?? ''),
+        'class'  => aion_profile_class((string) ($p['className'] ?? ''), (int) ($p['pcId'] ?? 0)),
         'legion' => (string) ($p['regionName'] ?? ''), // NCSOFT range le nom de légion dans « regionName »
         'avatar' => $avatarUrl,
     ];

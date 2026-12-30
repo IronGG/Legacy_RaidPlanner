@@ -1,4 +1,4 @@
-import {initRaidRoom} from './raid-room.js?selection=modal';
+import {initRaidRoom} from './raid-room.js?invites=cards';
 import {initCountdown} from './countdown.js';
 import {initLive} from './live.js?v=dialog';
 import {initToast} from './toast.js';

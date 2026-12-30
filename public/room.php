@@ -19,6 +19,8 @@ if (is_post()) {
     $target = (int) ($_POST['member_id'] ?? 0);
     try {
         $msg = match ((string) ($_POST['action'] ?? '')) {
+            'answer_invite' => room_site_answer($room, $me, $_POST),
+            'hold_place', 'release_place', 'cancel_invite', 'invite_member' => room_hold_action($slug, $me, $_POST),
             'roster_visibility' => room_set_roster_visibility($slug, $me, $_POST['visibility'] ?? null),
             'presence'   => room_set_presence($slug, $me, $_POST['presence'] ?? null),
             'join'       => room_join($slug, $me,false,(int)($_POST['character_id']??0), isset($_POST['position']) ? (filter_var($_POST['position'], FILTER_VALIDATE_INT) !== false ? (int)$_POST['position'] : throw new RoomError('Emplacement invalide.')) : null),
@@ -57,6 +59,18 @@ if (is_post()) {
     }
     flash($result['ok'] ? 'ok' : 'error', $result['message']);
     redirect('room.php?r=' . rawurlencode($slug));
+}
+
+if (isset($_GET['invite_options'])) {
+    header('Content-Type: text/html; charset=UTF-8');
+    header('Cache-Control: no-store');
+    if ($room['status'] !== 'active' || !can_manage_room($room, $me) || !room_holds_allowed($room)) {
+        http_response_code(403);
+        exit;
+    }
+    $id = (int)$room['id'];
+    room_invite_options($room, $me, room_members_of([$id])[$id], room_holds($id));
+    exit;
 }
 
 if (isset($_GET['partial'])) {

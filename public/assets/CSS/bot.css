@@ -38,6 +38,11 @@
 .bot-dashboard .bot-module-link { text-decoration:none; color:inherit; transition:border-color .15s; }
 .bot-dashboard .bot-module-link:hover, .bot-dashboard .bot-module-link:focus-visible { border-color:var(--gold); }
 .bot-dashboard .bot-module-link .bot-state { justify-self:start; }
+.bot-dm-states { display:grid; gap:8px; padding:0; margin:0; list-style:none; }
+.bot-dm-states li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 10px; }
+.bot-dm-states small { display:block; color:var(--mist); }
+.bot-dm-states .bot-state { padding:3px 9px; font-size:.875rem; }
+.bot-dm-states .bot-state.is-partial { color:var(--gold); border-color:currentColor; }
 .bot-link-hint { color:var(--gold); font-size:.9rem; }
 .bot-dashboard .bot-log { overflow-wrap:anywhere; }
 .bot-dashboard .bot-log p:last-child { border-bottom:0; }

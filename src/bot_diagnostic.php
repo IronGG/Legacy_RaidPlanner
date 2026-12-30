@@ -82,6 +82,7 @@ function bot_diag_module(array $in): string {
     if (preg_match('/^(?:bot:dungeon:|siel:dungeon:|sd:)/',$id)) return 'Donjon';
     if (preg_match('/^(?:bot:war:|siel:war:|sw:)/',$id)) return 'War';
     if (str_starts_with($id,'sielroster:')) return 'Roster';
+    if (str_starts_with($id,'roomdm:')) return 'Invitation';
     return 'Autre';
 }
 function bot_diag_services(): array {

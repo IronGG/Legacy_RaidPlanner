@@ -8,10 +8,11 @@ $list = array_key_exists($_GET['l'] ?? '', $visibleLists) ? (string) $_GET['l'] 
 if (is_post()) {
     $id = (int) ($_POST['id'] ?? 0);
     try {
-        if ($list === 'classe' && ($_POST['do'] ?? '') !== 'class_role') {
+        if ($list === 'classe' && !in_array($_POST['do'] ?? '', ['class_role', 'sync_classes'], true)) {
             throw new UserError('Les classes sont récupérées depuis AION 2.');
         }
         $msg = match ((string) ($_POST['do'] ?? '')) {
+            'sync_classes' => $list === 'classe' ? aion_sync_classes(true) : throw new UserError('Liste invalide.'),
             'add'        => option_add($list),
             'class_role' => $list === 'classe'
                 ? aion_save_class_role($id, $_POST['roles'] ?? [])

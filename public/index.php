@@ -30,6 +30,7 @@ if (isset($_GET['partial'])) {
 
 journal_record_activity((int) $me['id'], 'salles');
 page_header('Salles', 'rooms', true);
+render_room_invites($me);
 if (!site_feature_enabled('portal')) require __DIR__ . '/../src/journal_welcome.php';
 ?>
 <div class="event-frame-shell">

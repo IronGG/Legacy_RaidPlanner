@@ -37,6 +37,7 @@ if (preview) {
     pickerForm.reset();
     pickerForm.elements.id.value = card.dataset.id;
     pickerForm.elements.position.value = slot.dataset.position;
+    targetRole = slot.dataset.openRole;
     openRoles = [...slot.closest('ol').querySelectorAll('[data-open-role]')].map(place => place.dataset.openRole);
     rosterAccounts = new Set(card.dataset.rosterAccounts.split(','));
     modeButton.hidden = openRoles.length < 2;
@@ -50,13 +51,24 @@ if (preview) {
  const modeButton = picker?.querySelector('[data-member-mode]');
  const memberChoices = [...(picker?.querySelectorAll('[data-member-name]') ?? [])].map(label => {
    const input = label.querySelector('input');
-   return { label, input, account: input.value.split(':')[0] };
+   return { label, input, account: input.value.split(':')[0], roles: JSON.parse(label.dataset.roles) };
  });
  const selection = picker?.querySelector('[data-member-selection]');
  const submitMember = picker?.querySelector('[data-member-submit]');
  let multiple = false;
+ let targetRole = '';
  let openRoles = [];
  let rosterAccounts = new Set();
+
+ const accepts = (role, roles) => role === '' || roles.includes(role);
+ // Cinq places au maximum : essayer aussi les autres affectations en cas de conflit.
+ const canPlace = (chosen, slots) => {
+   if (chosen.length > slots.length) return false;
+   if (!chosen.length) return true;
+   const [first, ...others] = chosen;
+   return slots.some((role, i) => accepts(role, first.roles)
+     && canPlace(others, slots.filter((_, j) => i !== j)));
+ };
 
  const filterMembers = () => {
    const term = norm(picker.querySelector('[data-member-search]').value);
@@ -65,27 +77,23 @@ if (preview) {
    const chosen = memberChoices.filter(({ input }) => input.checked);
    const chosenAccounts = new Set(chosen.map(({ account }) => account));
    let visible = 0;
-   for (const { label, input, account } of memberChoices) {
+   for (const { label, input, account, roles } of memberChoices) {
+     const eligible = multiple ? openRoles.some(role => accepts(role, roles)) : accepts(targetRole, roles);
      label.hidden = !norm(label.dataset.memberName).includes(term)
        || (classFilter !== '' && label.dataset.class !== classFilter)
-       || (roleFilter !== '' && label.dataset.role !== roleFilter)
-       || (multiple && rosterAccounts.has(account));
-     input.disabled = multiple && (rosterAccounts.has(account) || (!input.checked && chosenAccounts.has(account)));
+       || (roleFilter !== '' && !roles.includes(roleFilter))
+       || rosterAccounts.has(account) || !eligible;
+     input.disabled = multiple ? rosterAccounts.has(account) || (!input.checked && chosenAccounts.has(account)) : label.hidden;
      if (!multiple && label.hidden) input.checked = false;
      if (!label.hidden) visible++;
    }
    picker.querySelector('[data-member-count]').textContent = `${visible} personnage(s)`;
-   if (!multiple) return;
-
-   // Utiliser les places à rôle défini avant les places sans rôle, comme le serveur.
-   const remainingRoles = openRoles.filter(role => role !== '');
-   let flexibleNeeded = 0;
-   for (const { input } of chosen) {
-     const index = remainingRoles.indexOf(input.dataset.placementRole);
-     if (index === -1) flexibleNeeded++;
-     else remainingRoles.splice(index, 1);
+   if (!multiple) {
+     submitMember.disabled = visible === 0;
+     return;
    }
-   const compatible = flexibleNeeded <= openRoles.filter(role => role === '').length;
+
+   const compatible = canPlace(chosen, openRoles);
    selection.textContent = `${chosen.length} sélectionné(s) · ${openRoles.length} place(s) libre(s)`;
    if (!compatible) selection.textContent += ' · Places compatibles insuffisantes.';
    else if (chosen.length < 2) selection.textContent += ' · Sélectionnez au moins deux personnages.';
@@ -96,7 +104,9 @@ if (preview) {
    multiple = enabled;
    pickerForm.elements.action.value = multiple ? 'assign_bulk' : 'assign';
    modeButton.setAttribute('aria-pressed', String(multiple));
-   picker.querySelector('[data-member-title]').textContent = multiple ? 'Ajouter plusieurs membres' : 'Ajouter un membre';
+   picker.querySelector('[data-member-title]').textContent = multiple
+     ? 'Ajouter plusieurs membres'
+     : 'Ajouter un membre · ' + (targetRole || 'Sans restriction de rôle');
    for (const { input } of memberChoices) {
      input.checked = false;
      input.type = multiple ? 'checkbox' : 'radio';

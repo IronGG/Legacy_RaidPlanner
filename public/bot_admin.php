@@ -5,7 +5,7 @@ require_once __DIR__.'/../src/bot_daeva.php';
 require_once __DIR__.'/../src/bot_admin_directory.php';
 require_once __DIR__.'/../src/bot_commands.php';
 $me=require_login(); if (!is_leader($me)) { http_response_code(403); exit('Accès réservé à la direction.'); }
-$tabs=['overview'=>'Vue d’ensemble','wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Convocations des rosters','commands'=>BOT_COMMANDS_MODULE,'daeva'=>BOT_DAEVA_MODULE,'integration'=>BOT_INTEGRATION_MODULE,'aion_news'=>'Actualités AION 2','legion_news'=>'Annonces de la légion','journal'=>'Journal d’activité','diagnostic'=>'Diagnostic','config'=>'Configuration'];
+$tabs=['overview'=>'Vue d’ensemble','wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Messages privés','commands'=>BOT_COMMANDS_MODULE,'daeva'=>BOT_DAEVA_MODULE,'integration'=>BOT_INTEGRATION_MODULE,'aion_news'=>'Actualités AION 2','legion_news'=>'Annonces de la légion','journal'=>'Journal d’activité','diagnostic'=>'Diagnostic','config'=>'Configuration'];
 $tab=$_GET['tab']??'overview'; if (!is_string($tab)||!isset($tabs[$tab])) $tab='overview';
 $navigation = [
     'Vue d’ensemble' => ['overview'],
@@ -116,6 +116,12 @@ if(is_post()) {
             if (time() < (int)($_SESSION['roster_process_retry'] ?? 0)) throw new UserError('Attends 30 secondes.');
             $_SESSION['roster_process_retry']=time()+30;
             $result=implode(' · ',bot_roster_cron(retryFailed:true));
+        } elseif ($action === 'save_room_status' && $tab === 'rosters') {
+            bot_status_save($_POST);
+            $result='Notifications de changement de statut enregistrées.';
+        } elseif ($action === 'save_invites' && $tab === 'rosters') {
+            bot_invite_save($_POST);
+            $result='Invitations individuelles enregistrées.';
         } elseif ($action === 'save_roster_notifications') {
             tx(function(){ foreach(['enabled','updates','cancel','reminder'] as $key) kv_set('bot_roster_'.$key,isset($_POST['roster_'.$key])?'1':'0'); });
             $result='Configuration des convocations enregistrée.';
@@ -266,11 +272,29 @@ function bot_admin_automation_badge(bool $active): void
         . ($active ? 'Automatisation active' : 'Automatisation inactive') . '</span>';
 }
 
+function bot_admin_dm_states(): array
+{
+    $invitations = [];
+    foreach (BOT_INVITE_OPTIONS as $kind=>$name) {
+        if ($kind !== 'enabled') $invitations[$name] = bot_invite_enabled($kind);
+    }
+    $settings = bot_status_settings();
+    $enabled = bot_bot_enabled() && $settings['enabled'];
+    $changes = [];
+    foreach (BOT_STATUS_KINDS as $kind=>$name) {
+        $changes[$name] = $enabled && $settings[$kind];
+    }
+    return [
+        'Convocations des rosters' => [bot_roster_enabled()],
+        'Invitations individuelles' => $invitations,
+        'Changements de statut' => $changes,
+    ];
+}
+
 $automation = [
     'wars' => discord_enabled(),
     'raids' => bot_raid_enabled(),
     'dungeons' => bot_dungeon_enabled(),
-    'rosters' => bot_roster_enabled(),
     'aion_news' => bot_portal_automation_enabled('aion_news'),
     'legion_news' => bot_portal_automation_enabled('legion_news'),
 ];
@@ -291,8 +315,24 @@ page_header('Bot Discord','admin'); admin_tabs('bot_admin');
 <?php if($tab==='overview'): ?>
 <div class="bot-war-heading"><div><h2>Vue d’ensemble</h2><p class="muted">Centre de gestion du Bot Discord.</p></div></div>
 <div class="bot-war-grid bot-overview">
-<?php foreach ([['Bot Discord',bot_bot_enabled(),'config','Activation générale'],['Jeton',!empty(discord_secrets()['bot_token']),'config','Identifiant secret enregistré'],['Liaison OAuth2',discord_oauth_enabled(),'config','Association des comptes'],['Wars',(bool)dcfg('enabled'),'wars','Annonces et rappels'],['Raids',(bool)dcfg('raid_enabled'),'raids','Annonces des salles'],['Donjons',(bool)dcfg('dungeon_enabled'),'dungeons','Annonces des salles'],['Convocations des rosters',bot_roster_enabled(),'rosters','Messages privés et participation'],[BOT_COMMANDS_MODULE,bot_bot_enabled() && (bool) bot_commands_desired(),'commands','Choix et synchronisation des commandes'],[BOT_DAEVA_MODULE,bot_daeva_settings()['enabled'] && bot_bot_enabled(),'daeva','Fiches de personnages et commandes Discord'],[BOT_INTEGRATION_MODULE,bot_integration_enabled(),'integration','Accueil et progression des nouveaux membres'],['Actualités AION 2',bot_portal_settings('aion_news')['enabled'],'aion_news','Flux officiels du portail'],['Annonces de la légion',bot_portal_settings('legion_news')['enabled'],'legion_news','Publications des officiers']] as [$title,$enabled,$target,$description]): ?>
-<a class="bot-war-card bot-module-link" href="?tab=<?= e($target) ?>"><h3><?= e($title) ?></h3><p class="muted"><?= e($description) ?></p><?php if (isset($automation[$target])): bot_admin_automation_badge($automation[$target]); else: ?><span class="bot-state <?= $enabled?'is-active':'' ?>"><?= $enabled?'Configuré / activé':'Non configuré / désactivé' ?></span><?php endif; ?><span class="bot-link-hint">Ouvrir les paramètres →</span></a>
+<?php foreach ([['Bot Discord',bot_bot_enabled(),'config','Activation générale'],['Jeton',!empty(discord_secrets()['bot_token']),'config','Identifiant secret enregistré'],['Liaison OAuth2',discord_oauth_enabled(),'config','Association des comptes'],['Wars',(bool)dcfg('enabled'),'wars','Annonces et rappels'],['Raids',(bool)dcfg('raid_enabled'),'raids','Annonces des salles'],['Donjons',(bool)dcfg('dungeon_enabled'),'dungeons','Annonces des salles'],['Messages privés Discord',null,'rosters','Convocations, invitations et notifications'],[BOT_COMMANDS_MODULE,bot_bot_enabled() && (bool) bot_commands_desired(),'commands','Choix et synchronisation des commandes'],[BOT_DAEVA_MODULE,bot_daeva_settings()['enabled'] && bot_bot_enabled(),'daeva','Fiches de personnages et commandes Discord'],[BOT_INTEGRATION_MODULE,bot_integration_enabled(),'integration','Accueil et progression des nouveaux membres'],['Actualités AION 2',bot_portal_settings('aion_news')['enabled'],'aion_news','Flux officiels du portail'],['Annonces de la légion',bot_portal_settings('legion_news')['enabled'],'legion_news','Publications des officiers']] as [$title,$enabled,$target,$description]): ?>
+<a class="bot-war-card bot-module-link" href="?tab=<?= e($target) ?>"><h3><?= e($title) ?></h3><p class="muted"><?= e($description) ?></p>
+<?php if ($target === 'rosters'): ?>
+<ul class="bot-dm-states">
+<?php foreach (bot_admin_dm_states() as $label=>$activities):
+    $active = array_filter($activities);
+    $partial = $active && count($active) < count($activities);
+?>
+    <li>
+        <span><?= e($label) ?>
+            <?php if ($partial): ?><small><?= e(implode(' · ', array_keys($active))) ?></small><?php endif; ?>
+        </span>
+        <span class="bot-state<?= $partial?' is-partial':($active?' is-active':'') ?>"><?= $partial?'Partiellement actif':($active?'Actif':'Inactif') ?></span>
+    </li>
+<?php endforeach; ?>
+</ul>
+<?php elseif (isset($automation[$target])): bot_admin_automation_badge($automation[$target]); else: ?>
+<span class="bot-state <?= $enabled?'is-active':'' ?>"><?= $enabled?'Configuré / activé':'Non configuré / désactivé' ?></span><?php endif; ?><span class="bot-link-hint">Ouvrir les paramètres →</span></a>
 <?php endforeach; ?>
 <a class="bot-war-card bot-module-link" href="?tab=journal"><h3>Journal d’activité</h3><p class="muted">Consulter les derniers traitements et résultats.</p><span class="bot-link-hint">Consulter le journal →</span></a></div>
 <section class="bot-war-card"><h3>Connexion et diagnostics</h3><p>Les états ci-dessus reflètent les réglages enregistrés, pas un test de connexion en direct. Les actions manuelles restent disponibles lorsque le module automatique est désactivé.</p><div class="bot-actions"><a class="btn btn-ghost" href="?tab=config">Configuration et test de connexion</a><a class="btn btn-ghost" href="?tab=rosters">Diagnostic des convocations</a></div></section>
@@ -417,7 +457,33 @@ $announcementWars = q("SELECT w.*, j.state AS discord_publication_state FROM war
 </div><div class="bot-actions"><button class="btn btn-gold" name="action" value="save_dungeons">Enregistrer</button><button class="btn btn-ghost" name="action" value="test_dungeons" formnovalidate>Tester le salon Discord</button></div></form>
 <?php elseif(isset(bot_portal_modules()[$tab])): require __DIR__.'/../src/bot_portal_admin_view.php'; ?>
 <?php elseif($tab==='rosters'): ?>
-<div class="bot-war-heading"><div><h2>Convocations des rosters</h2><p class="muted">Messages privés pour les sorties planifiées après activation.</p></div><?php bot_admin_automation_badge($automation[$tab]); ?></div><section class="bot-war-card"><h3>Notifications automatiques</h3><p class="muted">Les réglages sont appliqués après enregistrement. Aucun envoi de test automatique.</p>
+<div class="bot-war-heading"><div><h2>Messages privés</h2><p class="muted">Les invitations sont gérées sur Legacy. Le bot peut aussi les notifier en privé.</p></div></div>
+<section class="bot-war-card">
+<h2>Invitations individuelles</h2>
+<p class="muted">Legacy gère les invitations dans Salles. Active les messages privés pour proposer aussi les boutons Accepter et Refuser sur Discord aux membres qui ont lié leur compte.</p>
+<form method="post" class="bot-form"><?= csrf_field() ?>
+<?php foreach (BOT_INVITE_OPTIONS as $key=>$label): ?>
+<label class="ra-switch"><span><strong><?= e($label) ?></strong></span><input type="checkbox" role="switch" name="invite_<?= e($key) ?>" value="1" <?= kv_get('bot_invite_'.$key)==='1'?'checked':'' ?>><span class="ra-track" aria-hidden="true"></span></label>
+<?php endforeach; ?>
+<p class="muted">Ces interrupteurs concernent les MP et leurs boutons. Les invitations et les réponses sur Legacy restent disponibles. Le rappel à 24 h suit le réglage des convocations.</p>
+<div><button class="btn btn-gold" name="action" value="save_invites">Enregistrer les invitations</button></div>
+</form></section>
+<?php $notice = bot_status_settings(); ?>
+<section class="bot-war-card">
+<h2>Changements de statut</h2>
+<p class="muted">Un MP informe le joueur quand il passe titulaire ou réserviste, y compris lors de l’intégration des réservistes. Le bot général et la liaison Discord sont nécessaires.</p>
+<form method="post" class="bot-form"><?= csrf_field() ?>
+<?php foreach (['enabled'=>'Activer les MP de changement de statut'] + BOT_STATUS_KINDS as $key=>$label): ?>
+<label class="ra-switch"><span><strong><?= e($label) ?></strong></span>
+<input type="checkbox" role="switch" name="status_<?= e($key) ?>" value="1" <?= $notice[$key]?'checked':'' ?>><span class="ra-track" aria-hidden="true"></span></label>
+<?php endforeach; ?>
+<label>Délai avant le départ (heures)
+<input type="number" name="status_hours" min="1" max="8760" step="1" required value="<?= (int)$notice['hours'] ?>"></label>
+<p class="muted">La limite est incluse. Seules les salles avec une date de départ sont concernées. L’inscription initiale et les déplacements entre places du même groupe restent silencieux.</p>
+<div><button class="btn btn-gold" name="action" value="save_room_status">Enregistrer les notifications de statut</button></div>
+</form>
+</section>
+<section class="bot-war-card"><h2>Convocations des rosters</h2><h3>Notifications automatiques</h3><p class="muted">Les réglages sont appliqués après enregistrement. Aucun envoi de test automatique.</p>
 <form method="post" class="bot-form"><?= csrf_field() ?>
 <?php foreach(['enabled'=>'Activer les convocations privées','updates'=>'Actualiser lors des modifications','cancel'=>'Notifier les annulations','reminder'=>'Rappel aux membres sans réponse (24 h avant)'] as $key=>$label): ?>
 <label class="ra-switch"><span><strong><?= e($label) ?></strong></span><input type="checkbox" role="switch" name="roster_<?= e($key) ?>" value="1" <?= kv_get('bot_roster_'.$key,in_array($key,['updates','cancel'],true)?'1':'0')==='1'?'checked':'' ?>><span class="ra-track" aria-hidden="true"></span></label>

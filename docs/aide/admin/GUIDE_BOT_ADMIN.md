@@ -84,7 +84,23 @@ Pour installer le bot, consulter la documentation technique, catégorie Bot Disc
 
 ## Liaison personnelle et diagnostic
 
-Dans Configuration, activer la liaison Discord OAuth2 après avoir configuré l’URL de redirection et le Client Secret selon le guide technique d’installation. Tous les grades peuvent alors associer leur compte depuis leur profil. Désactiver les nouvelles associations ne supprime pas les liaisons existantes. Dans Convocations des rosters, utiliser le message privé de test avec son propre compte lié, indépendamment du CRON. Garder les convocations automatiques désactivées pendant la validation. La liaison et le MP de test ont été validés sous Docker.
+Dans Configuration, activer la liaison Discord OAuth2 après avoir configuré l’URL de redirection et le Client Secret selon le guide technique d’installation. Tous les grades peuvent alors associer leur compte depuis leur profil. Désactiver les nouvelles associations ne supprime pas les liaisons existantes. Dans **Messages privés → Convocations des rosters**, utiliser le message privé de test avec son propre compte lié, indépendamment du CRON. Garder les convocations automatiques désactivées pendant la validation. La liaison et le MP de test ont été validés sous Docker.
+
+## Notifications privées des invitations individuelles
+
+Dans **Bot Discord → Activités → Messages privés**, active les notifications par MP et choisis les types de salle concernés. Les MP sont facultatifs. Legacy enregistre immédiatement chaque invitation sur le site, même sans bot ni liaison Discord. Les réservations, invitations et réponses sur le site sont indépendantes de ces interrupteurs.
+
+Le destinataire lié peut répondre depuis le MP si le bot et les notifications de cette activité sont actifs. La première réponse enregistrée sur Legacy ou sur Discord fait foi. Les réponses et annulations du site invalident immédiatement le lien avec la place. L’actualisation visuelle du MP dépend de la disponibilité de Discord. Le rappel à 24 h suit le réglage des convocations.
+
+En cas d’échec de livraison, le responsable voit l’état sur la place et dans le journal. Préviens le membre de consulter **Salles** sur Legacy. Annule l’invitation uniquement si tu souhaites libérer la place.
+
+## Notifications de changement de statut
+
+Dans **Administration → Bot Discord → Activités → Messages privés**, active les MP de changement de statut, coche les activités voulues et enregistre le délai en heures (entier de 1 à 8 760). Au premier démarrage, le module est arrêté, les raids sont cochés, les donjons et les Abysses décochés, avec un délai de 24 h. Ces paramètres sont indépendants des invitations et des convocations.
+
+Le changement doit être enregistré pendant la période choisie, borne de début incluse, strictement avant le départ d’une salle active et datée. Les inscriptions initiales, les départs et les échanges entre deux titulaires sont silencieux. Le réglage s’applique aux nouvelles transitions. Une désactivation annule les envois en attente pour les activités concernées.
+
+Le planificateur Discord existant traite les MP. Pour les salles proches du départ, choisis une fréquence courte compatible avec ton hébergement. Si la salle est déjà commencée au prochain passage, Legacy écarte le message. Consulte le journal du bot et le diagnostic de la file en cas d’erreur. Une réponse réseau ambiguë après création du MP nécessite une vérification avant toute relance.
 
 ## Convocations automatiques
 
@@ -94,7 +110,7 @@ Activer le module uniquement après le MP de test. Les membres concernés et li�
 
 ![Navigation du Bot Discord avec la rubrique Activités et ses quatre modules.](assets/docs/bot-navigation.png)
 
-La navigation regroupe Wars, Raids, Donjons et Convocations des rosters dans **Activités** ; Équipement Daeva et Intégration dans **Membres** ; les deux canaux d’annonces dans **Actualités** ; le journal et le diagnostic dans **Suivi**. **Commandes Discord** et **Configuration** restent accessibles directement. Le badge **Automatisation active** ou **Automatisation inactive** indique si les conditions d’activation du module sont réunies. Pour vérifier l’accès à Discord, utilise le test de connexion dans **Configuration**.
+La navigation regroupe Wars, Raids, Donjons et Messages privés dans **Activités** ; Équipement Daeva et Intégration dans **Membres** ; les deux canaux d’annonces dans **Actualités** ; le journal et le diagnostic dans **Suivi**. **Commandes Discord** et **Configuration** restent accessibles directement. Le badge **Automatisation active** ou **Automatisation inactive** indique si les conditions d’activation du module sont réunies. Pour vérifier l’accès à Discord, utilise le test de connexion dans **Configuration**.
 
 ![Exemple réel d’interrupteur désactivé dans Legacy, utilisé comme référence graphique](assets/docs/interrupteur-legacy.png)
 

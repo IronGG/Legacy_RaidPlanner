@@ -61,7 +61,8 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <?php if ($active === 'portal_admin' || in_array($currentPage, ['legion_content.php', 'annonce.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/portal-admin.css')) ?>"><script defer src="<?= e(asset_url('assets/JS/portal-admin.js')) ?>"></script><?php endif; ?>
 <?php if (in_array($active, ['home', 'portal_admin'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/portal-layout.css')) ?>"><?php endif; ?>
 <?php if ($active === 'portal_admin' && ($_GET['layout'] ?? null) === '1'): ?><script defer src="<?= e(asset_url('assets/JS/portal-layout.js')) ?>"></script><?php endif; ?>
-<?php if ($currentPage === 'rosters.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rosters.css')) ?>"><script defer src="<?= e(asset_url('assets/JS/rosters.js')) ?>"></script><?php endif; ?>
+<?php if (in_array($currentPage, ['room.php','rosters.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/rosters.css')) ?>"><?php endif; ?>
+<?php if ($currentPage === 'rosters.php'): ?><script defer src="<?= e(asset_url('assets/JS/rosters.js')) ?>"></script><?php endif; ?>
 <?php if (in_array($currentPage, ['admin.php', 'aion_admin.php', 'bot_admin.php', 'journal_admin.php'], true)): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/admin-fold.css')) ?>"><?php endif; ?>
 <?php if ($currentPage === 'journal_admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/journal-admin.css')) ?>"><?php endif; ?>
 <?php if (in_array($currentPage, ['journal.php', 'journal_aide.php'], true) || (in_array($currentPage, ['daeva.php', 'home.php', 'index.php'], true) && $me && site_feature_enabled('journal'))): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/journal.css')) ?>"><script defer src="<?= e(asset_url('assets/JS/journal.js')) ?>"></script><?php endif; ?>

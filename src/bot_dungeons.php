@@ -27,7 +27,9 @@ function bot_dungeon_payload(array $room, bool $new): array {
     $catalog=$raid?room_raid_catalog((int)$room['raid_id']):null;
     $id=(int)$room['id']; $members=room_members_of([$id])[$id];
     $counts=slot_counts($members); $occupied=occupied_positions($members); $roles=[];
+    $holds = room_holds($id);
     foreach(room_slot_roles($room) as $pos=>$role) {
+        if (isset($holds[$pos])) continue;
         $role=$role??'Libre'; $roles[$role]??=[0,0]; $roles[$role][0]++; if(isset($occupied[$pos])) $roles[$role][1]++;
     }
     $safe=static fn($v)=>discord_escape(mb_substr((string)$v,0,180));
@@ -53,6 +55,7 @@ function bot_dungeon_payload(array $room, bool $new): array {
     $parts[]=['type'=>14,'divider'=>true,'spacing'=>1];
     $lines=['**Groupe : '.$counts['main'].'/'.(int)$room['capacity'].'**'];
     if($room['reserve_capacity']) $lines[]='Réserve : '.$counts['reserve'].'/'.(int)$room['reserve_capacity'];
+    if ($holds) $lines[]='Places indisponibles : '.count($holds);
     $lines[]='**Rôles demandés**';
     foreach($roles as $role=>[$total,$used]) {
         $mark=['Tank'=>'🔵','Soin'=>'🟢','DPS'=>'🟠','Support'=>'🟣'][$role]??'⚪';

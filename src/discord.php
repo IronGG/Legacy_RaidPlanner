@@ -514,6 +514,8 @@ function discord_cron(): array
         'Donjons' => fn(DiscordCronModule $progress) => bot_dungeon_cron('dungeon', $progress),
         'Raids' => fn(DiscordCronModule $progress) => bot_dungeon_cron('raid', $progress),
         'Rosters' => fn(DiscordCronModule $progress) => bot_roster_cron($progress),
+        'Invitations' => fn(DiscordCronModule $progress) => bot_invite_cron($progress),
+        'Statuts des salles' => fn(DiscordCronModule $progress) => bot_status_cron($progress),
         'Wars' => fn(DiscordCronModule $progress) => discord_war_cron($progress),
         'Actualités AION 2' => fn(DiscordCronModule $progress) => bot_portal_cron('aion_news', $progress),
         'Annonces de la légion' => fn(DiscordCronModule $progress) => bot_portal_cron('legion_news', $progress),
@@ -527,6 +529,13 @@ function discord_cron(): array
         $modules['Collecte des flux AION 2'] = static function (DiscordCronModule $progress) use ($e): array {
             throw $e;
         };
+    }
+    try {
+        if (aion_class_sync_due()) {
+            $modules['Classes AION 2'] = static fn() => [aion_sync_classes()];
+        }
+    } catch (Throwable $e) {
+        $modules['Classes AION 2'] = static fn() => throw $e;
     }
     $log = discord_cron_run_modules($modules);
     try {
@@ -575,3 +584,5 @@ require_once __DIR__.'/bot.php';
 require_once __DIR__.'/bot_dungeons.php';
 
 require_once __DIR__.'/bot_rosters.php';
+require_once __DIR__.'/bot_room_invites.php';
+require_once __DIR__.'/bot_room_status.php';

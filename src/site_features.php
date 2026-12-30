@@ -62,6 +62,7 @@ function site_save_feature(mixed $feature, bool $enabled): void
     }
 
     kv_set('site_feature_' . $feature, $enabled ? '1' : '0');
+    if ($feature === 'discord' && !$enabled) bot_status_cancel_pending([]);
 }
 
 function site_home_url(bool $connected): string

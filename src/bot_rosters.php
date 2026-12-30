@@ -1,5 +1,22 @@
 <?php
 /** Convocations privées : file persistante et traitement après réponse. */
+function bot_dm_channel(string $recipient): string
+{
+    $dm = discord_api('POST', '/users/@me/channels', ['recipient_id'=>$recipient]);
+    if (empty($dm['id'])) throw new DiscordError('Salon privé non confirmé.');
+    return (string)$dm['id'];
+}
+
+function bot_dm_send(string $channel, string $key, array $payload): string
+{
+    $path = '/channels/'.$channel.'/messages';
+    $payload['nonce'] = substr(hash('sha256', $key), 0, 24);
+    $payload['enforce_nonce'] = true;
+    $msg = discord_api('POST', $path, $payload);
+    if (empty($msg['id'])) throw new DiscordError('Message privé non confirmé.');
+    return (string)$msg['id'];
+}
+
 function bot_roster_enabled(): bool {
     return bot_bot_enabled() && kv_get('bot_roster_enabled')==='1';
 }
@@ -110,20 +127,14 @@ function bot_roster_deliver(array $job): ?string
         $creatingMessage = false;
         try {
             if (empty($s['channel'])) {
-                $dm = discord_api('POST', '/users/@me/channels', ['recipient_id'=>$recipient]);
-                if (empty($dm['id'])) throw new DiscordError('Salon privé non confirmé.');
-                $s['channel'] = (string) $dm['id'];
+                $s['channel'] = bot_dm_channel($recipient);
                 $s['recipient'] = $recipient;
                 kv_set($key, json_encode($s, JSON_THROW_ON_ERROR));
             }
             $path = '/channels/'.$s['channel'].'/messages';
             if (empty($s['message'])) {
                 $creatingMessage = true;
-                $payload['nonce'] = substr(hash('sha256', $key), 0, 24);
-                $payload['enforce_nonce'] = true;
-                $msg = discord_api('POST', $path, $payload);
-                if (empty($msg['id'])) throw new DiscordError('Convocation non confirmée.');
-                $s['message'] = (string) $msg['id'];
+                $s['message'] = bot_dm_send($s['channel'], $key, $payload);
             } elseif (($s['hash'] ?? '') !== $hash) {
                 discord_api('PATCH', $path.'/'.$s['message'], $payload);
             }

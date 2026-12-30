@@ -21,12 +21,12 @@ function daeva_node_icon(array $node, string $class): string
 {
     $grade = strtolower((string) ($node['grade'] ?? ''));
     if (($node['type'] ?? '') === 'Start') {
-        $icon = aion_class_emblem($class);
-        if ($icon && preg_match('/class_icon_([a-z]+)\.png$/D', $icon, $parts)) $grade = 'start_' . $parts[1];
+        $slug = aion_class_slug($class);
+        if ($slug) $grade = 'start_' . $slug;
     } elseif (in_array($grade, ['common', 'rare', 'legend', 'unique'], true) && !empty($node['open'])) {
         $grade .= '_open';
     }
-    if (preg_match('/^(?:start_[a-z]+|(?:common|rare|legend|unique)(?:_open)?)$/D', $grade)) {
+    if (preg_match('/^(?:start_[a-z][a-z0-9_-]*|(?:common|rare|legend|unique)(?:_open)?)$/D', $grade)) {
         return 'https://assets.playnccdn.com/static-aion2/characters/img/daevanion/board_icon_' . $grade . '.png';
     }
     return (string) ($node['icon'] ?? '');
