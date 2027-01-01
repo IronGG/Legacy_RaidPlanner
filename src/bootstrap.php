@@ -44,6 +44,8 @@ if (PHP_SAPI !== 'cli') {
         if (is_post()) {
             csrf_check();
         }
+        // Un compte pas encore vérifié ne voit que l'accueil et son compte.
+        enforce_verified_access();
         if (!defined('SKIP_WEEKLY_RESET')) {
             // Avant tout traitement, pour que la page et les inscriptions voient déjà la nouvelle semaine.
             weekly_reset_if_due();

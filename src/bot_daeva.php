@@ -67,6 +67,9 @@ function bot_daeva_access(array $in, array $settings, string $view): array
     if (!$member) {
         throw new BotInteractionRefusal('Compte non lié ou inactif', 'Associe un compte Legacy actif pour consulter ta fiche.');
     }
+    if (!member_has_full_access($member)) {
+        throw new BotInteractionRefusal('Compte non vérifié', UNVERIFIED_NOTICE);
+    }
     if (($settings['access'] === 'staff' && !can_lead($member))
         || ($settings['access'] === 'admin' && !is_leader($member))) {
         throw new BotInteractionRefusal('Permission Legacy manquante', 'Ton rang Legacy ne permet pas cette consultation.');

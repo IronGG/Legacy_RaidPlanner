@@ -15,6 +15,13 @@ $publicPreview = ($_GET['preview'] ?? null) === 'public';
 $draftPreview = $preview && !in_array($_GET['preview'], ['public', 'members'], true);
 if (!$preview && !site_feature_enabled('portal')) {
     header('Cache-Control: no-store');
+    if ($me !== null && !member_has_full_access($me)) {
+        // Sans portail, un compte pas encore vérifié garde une page d'accueil réduite au message.
+        page_header('Accueil', 'home');
+        require __DIR__ . '/../src/portal_verify_notice_view.php';
+        page_footer(runBackgroundTasks: false);
+        exit;
+    }
     redirect($me === null ? 'login.php' : 'index.php');
 }
 if ($preview) {
@@ -28,6 +35,7 @@ if ($publicPreview) {
     $me = null;
 }
 $audience = $me === null ? 'public' : 'members';
+$awaitingVerification = !$preview && $me !== null && !member_has_full_access($me);
 $blocks = portal_blocks($draftPreview);
 $media = [];
 foreach (portal_media_list($me !== null) as $item) {
@@ -95,7 +103,7 @@ page_header($preview ? 'Aperçu de l’accueil' : 'Accueil', 'home', true);
   <?php endif; ?>
 </section>
 </div>
-<?php if (!$preview && $me && site_feature_enabled('journal')) { require __DIR__ . '/../src/journal_callout.php'; require __DIR__ . '/../src/journal_welcome.php'; } ?>
+<?php if (!$preview && $me && !$awaitingVerification && site_feature_enabled('journal')) { require __DIR__ . '/../src/journal_callout.php'; require __DIR__ . '/../src/journal_welcome.php'; } ?>
 <div class="portal-home-panels">
 <?php
 $layout = portal_layout($audience);
@@ -103,10 +111,13 @@ $placed = $layout['blocks'];
 $widgets = [
     'stats' => portal_widget_enabled('stats') !== [],
     'discord' => kv_get('portal_discord_url') !== '',
-    'signups' => $me !== null,
+    'signups' => $me !== null && !$awaitingVerification,
 ];
 uasort($placed, static fn(array $a, array $b): int => [$a[1], $a[0]] <=> [$b[1], $b[0]]);
 ?>
+<?php if ($awaitingVerification && (!isset($placed['events']) || !portal_can_view('events', $me))): ?>
+  <?php require __DIR__ . '/../src/portal_verify_notice_view.php'; ?>
+<?php endif; ?>
 <div class="portal-layout portal-layout-<?= (int) $layout['columns'] ?>">
 <?php foreach (portal_layout_lanes($layout) as [$start, $laneWidth]): ?>
   <div class="portal-lane portal-col-<?= $start ?> portal-width-<?= $laneWidth ?> portal-layout-<?= $laneWidth ?>">
@@ -119,7 +130,9 @@ uasort($placed, static fn(array $a, array $b): int => [$a[1], $a[0]] <=> [$b[1],
         continue;
     } ?>
     <div class="portal-cell portal-col-<?= $column - $start + 1 ?> portal-row-<?= $row ?> portal-width-<?= $width ?> portal-height-<?= $height ?>" data-portal-block="<?= e($key) ?>">
-      <?php if ($key === 'events'): ?>
+      <?php if ($key === 'events' && $awaitingVerification): ?>
+        <?php require __DIR__ . '/../src/portal_verify_notice_view.php'; ?>
+      <?php elseif ($key === 'events'): ?>
         <?php $events = portal_upcoming_events($me); require __DIR__ . '/../src/portal_events_view.php'; ?>
       <?php elseif ($key === 'official'): ?>
         <?php require __DIR__ . '/../src/portal_official_news_view.php'; ?>

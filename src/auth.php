@@ -157,6 +157,40 @@ function rank_level(array $m): int
     return match (member_rank($m)) { 'leader' => 3, 'officer' => 2, 'raid_lead' => 1, default => 0 };
 }
 
+const UNVERIFIED_NOTICE = 'Tu dois encore être vérifié, contacte un officier ou chef de légion.';
+
+/**
+ * Accès à tout le site : compte vérifié par un officier. Les officiers et les admins gardent toujours l'accès,
+ * car ce sont eux qui vérifient les comptes (et personne ne peut vérifier un admin depuis le site).
+ */
+function member_has_full_access(array $m): bool
+{
+    return (int) ($m['verifie'] ?? 0) === 1 || is_officer($m);
+}
+
+/**
+ * Pages ouvertes à un membre connecté mais pas encore vérifié : l'accueil, son propre compte, les pages publiques
+ * et les fichiers dont elles ont besoin. Toute autre page renvoie à l'accueil.
+ */
+function enforce_verified_access(): void
+{
+    $me = current_member();
+    if (!$me || member_has_full_access($me)) return;
+    $page = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+    $open = ['home.php', 'profile.php', 'account_settings.php', 'account_avatar.php', 'discord_oauth.php', 'logout.php',
+        'confidentialite.php', 'reglement.php', 'annonce.php', 'journal_aide.php', 'portal_media.php', 'theme.php',
+        'login.php', 'register.php', 'activate.php'];
+    if ($page === 'profile.php' && isset($_GET['id']) && (int) $_GET['id'] !== (int) $me['id']) $page = '';
+    if (in_array($page, $open, true)) return;
+    if ($page === 'api.php') {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'unverified']);
+        exit;
+    }
+    redirect('home.php');
+}
+
 /**
  * Agir sur un autre membre : le retirer de la légion, réinitialiser son accès, changer son rang de raid lead.
  * Réservé aux officiers, et seulement sur un rang inférieur au sien : un officier n'agit ni sur un autre

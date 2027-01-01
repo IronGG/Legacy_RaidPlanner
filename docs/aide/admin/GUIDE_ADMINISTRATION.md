@@ -56,6 +56,8 @@ doit avoir activé son profil. Retirer le rang d'un admin (il reste officier) se
 `php bin/install.php --retirer Pseudo`, refusé pour le dernier admin. `php bin/install.php` avec son propre pseudo sert
 aussi à retrouver l'accès, car personne ne peut réinitialiser celui d'un admin depuis le site.
 
+**Vérification des comptes.** Un membre ou un raid lead non vérifié ne voit que l’accueil, son profil, les paramètres de son compte et les pages publiques. Les autres pages le renvoient à l’accueil, où un bloc rouge remplace les prochains événements. Le bot Discord refuse ses inscriptions, /raid, /donjon et les fiches Daeva ; /integration reste ouvert. Les officiers et les admins gardent toujours l’accès complet. Pour vérifier un compte : **Gérer la Légion → Comptes à vérifier**, ou la case « Compte vérifié » du profil (rang supérieur requis). Changer ou retirer son personnage principal remet le compte en attente de vérification.
+
 Chaque membre porte le tag de son rang le plus élevé : « Admin », « Officier » ou « Raid lead ». Helper,
 shot caller et « clear cette semaine » sont des choix du joueur, dans « Ce que je propose ».
 

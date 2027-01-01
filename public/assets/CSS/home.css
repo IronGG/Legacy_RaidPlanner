@@ -1053,3 +1053,20 @@
     inline-size: min(25%, 8rem);
   }
 }
+
+/* Compte pas encore vérifié : remplace les prochains événements. */
+.portal-block.portal-verify-notice {
+  background: rgba(228, 106, 92, .16);
+  border-color: var(--ember);
+  border-left-width: 4px;
+}
+
+.portal-verify-notice p {
+  margin: 0;
+  color: #ffd9d4;
+  font-weight: 600;
+}
+
+.portal-block.portal-verify-notice::after {
+  background: var(--ember);
+}

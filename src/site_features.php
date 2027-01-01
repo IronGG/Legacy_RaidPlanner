@@ -66,5 +66,8 @@ function site_save_feature(mixed $feature, bool $enabled): void
 
 function site_home_url(bool $connected): string
 {
-    return site_feature_enabled('portal') ? 'home.php' : ($connected ? 'index.php' : 'login.php');
+    if (site_feature_enabled('portal')) return 'home.php';
+    if (!$connected) return 'login.php';
+    $me = current_member();
+    return $me && !member_has_full_access($me) ? 'home.php' : 'index.php';
 }
