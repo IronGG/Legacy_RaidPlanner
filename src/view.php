@@ -32,7 +32,10 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
     foreach ($progressionSpaces as $space) {
         if (isset($space['tabs'][$currentPage])) { $progressionSpace = $space; break; }
     }
-    if ($me) {
+    $fullAccess = $me !== null && member_has_full_access($me);
+    if ($me && !$fullAccess) {
+        $nav = ['home'=>['home.php','Accueil']];
+    } elseif ($me) {
         $nav = ['progression'=>['daeva.php','Activités'], 'rooms'=>['index.php','Salles'], 'war'=>['war.php','War'], 'members'=>['members.php','Membres'], 'rosters'=>['rosters.php','Rosters']];
     } elseif (!in_array($active, ['home', 'login'], true)) {
         $nav = ['login' => ['login.php', 'Se connecter'], 'register' => ['register.php', "S'inscrire"]];
@@ -133,7 +136,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
   <?php endif; ?>
     <?php if ($me): ?>
     <div class="nav-actions">
-      <a class="nav-help" href="documentation.php" title="Aide du RaidPlanner" aria-label="Aide du RaidPlanner"<?= $currentPage === 'documentation.php' ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.3.8-2 1.4-2 3"/><path d="M12 17h.01"/></svg></a>
+      <?php if ($fullAccess): ?><a class="nav-help" href="documentation.php" title="Aide du RaidPlanner" aria-label="Aide du RaidPlanner"<?= $currentPage === 'documentation.php' ? ' aria-current="page"' : '' ?>><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.3.8-2 1.4-2 3"/><path d="M12 17h.01"/></svg></a><?php endif; ?>
       <details class="legacy-menu account-menu"><summary><?php if ($avatar = account_avatar_url($me)): ?><img class="nav-account-avatar" src="<?= e($avatar) ?>" alt="" width="30" height="30"><?php else: ?><?= nav_symbol('members') ?><?php endif; ?><span><?= e($me['pseudo']) ?></span></summary><div class="legacy-menu-panel"><a href="profile.php">Mon profil</a><a href="account_settings.php">Paramètres du compte</a><form method="post" action="logout.php"><?= csrf_field() ?><button type="submit" class="legacy-logout">Se déconnecter</button></form></div></details>
     </div>
     <?php endif; ?>
@@ -230,6 +233,6 @@ function admin_tabs(string $active): void
 
 function nav_symbol(string $key): string
 {
-    $paths = ['rosters'=>'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v3"/>','progression'=>'<path d="M3 20V4m0 16h18M7 15l5-5 4 3 5-7"/>','rooms'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 12h1"/>','war'=>'<path d="m4 3 17 17M20 3 3 20M3 15l6 6m6-6 6 6"/>','members'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','admin'=>'<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"/>'];
+    $paths = ['home'=>'<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/>','rosters'=>'<circle cx="9" cy="7" r="3"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 4 5v3"/>','progression'=>'<path d="M3 20V4m0 16h18M7 15l5-5 4 3 5-7"/>','rooms'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 12h1"/>','war'=>'<path d="m4 3 17 17M20 3 3 20M3 15l6 6m6-6 6 6"/>','members'=>'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>','admin'=>'<path d="m12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6zM8 12l3 3 5-6"/>'];
     return isset($paths[$key]) ? '<svg class="nav-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'.$paths[$key].'</svg>' : '';
 }

@@ -28,6 +28,7 @@ function bot_interaction_member(array $in, string $module='war'): array
     if ($required && !array_intersect($required, array_map('strval', (array)($in['member']['roles'] ?? [])))) throw new BotInteractionRefusal('Rôle Discord manquant', 'Rôle Discord requis.');
     $members = q('SELECT * FROM members WHERE discord_id=?', [$did])->fetchAll();
     if (count($members)!==1 || empty($members[0]['password_hash'])) throw new BotInteractionRefusal('Compte non lié ou inactif', 'Compte non lié ou accès au site inactif. Contacte un officier.');
+    if (!member_has_full_access($members[0])) throw new BotInteractionRefusal('Compte non vérifié', UNVERIFIED_NOTICE);
     return $members[0];
 }
 

@@ -54,6 +54,7 @@ function bot_room_command_access(array $in, string $name): array
     $id = $in['member']['user']['id'] ?? null;
     $member = bot_daeva_id($id) ? bot_daeva_linked_member($id) : null;
     if (!$member) throw new BotInteractionRefusal('Compte non lié ou inactif', 'Associe un compte Legacy actif pour créer une salle.');
+    if (!member_has_full_access($member)) throw new BotInteractionRefusal('Compte non vérifié', UNVERIFIED_NOTICE);
     if (!can_create_room($member)) throw new BotInteractionRefusal('Création de salle interdite', 'Ton rang Legacy ne permet pas de créer une salle.');
     return $member;
 }
