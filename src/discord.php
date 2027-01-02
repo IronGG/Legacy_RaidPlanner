@@ -236,6 +236,12 @@ function bot_public_site_url(string $page): ?string
     return $url;
 }
 
+/** En local, les notifications restent disponibles avec des boutons de navigation désactivés. */
+function bot_site_notification_ready(string $page): bool
+{
+    return bot_local_mode() || bot_public_site_url($page) !== null;
+}
+
 /** Bouton de navigation commun, indépendant des inscriptions Discord. */
 function bot_site_button(string $page, string $label, string $id): array
 {
@@ -520,6 +526,7 @@ function discord_cron(): array
         'Actualités AION 2' => fn(DiscordCronModule $progress) => bot_portal_cron('aion_news', $progress),
         'Annonces de la légion' => fn(DiscordCronModule $progress) => bot_portal_cron('legion_news', $progress),
         'Accueil privé' => fn(DiscordCronModule $progress) => integration_cron($progress),
+        'Inscriptions Legacy' => fn(DiscordCronModule $progress) => bot_registration_cron($progress),
     ];
     require_once __DIR__ . '/portal_news_collect.php';
     try {
@@ -586,5 +593,6 @@ require_once __DIR__.'/bot_dungeons.php';
 
 require_once __DIR__.'/bot_rosters.php';
 require_once __DIR__.'/bot_integration_dm.php';
+require_once __DIR__.'/bot_registrations.php';
 require_once __DIR__.'/bot_room_invites.php';
 require_once __DIR__.'/bot_room_status.php';

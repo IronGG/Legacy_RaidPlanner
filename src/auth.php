@@ -178,7 +178,7 @@ function enforce_verified_access(): void
     if (!$me || member_has_full_access($me)) return;
     $page = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
     $open = ['home.php', 'profile.php', 'account_settings.php', 'account_avatar.php', 'discord_oauth.php', 'logout.php',
-        'confidentialite.php', 'reglement.php', 'annonce.php', 'journal_aide.php', 'portal_media.php', 'theme.php',
+        'confidentialite.php', 'reglement.php', 'annonce.php', 'journal.php', 'journal_aide.php', 'portal_media.php', 'theme.php',
         'login.php', 'register.php', 'activate.php'];
     if ($page === 'profile.php' && isset($_GET['id']) && (int) $_GET['id'] !== (int) $me['id']) $page = '';
     if (in_array($page, $open, true)) return;

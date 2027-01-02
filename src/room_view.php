@@ -642,7 +642,7 @@ function room_invite_options(array $room, array $actor, array $members, array $h
     $byClass = [];
     foreach (q("SELECT * FROM members WHERE password_hash IS NOT NULL AND password_hash<>'' ORDER BY perso COLLATE NOCASE")->fetchAll() as $member) {
         $id = (int)$member['id'];
-        if (!room_visible($room, $member) || empty($member['password_hash']) || $id === (int)$actor['id'] || isset($excluded[$id])) continue;
+        if (!member_has_full_access($member) || !room_visible($room, $member) || empty($member['password_hash']) || $id === (int)$actor['id'] || isset($excluded[$id])) continue;
         foreach (character_choices($member) as $cid=>$c) {
             $roles = $byClass[$c['classe'] ?? ''] ??= aion_character_roles($c);
             if (!$roles || !room_admission($room,$c,$members)['ok']) continue;

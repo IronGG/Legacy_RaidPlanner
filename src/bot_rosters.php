@@ -49,7 +49,7 @@ function bot_roster_context(int $room,int $member): ?array {
     $r=q('SELECT r.*,m.pseudo AS leader_pseudo FROM rooms r LEFT JOIN members m ON m.id=r.leader_id JOIN roster_raids rr ON rr.room_id=r.id WHERE r.id=?',[$room])->fetch();
     $m=member_by_id($member);
     $p=q('SELECT p.*,rm.member_id AS enrolled,rm.character_id FROM roster_raid_presence p LEFT JOIN room_members rm ON rm.room_id=p.room_id AND rm.member_id=p.member_id WHERE p.room_id=? AND p.member_id=?',[$room,$member])->fetch();
-    return $r && $m && $p ? [$r,$m,$p] : null;
+    return $r && $m && member_has_full_access($m) && $p ? [$r,$m,$p] : null;
 }
 /** Diagnostic local, sans appel Discord ni modification de la file. */
 function bot_roster_diagnostic(): array {

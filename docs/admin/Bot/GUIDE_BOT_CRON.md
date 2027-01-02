@@ -23,9 +23,11 @@ docker compose exec -u www-data app php /var/www/app/bin/discord.php cron
 
 Cette commande peut publier de vrais messages : utiliser exclusivement le bot et les salons de test.
 
-## Convocations des rosters — Docker
+## Convocations, inscriptions et MP d’accueil sous Docker
 
-Depuis le correctif du 29 novembre 2026, `roster-cron` partage le volume `guildraid-data` avec `app`, fonctionne sous `www-data` et exécute `php bin/discord.php roster-cron`, puis attend 60 secondes. Ce service ne remplace pas le cron général des autres modules.
+Le service **roster-cron** partage le volume SQLite du site. Il exécute successivement les convocations, les notifications d’inscription et l’accueil privé avec des commandes séparées. La pause de 60 secondes commence à la fin de chaque cycle. Les flux du portail conservent leur tâche horaire distincte.
+
+L’accueil privé nécessite l’activation du Journal et de Bunny, un rôle déclencheur dédié, l’option d’accueil automatique et l’accès à la liste des membres Discord. Le premier relevé complet sert de référence. Attribue le rôle après ce relevé à un volontaire qui accepte les MP. Vérifie le salon privé et les inscriptions en attente avant de recréer le planificateur.
 
 ```powershell
 docker compose up -d --build

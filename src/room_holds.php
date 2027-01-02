@@ -54,6 +54,7 @@ function room_invitee(int $uid): array
 {
     $m = member_by_id($uid);
     if (!$m || empty($m['password_hash'])) throw new RoomError('Compte Legacy indisponible.');
+    if (!member_has_full_access($m)) throw new RoomError(UNVERIFIED_NOTICE);
     return $m;
 }
 

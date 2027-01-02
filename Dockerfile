@@ -24,4 +24,4 @@ COPY --chown=www-data:www-data . /var/www/app
 RUN mkdir -p /var/www/app/data && chown www-data:www-data /var/www/app/data
 VOLUME /var/www/app/data
 
-RUN printf '%s\n' '<Directory /var/www/app/public/assets/portal>' '    Require all denied' '</Directory>' > /etc/apache2/conf-enabled/zz-portal-media.conf
+RUN printf '%s\n' '<Directory /var/www/app/public/assets/portal>' '    Require all denied' '</Directory>' '<Directory /var/www/app/public/assets/journal>' '    Require all denied' '</Directory>' > /etc/apache2/conf-enabled/zz-portal-media.conf

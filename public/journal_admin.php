@@ -52,7 +52,7 @@ admin_tabs('journal_admin');
     $id = $item['id'];
     $video = $item['video'] ?? '@default';
     if ($video === '') $video = '@none';
-    $preview = journal_media_url($item);
+    $preview = journal_media_url($item) ? 'journal_aide.php?preview=' . rawurlencode($id) : '';
     $canUp = !$priority && isset($catalog[$group][$position - 1]) && empty($catalog[$group][$position - 1]['priority']);
     $canDown = !$priority && isset($catalog[$group][$position + 1]) && empty($catalog[$group][$position + 1]['priority']);
 ?>
@@ -62,6 +62,16 @@ admin_tabs('journal_admin');
     <form method="post" enctype="multipart/form-data" class="form journal-admin-form">
       <?= csrf_field() ?><input type="hidden" name="id" value="<?= e($id) ?>">
       <?php if (!$priority): ?><label class="ra-switch"><span><strong><?= $group === 'missions' ? 'Mission active' : 'Tutoriel actif' ?></strong><small><?= $group === 'missions' ? 'Visible dans le parcours.' : 'Visible dans la bibliothèque.' ?></small></span><input type="checkbox" role="switch" name="enabled" value="1"<?= $item['enabled'] ? ' checked' : '' ?>><span class="ra-track" aria-hidden="true"></span></label><?php else: ?><p class="muted small">Mission prioritaire · Position <?= $position + 1 ?></p><?php endif; ?>
+      <?php if ($priority): ?>
+        <p class="muted small">Accès public protégé pour garantir l’inscription et la liaison Discord.</p>
+      <?php else: ?>
+        <label>Accès au contenu<select name="access">
+          <?php foreach (journal_access_levels() as $key => $labelAccess): ?>
+            <option value="<?= e($key) ?>"<?= $item['access'] === $key ? ' selected' : '' ?>><?= e($labelAccess) ?></option>
+          <?php endforeach; ?>
+        </select></label>
+        <label class="ra-switch"><span><strong>Afficher quand l’accès est verrouillé</strong><small>Seuls le cadenas et la condition sont visibles. Les droits du site restent prioritaires.</small></span><input type="checkbox" role="switch" name="show_locked" value="1"<?= $item['show_locked'] ? ' checked' : '' ?>><span class="ra-track" aria-hidden="true"></span></label>
+      <?php endif; ?>
       <label>Titre<input name="title" required maxlength="100" value="<?= e($item['title']) ?>"></label>
       <?php if ($group === 'missions'): ?><label>Description<textarea name="description" rows="3" required maxlength="600"><?= e($item['description']) ?></textarea></label><?php endif; ?>
       <label>Objectif<input name="objective" maxlength="240" required value="<?= e($item['objective']) ?>"></label>

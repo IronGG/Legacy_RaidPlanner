@@ -103,7 +103,7 @@ page_header($preview ? 'Aperçu de l’accueil' : 'Accueil', 'home', true);
   <?php endif; ?>
 </section>
 </div>
-<?php if (!$preview && $me && !$awaitingVerification && site_feature_enabled('journal')) { require __DIR__ . '/../src/journal_callout.php'; require __DIR__ . '/../src/journal_welcome.php'; } ?>
+<?php if (!$preview && $me && site_feature_enabled('journal')) { require __DIR__ . '/../src/journal_callout.php'; require __DIR__ . '/../src/journal_welcome.php'; } ?>
 <div class="portal-home-panels">
 <?php
 $layout = portal_layout($audience);

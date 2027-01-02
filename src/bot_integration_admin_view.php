@@ -56,7 +56,7 @@ $publicLinks = bot_public_site_url('journal_aide.php') !== null;
 </div>
 <section class="bot-war-card">
   <h3>Messages privés</h3>
-  <p class="muted">Les Le titre du MP ouvre le journal. Les trois liens et le bouton de progression restent disponibles en privé.</p>
+  <p class="muted"><?php if (bot_local_mode()): ?>En mode local, les MP et les tests fonctionnent sans adresse publique. Seul le bouton de progression reste actif.<?php else: ?>Le titre du MP ouvre le Journal. Les trois liens et le bouton de progression restent disponibles en privé.<?php endif; ?></p>
   <?php $watch = json_decode(kv_get('bot_integration_watch'), true); ?>
   <p class="muted"><?= !bot_integration_enabled() || !$settings['auto_dm'] ? 'Automatisation désactivée' : (isset($watch['previous']) && $watch['scope'] === integration_scope($settings) ? 'Surveillance active' : 'Premier relevé en attente') ?> · <a href="?tab=journal&amp;module=integration">Journal d’activité</a></p>
   <form method="post" class="bot-form"><?= csrf_field() ?>

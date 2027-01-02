@@ -127,14 +127,18 @@ function bot_integration_interaction(array $in): array
         if (mb_strlen(implode("\n", $lines)) > 1300) { $lines[] = '… Suite dans ton journal.'; break; }
         $lines[] = (isset($progress['completed'][$mission['id']]) ? '✓ ' : '○ ') . mb_substr($mission['title'], 0, 100);
     }
+    if (!member_has_full_access($member) && ($progress['next'] || $progress['waiting'] !== UNVERIFIED_NOTICE)) {
+        $lines[] = UNVERIFIED_NOTICE;
+    }
     $next = $progress['next'];
     $lines[] = '';
-    $lines[] = $next ? '**Prochaine mission :** ' . mb_substr($next['title'], 0, 100) : '**Parcours terminé !** Bien joué, Daeva !';
+    if (!$next && $progress['waiting']) $lines[] = '🔒 **Prochaine étape** · ' . $progress['waiting'];
+    else $lines[] = $next ? '**Prochaine mission :** ' . mb_substr($next['title'], 0, 100) : '**Parcours terminé !** Bien joué, Daeva !';
     $buttons = [bot_site_button('journal.php', 'Mon journal', 'integration:member:journal'),
         bot_site_button('journal_aide.php', 'Tutoriels', 'integration:member:tutorials')];
     if ($next) {
         $buttons[] = bot_site_button('journal_aide.php?tutorial=' . rawurlencode($next['id']), 'Tutoriel de la mission', 'integration:member:next');
-        $buttons[] = bot_site_button($next['link'], 'Ouvrir la mission', 'integration:member:action');
+        if ($next['link']) $buttons[] = bot_site_button($next['link'], 'Ouvrir la mission', 'integration:member:action');
     }
     return bot_private_menu(implode("\n", $lines), [['type' => 1, 'components' => $buttons]]);
 }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const DISCORD_QUEUE_MAX_ATTEMPTS = 8;
 
-/** Utilisable dans la transaction du producteur. La cible désigne un objet local, jamais un jeton. */
+/** Utilisable dans la transaction du producteur. La cible désigne un objet local, jamais un jeton. Renvoie false si le doublon est ignoré. */
 function discord_queue_enqueue(
     string $key,
     string $module,
@@ -13,9 +13,9 @@ function discord_queue_enqueue(
     bool $coalesce = false,
     bool $replaySafe = false,
     bool $replaceRunning = true,
-): void {
+): bool {
     $now = time();
-    q(<<<'SQL'
+    return q(<<<'SQL'
         INSERT INTO discord_jobs(job_key,module,action,target,available_at,coalesce,replay_safe,updated_at,enqueued_at)
         VALUES(?,?,?,?,?,?,?,?,?)
         ON CONFLICT(job_key) DO UPDATE SET
@@ -31,7 +31,7 @@ function discord_queue_enqueue(
           AND discord_jobs.module=excluded.module AND discord_jobs.action=excluded.action
           AND discord_jobs.target=excluded.target AND discord_jobs.replay_safe=excluded.replay_safe
           AND (discord_jobs.state IN ('pending','done') OR (discord_jobs.state='running' AND ?))
-        SQL, [$key,$module,$action,$target,max($now,$availableAt),$coalesce,$replaySafe,$now,$now,$replaceRunning]);
+        SQL, [$key,$module,$action,$target,max($now,$availableAt),$coalesce,$replaySafe,$now,$now,$replaceRunning])->rowCount() > 0;
 }
 
 /** Réserve un seul travail. Le réseau doit être utilisé après le retour de cette fonction. */

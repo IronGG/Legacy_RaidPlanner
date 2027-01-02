@@ -40,7 +40,7 @@ function bot_invite_delivery_failed(array $h, string $reason): void
 function bot_invite_linked(array $member): bool
 {
     $id = (string)($member['discord_id'] ?? '');
-    return preg_match('/^\d{17,20}$/D', $id)
+    return member_has_full_access($member) && preg_match('/^\d{17,20}$/D', $id)
         && (int)q('SELECT COUNT(*) FROM members WHERE discord_id=?', [$id])->fetchColumn() === 1;
 }
 

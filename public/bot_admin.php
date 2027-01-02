@@ -5,12 +5,12 @@ require_once __DIR__.'/../src/bot_daeva.php';
 require_once __DIR__.'/../src/bot_admin_directory.php';
 require_once __DIR__.'/../src/bot_commands.php';
 $me=require_login(); if (!is_leader($me)) { http_response_code(403); exit('Accès réservé à la direction.'); }
-$tabs=['overview'=>'Vue d’ensemble','wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Messages privés','commands'=>BOT_COMMANDS_MODULE,'daeva'=>BOT_DAEVA_MODULE,'integration'=>BOT_INTEGRATION_MODULE,'aion_news'=>'Actualités AION 2','legion_news'=>'Annonces de la légion','journal'=>'Journal d’activité','diagnostic'=>'Diagnostic','config'=>'Configuration'];
+$tabs=['overview'=>'Vue d’ensemble','wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Messages privés','commands'=>BOT_COMMANDS_MODULE,'daeva'=>BOT_DAEVA_MODULE,'integration'=>BOT_INTEGRATION_MODULE,'registrations'=>BOT_REGISTRATION_MODULE,'aion_news'=>'Actualités AION 2','legion_news'=>'Annonces de la légion','journal'=>'Journal d’activité','diagnostic'=>'Diagnostic','config'=>'Configuration'];
 $tab=$_GET['tab']??'overview'; if (!is_string($tab)||!isset($tabs[$tab])) $tab='overview';
 $navigation = [
     'Vue d’ensemble' => ['overview'],
     'Activités' => ['wars', 'raids', 'dungeons', 'rosters'],
-    'Membres' => ['daeva', 'integration'],
+    'Membres' => ['daeva', 'integration', 'registrations'],
     'Actualités' => ['aion_news', 'legion_news'],
     'Commandes Discord' => ['commands'],
     'Suivi' => ['journal', 'diagnostic'],
@@ -38,6 +38,9 @@ if(is_post()) {
         } elseif ($tab === 'commands') {
             require_once __DIR__.'/../src/bot_commands_admin.php';
             $result = bot_commands_admin_action($action, $_POST);
+        } elseif ($tab === 'registrations') {
+            require_once __DIR__.'/../src/bot_registrations_admin.php';
+            $result = bot_registration_admin_action($action, $_POST);
         } elseif ($tab === 'integration') {
             require_once __DIR__.'/../src/bot_integration_admin.php';
             $result = bot_integration_admin_action($action, $_POST, $me);
@@ -315,7 +318,7 @@ page_header('Bot Discord','admin'); admin_tabs('bot_admin');
 <?php if($tab==='overview'): ?>
 <div class="bot-war-heading"><div><h2>Vue d’ensemble</h2><p class="muted">Centre de gestion du Bot Discord.</p></div></div>
 <div class="bot-war-grid bot-overview">
-<?php foreach ([['Bot Discord',bot_bot_enabled(),'config','Activation générale'],['Jeton',!empty(discord_secrets()['bot_token']),'config','Identifiant secret enregistré'],['Liaison OAuth2',discord_oauth_enabled(),'config','Association des comptes'],['Wars',(bool)dcfg('enabled'),'wars','Annonces et rappels'],['Raids',(bool)dcfg('raid_enabled'),'raids','Annonces des salles'],['Donjons',(bool)dcfg('dungeon_enabled'),'dungeons','Annonces des salles'],['Messages privés Discord',null,'rosters','Convocations, invitations et notifications'],[BOT_COMMANDS_MODULE,bot_bot_enabled() && (bool) bot_commands_desired(),'commands','Choix et synchronisation des commandes'],[BOT_DAEVA_MODULE,bot_daeva_settings()['enabled'] && bot_bot_enabled(),'daeva','Fiches de personnages et commandes Discord'],[BOT_INTEGRATION_MODULE,bot_integration_enabled(),'integration','Accueil et progression des nouveaux membres'],['Actualités AION 2',bot_portal_settings('aion_news')['enabled'],'aion_news','Flux officiels du portail'],['Annonces de la légion',bot_portal_settings('legion_news')['enabled'],'legion_news','Publications des officiers']] as [$title,$enabled,$target,$description]): ?>
+<?php foreach ([['Bot Discord',bot_bot_enabled(),'config','Activation générale'],['Jeton',!empty(discord_secrets()['bot_token']),'config','Identifiant secret enregistré'],['Liaison OAuth2',discord_oauth_enabled(),'config','Association des comptes'],['Wars',(bool)dcfg('enabled'),'wars','Annonces et rappels'],['Raids',(bool)dcfg('raid_enabled'),'raids','Annonces des salles'],['Donjons',(bool)dcfg('dungeon_enabled'),'dungeons','Annonces des salles'],['Messages privés Discord',null,'rosters','Convocations, invitations et notifications'],[BOT_COMMANDS_MODULE,bot_bot_enabled() && (bool) bot_commands_desired(),'commands','Choix et synchronisation des commandes'],[BOT_DAEVA_MODULE,bot_daeva_settings()['enabled'] && bot_bot_enabled(),'daeva','Fiches de personnages et commandes Discord'],[BOT_INTEGRATION_MODULE,bot_integration_enabled(),'integration','Accueil et progression des nouveaux membres'],[BOT_REGISTRATION_MODULE,bot_registration_enabled(),'registrations','Nouvelle inscription · Salon des officiers'],['Actualités AION 2',bot_portal_settings('aion_news')['enabled'],'aion_news','Flux officiels du portail'],['Annonces de la légion',bot_portal_settings('legion_news')['enabled'],'legion_news','Publications des officiers']] as [$title,$enabled,$target,$description]): ?>
 <a class="bot-war-card bot-module-link" href="?tab=<?= e($target) ?>"><h3><?= e($title) ?></h3><p class="muted"><?= e($description) ?></p>
 <?php if ($target === 'rosters'): ?>
 <ul class="bot-dm-states">
@@ -338,6 +341,7 @@ page_header('Bot Discord','admin'); admin_tabs('bot_admin');
 <section class="bot-war-card"><h3>Connexion et diagnostics</h3><p>Les états ci-dessus reflètent les réglages enregistrés, pas un test de connexion en direct. Les actions manuelles restent disponibles lorsque le module automatique est désactivé.</p><div class="bot-actions"><a class="btn btn-ghost" href="?tab=config">Configuration et test de connexion</a><a class="btn btn-ghost" href="?tab=rosters">Diagnostic des convocations</a></div></section>
 <?php elseif($tab==='commands'): require __DIR__.'/../src/bot_commands_admin_view.php'; ?>
 <?php elseif($tab==='daeva'): require __DIR__.'/../src/bot_daeva_admin_view.php'; ?>
+<?php elseif($tab==='registrations'): require __DIR__.'/../src/bot_registrations_admin_view.php'; ?>
 <?php elseif($tab==='integration'): require __DIR__.'/../src/bot_integration_admin_view.php'; ?>
 <?php elseif($tab==='diagnostic'): require __DIR__.'/../src/bot_diagnostic_view.php'; ?>
 <?php elseif($tab==='config'): ?>
@@ -513,7 +517,7 @@ $announcementWars = q("SELECT w.*, j.state AS discord_publication_state FROM war
 <?php endif; ?>
 <?php elseif($tab==='journal'): ?>
 <?php bot_log_prepare(); bot_log_trim();
-$modules=['wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Rosters','commands'=>BOT_COMMANDS_MODULE,'daeva'=>BOT_DAEVA_MODULE,'integration'=>BOT_INTEGRATION_MODULE,'oauth'=>'OAuth2','config'=>'Configuration','overview'=>'Vue d’ensemble','journal'=>'Journal','unknown'=>'Ancien journal'] + bot_portal_modules();
+$modules=['wars'=>'Wars','raids'=>'Raids','dungeons'=>'Donjons','rosters'=>'Rosters','commands'=>BOT_COMMANDS_MODULE,'daeva'=>BOT_DAEVA_MODULE,'integration'=>BOT_INTEGRATION_MODULE,'registrations'=>BOT_REGISTRATION_MODULE,'oauth'=>'OAuth2','config'=>'Configuration','overview'=>'Vue d’ensemble','journal'=>'Journal','unknown'=>'Ancien journal'] + bot_portal_modules();
 $statuses=['success'=>'Succès','error'=>'Erreur','warning'=>'Avertissement','unknown'=>'Non classé'];
 $module=is_string($_GET['module']??null)&&isset($modules[$_GET['module']])?$_GET['module']:'';
 $status=is_string($_GET['status']??null)&&isset($statuses[$_GET['status']])?$_GET['status']:'';

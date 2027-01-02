@@ -49,6 +49,7 @@ function journal_add_item(array $input, ?array $source = null): string
         $item = array_column(journal_catalog()[$group], null, 'id')[$source[1]['id']] ?? null;
         if (!$item) throw new InvalidArgumentException('Élément archivé.');
         unset($item['priority'], $item['enabled']);
+        if (!empty($source[1]['priority'])) unset($item['access'], $item['show_locked']);
         $item['id'] = $id;
         $item['title'] = mb_substr('Copie de ' . $item['title'], 0, 100);
         if (!empty($source[1]['priority'])) $item['link'] = 'journal.php';
@@ -85,6 +86,16 @@ function journal_admin_change(array $input, array $file): string
             $value = in_str($field, $limit, $input);
             if ($value === '') throw new InvalidArgumentException('Le titre et les textes sont obligatoires.');
             $values[$field] = $value;
+        }
+        if (empty($default['priority'])) {
+            $access = $input['access'] ?? null;
+            if ($access !== null) {
+                if (!is_string($access) || !isset(journal_access_levels()[$access])) {
+                    throw new InvalidArgumentException('Niveau d’accès inconnu.');
+                }
+                $values['access'] = $access;
+                $values['show_locked'] = ($input['show_locked'] ?? '') === '1';
+            }
         }
         if (isset($input['objective'])) {
             $values['objective'] = in_str('objective', 240, $input);

@@ -3,7 +3,7 @@
 if (!site_feature_enabled('journal') || !$me) return;
 $journalSeen = q("SELECT mission FROM daeva_journal_progress WHERE member_id=? AND mission IN ('_welcome','_celebrated')", [(int) $me['id']])->fetchAll(PDO::FETCH_COLUMN);
 $journalWelcome = !in_array('_welcome', $journalSeen, true);
-$journalCelebration = !$journalWelcome && isset($progress) && ($progress['total'] ?? 0) > 0 && $progress['done'] === $progress['total'] && !in_array('_celebrated', $journalSeen, true);
+$journalCelebration = !$journalWelcome && isset($progress) && empty($progress['waiting']) && ($progress['total'] ?? 0) > 0 && $progress['done'] === $progress['total'] && !in_array('_celebrated', $journalSeen, true);
 if (!$journalWelcome && !$journalCelebration) return;
 $journalReturn = basename($_SERVER['SCRIPT_NAME'] ?? '');
 ?>

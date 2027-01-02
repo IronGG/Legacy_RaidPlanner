@@ -85,15 +85,15 @@ function integration_send_dm(string $id, array $settings, string $key, bool $tes
     if (integration_member_id($member, $progress ? $settings['role'] : '') !== $id) {
         throw new UserError('Membre absent, en attente ou sans le rôle demandé.');
     }
-    $url = bot_public_site_url('journal.php');
-    if (!$url) throw new UserError('Configure une adresse publique HTTPS pour les boutons.');
+    if (!bot_site_notification_ready('journal.php')) throw new UserError('Configure une adresse publique HTTPS pour les boutons.');
     if ($progress && !$progress->canContinue()) {
         throw new DiscordRateLimited(time() + 1, false);
     }
     $dm = bot_dm_channel($id);
     $settings['buttons'] = array_keys(bot_integration_buttons());
     $payload = bot_integration_payload($settings, $test);
-    $payload['embeds'][0]['url'] = $url;
+    $url = bot_public_site_url('journal.php');
+    if ($url !== null) $payload['embeds'][0]['url'] = $url;
     if ($progress && !$progress->canContinue()) {
         throw new DiscordRateLimited(time() + 1, false);
     }
@@ -119,7 +119,7 @@ function integration_cron(DiscordCronModule $progress): array
         $progress->recordDisabled();
         return [];
     }
-    if (!bot_public_site_url('journal.php')) {
+    if (!bot_site_notification_ready('journal.php')) {
         $progress->recordFailure();
         return ['Accueil : configure l’adresse publique HTTPS avant les envois.'];
     }

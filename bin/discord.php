@@ -94,6 +94,29 @@ switch ($cmd) {
         }
         break;
 
+    case 'integration-cron':
+    case 'registrations-cron':
+        $signup = $cmd === 'registrations-cron';
+        if ($argc !== 2) {
+            fwrite(STDERR, "Cette commande ne prend aucun argument.\n");
+            exit(2);
+        }
+        $label = $signup ? BOT_REGISTRATION_MODULE : 'Accueil privé';
+        $start = hrtime(true);
+        $progress = new DiscordCronModule($start + 30_000_000_000);
+        $run = bot_diag_cron_start('cron_module', $label);
+        try {
+            $lines = $signup ? bot_registration_cron($progress) : integration_cron($progress);
+            foreach ($lines as $line) echo $line, "\n";
+        } catch (Throwable $e) {
+            $progress->recordFailure();
+            error_log('Legacy · ' . $label . ' · ' . get_class($e));
+        } finally {
+            bot_diag_cron_finish($run, $start, $progress->outcome());
+        }
+        echo $label . ' · ' . $progress->outcome() . "\n";
+        exit($progress->failed() ? 1 : 0);
+
     case 'roster-cron':
         echo implode("\n", bot_roster_cron()), "\n";
         break;
@@ -103,6 +126,6 @@ switch ($cmd) {
         break;
 
     default:
-        echo "Usage : php bin/discord.php setup | test | post ID | cron | roster-cron\n";
+        echo "Usage : php bin/discord.php setup | test | post ID | cron | roster-cron | registrations-cron | integration-cron\n";
         exit($cmd === '' ? 0 : 1);
 }

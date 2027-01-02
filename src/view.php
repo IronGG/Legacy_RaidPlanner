@@ -40,6 +40,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
     } elseif (!in_array($active, ['home', 'login'], true)) {
         $nav = ['login' => ['login.php', 'Se connecter'], 'register' => ['register.php', "S'inscrire"]];
     }
+    if (!$fullAccess && site_feature_enabled('journal')) $nav['journal'] = ['journal.php', 'Journal du Daeva'];
     ?>
 <!doctype html>
 <html lang="fr">

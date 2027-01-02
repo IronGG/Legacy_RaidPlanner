@@ -110,7 +110,7 @@ Activer le module uniquement après le MP de test. Les membres concernés et li�
 
 ![Navigation du Bot Discord avec la rubrique Activités et ses quatre modules.](assets/docs/bot-navigation.png)
 
-La navigation regroupe Wars, Raids, Donjons et Messages privés dans **Activités** ; Équipement Daeva et Intégration dans **Membres** ; les deux canaux d’annonces dans **Actualités** ; le journal et le diagnostic dans **Suivi**. **Commandes Discord** et **Configuration** restent accessibles directement. Le badge **Automatisation active** ou **Automatisation inactive** indique si les conditions d’activation du module sont réunies. Pour vérifier l’accès à Discord, utilise le test de connexion dans **Configuration**.
+La navigation regroupe Wars, Raids, Donjons et Messages privés dans **Activités** ; Équipement Daeva, Intégration et Inscriptions Legacy dans **Membres** ; les deux canaux d’annonces dans **Actualités** ; le journal et le diagnostic dans **Suivi**. **Commandes Discord** et **Configuration** restent accessibles directement. Le badge **Automatisation active** ou **Automatisation inactive** indique si les conditions d’activation du module sont réunies. Pour vérifier l’accès à Discord, utilise le test de connexion dans **Configuration**.
 
 ![Exemple réel d’interrupteur désactivé dans Legacy, utilisé comme référence graphique](assets/docs/interrupteur-legacy.png)
 
@@ -140,6 +140,8 @@ Dans **Configurer le site → Fonctionnalités**, active le Journal du Daeva. Ou
 
 **Suivi.** Le planificateur existant interroge le serveur par pages de 1 000 membres et traite au plus cinq accueils par passage. Le délai dépend de sa fréquence et du nombre de pages. Un changement entièrement compris entre deux relevés peut échapper au suivi. La file et l’historique sont locaux. Les bots et les adhésions en attente sont exclus. Un refus de MP reste privé. Une limite HTTP 429 reporte le traitement, une livraison incertaine exige une vérification avant toute nouvelle tentative. Consulte **Suivi → Journal d’activité → Intégration des membres** et le diagnostic du CRON.
 
+**Progression privée.** Le bouton de progression et `/integration` appliquent les droits du Journal au compte lié. Avant vérification, Bunny affiche les missions accessibles, les validations acquises et la prochaine étape. Les missions verrouillées ne livrent aucun détail privé. Sans liaison identifiable, Bunny propose l’inscription, l’aide Discord et les tutoriels. Une fois la vérification accordée, la prochaine consultation reprend la progression existante.
+
 **Salon facultatif.** Choisis un salon uniquement pour le message permanent et la commande /integration. Les cases de sélection des boutons filtrent la publication en salon. Confirme le test dans le salon, puis publie ou actualise le message sur place. Vérifie ensuite le contenu sur Discord. Si tu changes de salon, retire d’abord l’ancien message. Pour activer /integration, enregistre la commande puis synchronise-la dans **Commandes Discord**. La progression y est privée.
 
 Une ancienne publication peut contenir un texte antérieur à la mise à jour. Un rappel apparaît si la migration a corrigé le message enregistré et qu’une référence existe. Après avoir vérifié le lien et le texte, choisis **Actualiser le message permanent**. Les messages privés déjà reçus restent dans l’historique du destinataire.
@@ -147,6 +149,23 @@ Une ancienne publication peut contenir un texte antérieur à la mise à jour. U
 [Liste des membres Discord](https://docs.discord.com/developers/resources/guild#list-guild-members) · [Règles Discord sur les messages privés](https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy)
 
 En cas d’envoi incertain, vérifie le salon avant de rattacher le message retrouvé ou de libérer la réservation. Les actions manuelles apparaissent dans le journal d’activité, et les interactions dans le diagnostic.
+
+## Inscriptions Legacy
+
+Dans **Bot Discord → Membres → Inscriptions Legacy**, la direction peut activer les alertes pour les officiers. Ce réglage est désactivé par défaut. Il fonctionne indépendamment du Journal du Daeva, des MP d’accueil et de la liaison Discord du nouvel inscrit.
+
+1. Active Bunny, configure l’adresse publique HTTPS du site et charge les salons et les rôles depuis **Configuration**.
+2. Sur Discord, réserve le salon aux officiers. Refuse **Voir le salon** à `@everyone` et vérifie les exceptions par rôle et par membre. Bunny doit pouvoir voir le salon, envoyer des messages et intégrer des liens.
+3. Sélectionne le salon et, si nécessaire, un rôle que Bunny peut mentionner. Confirme les accès, active les notifications et enregistre. Bunny contrôle le serveur et le refus explicite à `@everyone` à l’enregistrement actif et avant chaque envoi.
+4. Vérifie l’aperçu puis confirme **Envoyer un test**. Le test utilise le salon enregistré et un exemple fictif sans mention. Attends 30 secondes entre deux tests.
+
+Seules les nouvelles inscriptions réussies via le formulaire du site entrent dans la file. Le planificateur traite jusqu’à cinq alertes par passage. Le message indique le pseudo, la date et l’heure de création, le personnage principal si disponible, la liaison Discord et la vérification au moment de l’envoi. **Comptes à vérifier** ouvre la page réservée aux officiers après connexion.
+
+Consulte **Journal d’activité → Inscriptions Legacy** en cas d’échec. Bunny reporte les limitations Discord et évite de renvoyer automatiquement un message quand sa réception est incertaine. Vérifie alors le salon avant toute intervention. Désactiver le module ou changer de destination annule les alertes en attente.
+
+**Suivi des inscriptions.** Une création réussie ajoute une entrée `signup_queued` au journal de Bunny. La carte des inscriptions indique le nombre d’alertes en attente ou en cours. Un test manuel envoie uniquement un exemple fictif. Il laisse les inscriptions en file.
+
+Sous Docker Compose, le service `roster-cron` exécute aussi `php bin/discord.php registrations-cron` à chaque cycle, avec une pause de 60 secondes entre les cycles. Lors d’une mise à jour, la nouvelle commande nécessite la recréation de ce service. Vérifie la file avant de le relancer, car les alertes déjà en attente seront envoyées. Sur hébergement mutualisé, le planificateur général existant inclut déjà cette tâche. Les deux chemins partagent la réservation des travaux SQLite. Dans le journal, `signup_sent` confirme l’envoi et `signup_error` signale un incident.
 
 ## Journal d’activité
 
