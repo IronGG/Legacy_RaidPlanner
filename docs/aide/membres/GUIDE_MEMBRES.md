@@ -5,6 +5,8 @@
 2. Sélectionner le résultat correspondant et terminer la création du compte. Si un profil a été importé, utiliser le parcours d’activation indiqué par un officier.
 3. Connecte-toi pour arriver dans **Mon espace Daeva**.
 
+Tant qu’un officier n’a pas vérifié ton compte, seul l’accueil est ouvert, avec ton profil et les paramètres du compte. Le bloc rouge de l’accueil le rappelle, et le bot Discord refuse aussi tes inscriptions. Contacte un officier ou un chef de légion pour être vérifié. Changer ou retirer ton personnage principal remet le compte en attente de vérification.
+
 Cette page d’accueil regroupe tes personnages, tes aventures rejointes, tes clears et tes activités. Clique sur le logo Legacy pour y revenir. Si tu as ouvert un lien direct vers une salle avant de te connecter, Legacy te ramène à cette salle après la connexion.
 
 ![Mon espace Daeva donne accès aux personnages, aux aventures rejointes, aux clears et à la checklist.](assets/docs/daeva.png)
