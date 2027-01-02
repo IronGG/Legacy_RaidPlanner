@@ -30,7 +30,7 @@ $i=$stats['interaction']??[]; $a=$stats['api']??[]; $test=$_SESSION['bot_diag_te
 <form method="post" class="bot-actions"><?= csrf_field() ?><strong>Collecte : <?= $collecting?'active':'désactivée' ?></strong><button class="btn btn-ghost" name="action" value="diag_toggle"><?= $collecting?'Désactiver':'Activer et repartir de zéro' ?></button><a class="btn btn-ghost" href="?tab=diagnostic">Actualiser</a></form>
 <?php if(!$storage): ?><p class="flash flash-error">Stockage diagnostic indisponible.</p><?php endif; ?></section>
 <?php if ($collecting || !empty($queue['attention'])): ?>
-<section class="bot-war-card"><h3>File Discord</h3>
+<section class="bot-war-card" id="discord-queue"><h3>File Discord</h3>
 <?php if ($queue === null): ?>
   <p>État de la file indisponible.</p>
 <?php else:

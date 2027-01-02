@@ -83,13 +83,13 @@ function bot_daeva_subject(array $member, ?int $memberId, mixed $discordId): arr
         || ($discordId !== null && $discordId === $member['discord_id'])) {
         return $member;
     }
-    if (!can_lead($member)) {
-        throw new BotInteractionRefusal('Consultation Daeva réservée aux responsables', 'Seuls les raid leads, officiers et admins peuvent consulter la fiche d’un autre membre.');
+    if (!site_has_permission($member, 'bot_view_other_daevas')) {
+        throw new BotInteractionRefusal('Consultation Daeva réservée aux responsables', 'Tu n’as pas l’autorisation de consulter la fiche d’un autre membre.');
     }
     $subject = $memberId !== null
         ? member_by_id($memberId)
         : (bot_daeva_id($discordId) ? bot_daeva_linked_member($discordId) : null);
-    if (!$subject || empty($subject['password_hash']) || !bot_daeva_id($subject['discord_id'] ?? null)) {
+    if (!$subject || !member_has_full_access($subject) || empty($subject['password_hash']) || !bot_daeva_id($subject['discord_id'] ?? null)) {
         throw new BotInteractionRefusal('Membre Daeva non lié ou inactif', 'Ce membre doit avoir un compte Legacy actif associé à Discord.');
     }
     return $subject;

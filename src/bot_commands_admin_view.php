@@ -32,12 +32,12 @@ $active = ['general' => bot_bot_enabled(), 'daeva' => bot_bot_enabled() && bot_d
 <section class="bot-war-card">
   <h3>Synchronisation Discord</h3>
   <p>Les commandes sélectionnées sont publiées lorsque leur module est actif. Enregistre les modifications avant de synchroniser.</p>
-  <form method="post" class="bot-form">
+  <button type="button" class="btn btn-ghost" data-bot-open="commands-sync">Synchroniser les commandes Legacy</button><dialog class="bot-dialog" id="commands-sync"><div class="bot-dialog-head"><h3>Synchronisation Discord</h3><button type="button" class="btn btn-ghost" data-bot-close aria-label="Fermer">×</button></div><form method="post" class="bot-form">
     <?= csrf_field() ?>
     <label><input type="checkbox" name="confirm" required> Confirmer la synchronisation Discord</label>
     <div class="bot-actions">
       <button class="btn btn-ghost" name="action" value="register_commands">Synchroniser les commandes Legacy</button>
       <a href="?tab=diagnostic">Voir le diagnostic</a>
     </div>
-  </form>
+  </form></dialog>
 </section>

@@ -140,3 +140,8 @@
 .journal-row.journal-locked{grid-template-columns:32px minmax(0,1fr);background:#191526;border-color:#51435f;color:#ded4ed}
 .journal-locked b{text-align:center}
 .journal-locked small{line-height:1.45}
+.journal-extras { margin-top: 1.75rem; scroll-margin-top: 6rem; }
+.journal-extras h2 { margin-bottom: .35rem; }
+.journal-tutorial-card > div { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; }
+.journal-tutorial-card p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
+.journal-tutorial-card .btn { margin-top: auto; }

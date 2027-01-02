@@ -18,7 +18,14 @@ function bot_log(string $action,int $id,string $result,string $actor='Bot Discor
     if ($detail && $status==='success' && kv_get('bot_log_verbose')!=='1') return;
     bot_log_prepare();
     // Never persist raw Discord error responses or credentials.
-    if ($status==='error') $result='Échec de l’action. Consulte le diagnostic du module.';
+    if ($status==='error') $result = match ($action) {
+        'integration_scan_forbidden' => 'Discord 403 · Vérifie Server Members Intent, l’accès au serveur et le rôle surveillé.',
+        'integration_dm_closed' => 'Discord 403 · MP refusé (50007). Le destinataire peut avoir fermé ses messages privés.',
+        'integration_dm_forbidden' => 'Discord 403 · Vérifie le serveur, le rôle et la possibilité de recevoir des MP.',
+        'signup_forbidden', 'deletion_forbidden' => 'Discord 403 · Vérifie les droits de Bunny dans le salon privé (voir, envoyer, intégrer des liens) et les restrictions de rôle.',
+        'deletion_error' => 'Compte supprimé. Notification non confirmée. Vérifie le salon avant toute action.',
+        default => 'Échec de l’action. Consulte le diagnostic du module.',
+    };
     tx(function() use($action,$id,$result,$actor,$module,$status){
     q('INSERT INTO bot_log(at,action,war_id,result,actor) VALUES(?,?,?,?,?)',[time(),$action,$id,mb_substr($result,0,500),$actor]);
     $logId=(int)db()->lastInsertId();

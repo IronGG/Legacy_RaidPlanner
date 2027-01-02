@@ -5,8 +5,8 @@ require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/portal_content.php';
 
 $member = require_login();
-$officer = is_officer($member);
-if (!can_lead($member)) {
+$officer = site_has_permission($member, 'manage_legion_content');
+if (!$officer && !site_has_permission($member, 'manage_announcements')) {
     http_response_code(403);
     exit('Accès réservé à l’équipe de la légion.');
 }

@@ -4,19 +4,24 @@ declare(strict_types=1);
 /** Suppression atomique ; les clés étrangères nettoient les données individuelles. */
 function delete_account(int $actorId, int $targetId, string $password, string $confirmation): void
 {
-    $avatar = tx(function (PDO $pdo) use ($actorId, $targetId, $password, $confirmation) {
+    $notice = null;
+    $avatar = tx(function (PDO $pdo) use ($actorId, $targetId, $password, $confirmation, &$notice) {
         $actor = member_by_id($actorId);
         $target = member_by_id($targetId);
         if (!$actor || !$target || !$actor['password_hash'] || !hash_equals((string)($_SESSION['pwv'] ?? ''), pw_fingerprint($actor['password_hash']))) throw new UserError('Compte ou session invalide.');
         $self = $actorId === $targetId;
-        if (!$self && (!is_leader($actor) || !can_act_on($actor, $target))) throw new UserError('Suppression réservée aux administrateurs sur un rang inférieur.');
+        if (!$self && !can_delete_other_account($actor, $target)) throw new UserError('Suppression non autorisée : permission et rang supérieur requis.');
         if ($confirmation !== 'SUPPRIMER') throw new UserError('Saisis SUPPRIMER pour confirmer.');
         if (is_leader($target) && !(int)q('SELECT COUNT(*) FROM members WHERE is_leader=1 AND id<>? AND password_hash IS NOT NULL', [$targetId])->fetchColumn()) throw new UserError('Impossible de supprimer le dernier administrateur actif.');
         if ($self && (strlen($password)>800 || !pw_verify($password, $actor['password_hash']))) throw new UserError('Mot de passe incorrect.');
+        if ((int) ($_SESSION['mid'] ?? 0) === $actorId) {
+            $notice = [$target['pseudo'], $actor['pseudo'], time()];
+        }
         return erase_member_data($pdo, $target);
     });
+    if ($notice !== null) bot_registration_after_delete(...$notice);
     account_avatar_remove_file($avatar);
-    if ($actorId !== $targetId) error_log('Legacy account deletion: admin_id='.$actorId.' target_id='.$targetId);
+    if ($actorId !== $targetId) error_log('Legacy account deletion: actor_id='.$actorId.' target_id='.$targetId);
 }
 
 /**
@@ -42,6 +47,12 @@ function erase_member_data(PDO $pdo, array $target): string
     if ($pdo->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bot_log'")->fetchColumn()) {
         q("UPDATE bot_log SET actor='[Compte supprimé]' WHERE actor=? COLLATE NOCASE", [$target['pseudo']]);
     }
+    // SQLite peut réutiliser l'identifiant du dernier compte supprimé.
+    $roles = site_custom_roles();
+    foreach ($roles as $key => $role) {
+        $roles[$key]['members'] = array_values(array_diff($role['members'], [$targetId]));
+    }
+    if ($roles) kv_set('site_custom_roles', json_encode($roles, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     q('DELETE FROM members WHERE id=?', [$targetId]);
     // Relevés « Mon stuff » (kv), sauf si un autre compte utilise encore le même personnage AION 2.
     require_once __DIR__ . '/aion_equipment.php';

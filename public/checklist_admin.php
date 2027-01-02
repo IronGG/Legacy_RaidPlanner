@@ -1,6 +1,6 @@
 <?php
 require __DIR__.'/../src/bootstrap.php';
-require_officer();
+require_site_permission('manage_checklist_admin');
 if(is_post()) {
     $action=in_str('action'); $id=in_int('id',1); $freq=in_choice('frequency',['daily','weekly']); $label=in_str('label',160);
     if($action==='reset') { $time=in_str('daily_time',5); if(preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D',$time)) kv_set('checklist_daily_time',$time); }

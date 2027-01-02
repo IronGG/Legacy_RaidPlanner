@@ -16,9 +16,9 @@ $draftPreview = $preview && !in_array($_GET['preview'], ['public', 'members'], t
 if (!$preview && !site_feature_enabled('portal')) {
     header('Cache-Control: no-store');
     if ($me !== null && !member_has_full_access($me)) {
-        // Sans portail, un compte pas encore vérifié garde une page d'accueil réduite au message.
         page_header('Accueil', 'home');
-        require __DIR__ . '/../src/portal_verify_notice_view.php';
+        if (site_feature_enabled('journal')) require __DIR__ . '/../src/journal_callout.php';
+        else echo '<a class="btn btn-ghost" href="profile.php">Mon profil</a>';
         page_footer(runBackgroundTasks: false);
         exit;
     }
@@ -26,7 +26,7 @@ if (!$preview && !site_feature_enabled('portal')) {
 }
 if ($preview) {
     header('Cache-Control: no-store');
-    if (!$me || !is_officer($me)) {
+    if (!$me || !site_has_permission($me, 'manage_legion_content')) {
         http_response_code(403);
         exit('Aperçu réservé aux officiers de la légion.');
     }
@@ -83,6 +83,7 @@ page_header($preview ? 'Aperçu de l’accueil' : 'Accueil', 'home', true);
       <div class="portal-actions">
         <a class="btn btn-gold" href="login.php">Se connecter</a>
         <a class="btn btn-ghost" href="register.php">S’inscrire</a>
+        <?php if (site_feature_enabled('journal')): ?><a class="btn btn-ghost" href="journal.php">Journal du Daeva</a><?php endif; ?>
       </div>
     <?php endif; ?>
   </div>
@@ -115,10 +116,7 @@ $widgets = [
 ];
 uasort($placed, static fn(array $a, array $b): int => [$a[1], $a[0]] <=> [$b[1], $b[0]]);
 ?>
-<?php if ($awaitingVerification && (!isset($placed['events']) || !portal_can_view('events', $me))): ?>
-  <?php require __DIR__ . '/../src/portal_verify_notice_view.php'; ?>
-<?php endif; ?>
-<div class="portal-layout portal-layout-<?= (int) $layout['columns'] ?>">
+<div class="portal-layout<?= !$draftPreview && (!$me || $awaitingVerification) ? ' portal-compact' : '' ?> portal-layout-<?= (int) $layout['columns'] ?>">
 <?php foreach (portal_layout_lanes($layout) as [$start, $laneWidth]): ?>
   <div class="portal-lane portal-col-<?= $start ?> portal-width-<?= $laneWidth ?> portal-layout-<?= $laneWidth ?>">
   <?php foreach ($placed as $key => [$column, $row, $width, $height]): ?>
@@ -126,13 +124,11 @@ uasort($placed, static fn(array $a, array $b): int => [$a[1], $a[0]] <=> [$b[1],
     <?php if (!$draftPreview && !portal_can_view($key, $me)) continue; ?>
     <?php if (isset($widgets[$key])) {
         if (!$widgets[$key] || kv_get('portal_widget_shown_' . $key, '1') !== '1') continue;
-    } elseif ($key === 'events' ? !$me || $draftPreview : ($key !== 'official' && (($blocks[$key]['title'] ?? '') === '' || ($key !== 'recrutement' && ($blocks[$key]['body'] ?? '') === '')))) {
+    } elseif ($key === 'events' ? !$me || $awaitingVerification || $draftPreview : ($key !== 'official' && (($blocks[$key]['title'] ?? '') === '' || ($key !== 'recrutement' && ($blocks[$key]['body'] ?? '') === '')))) {
         continue;
     } ?>
     <div class="portal-cell portal-col-<?= $column - $start + 1 ?> portal-row-<?= $row ?> portal-width-<?= $width ?> portal-height-<?= $height ?>" data-portal-block="<?= e($key) ?>">
-      <?php if ($key === 'events' && $awaitingVerification): ?>
-        <?php require __DIR__ . '/../src/portal_verify_notice_view.php'; ?>
-      <?php elseif ($key === 'events'): ?>
+      <?php if ($key === 'events'): ?>
         <?php $events = portal_upcoming_events($me); require __DIR__ . '/../src/portal_events_view.php'; ?>
       <?php elseif ($key === 'official'): ?>
         <?php require __DIR__ . '/../src/portal_official_news_view.php'; ?>

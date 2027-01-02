@@ -334,14 +334,21 @@ function discord_war_message(array $war): array
     return $payload;
 }
 
-/** Lien fait par un officier depuis le profil (identifiant Discord, vide pour délier). */
+/** Liaison manuelle depuis le profil (identifiant Discord, vide pour délier). */
 function discord_set_link(array $member, string $discordId, array $me): string
 {
     $discordId = trim($discordId);
     if ($discordId !== '' && (!ctype_digit($discordId) || strlen($discordId) < 15 || strlen($discordId) > 21)) {
         throw new DiscordError('Identifiant Discord invalide : 17 à 20 chiffres (mode développeur de Discord, clic droit sur la personne > Copier l\'identifiant).');
     }
-    return tx(function () use ($member, $discordId) {
+    return tx(function () use ($member, $discordId, $me) {
+        $actor = member_by_id((int)$me['id']);
+        $target = member_by_id((int)$member['id']);
+        if (!$actor || !$target || ((int)$actor['id'] === (int)$target['id']
+            ? $discordId !== ''
+            : !can_manage_member($actor, $target, 'manage_discord_link'))) {
+            throw new DiscordError('Modification de la liaison non autorisée.');
+        }
         if ($discordId === '') {
             q('UPDATE members SET discord_id = NULL, discord_name = NULL, updated_at = ? WHERE id = ?', [time(), $member['id']]);
             return $member['pseudo'] . ' n\'est plus lié à un compte Discord.';

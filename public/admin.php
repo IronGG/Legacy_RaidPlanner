@@ -1,8 +1,19 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
-$me = require_officer();
+$me = require_login();
+if (!can_open_legion_admin($me)) { http_response_code(403); exit('Accès réservé.'); }
+$canReset = site_has_permission($me, 'reset_access');
+$canSync = site_has_permission($me, 'sync_all_characters');
+$canWeekly = site_has_permission($me, 'reset_weekly_raids');
 
 if (is_post()) {
+    $allowed = match ($_POST['form'] ?? '') {
+        'weekly_reset' => $canWeekly,
+        'aion_sync', 'aion_sync_all' => $canSync && aion_enabled(),
+        'code' => $canReset,
+        default => false,
+    };
+    if (!$allowed) { http_response_code(403); exit('Action non autorisée.'); }
     switch ($_POST['form'] ?? '') {
         case 'weekly_reset':
             $n = tx(function () {
@@ -25,8 +36,8 @@ if (is_post()) {
             $result = tx(function () {
                 $actor = current_member(true);
                 $m = member_by_id((int) ($_POST['member_id'] ?? 0));
-                if (!$actor || !$m || !can_act_on($actor, $m)) return null;
-                return ['pseudo' => $m['pseudo'], 'code' => issue_activation_code((int) $m['id'])];
+                if (!$actor || !$m || !can_manage_member($actor, $m, 'reset_access')) return null;
+                return ['id' => (int)$m['id'], 'pseudo' => $m['pseudo'], 'code' => issue_activation_code((int) $m['id'])];
             });
             if ($result === null) {
                 flash('error', 'Réinitialisation non autorisée.');
@@ -38,13 +49,17 @@ if (is_post()) {
     redirect('admin.php');
 }
 
-$lastCode = $_SESSION['last_code'] ?? null;
+$lastCode = $canReset ? ($_SESSION['last_code'] ?? null) : null;
+if ($lastCode) {
+    $target = member_by_id((int)($lastCode['id'] ?? 0));
+    if (!$target || !can_manage_member($me, $target, 'reset_access') || !check_activation_code($target, $lastCode['code'])) $lastCode = null;
+}
 unset($_SESSION['last_code']);
-$members = q('SELECT id, pseudo, classe, is_officer, is_raid_lead, is_leader, password_hash IS NOT NULL AS active, activation_expires FROM members ORDER BY active, pseudo COLLATE NOCASE')->fetchAll();
-$stats = legion_stats();
-$aion = aion_stats();
-$backups = backup_status();
-$aionIssues = q("SELECT id, pseudo, perso, classe, sync_status, sync_message FROM members WHERE sync_status IN ('not_found', 'error') ORDER BY pseudo COLLATE NOCASE")->fetchAll();
+$members = $canReset ? q('SELECT id, pseudo, classe, verifie, is_officer, is_raid_lead, is_leader, password_hash IS NOT NULL AS active, activation_expires FROM members ORDER BY active, pseudo COLLATE NOCASE')->fetchAll() : [];
+$stats = $canWeekly ? legion_stats() : [];
+$aion = $canSync ? aion_stats() : [];
+$backups = is_officer($me) ? backup_status() : [];
+$aionIssues = $canSync ? q("SELECT id, pseudo, perso, classe, sync_status, sync_message FROM members WHERE sync_status IN ('not_found', 'error') ORDER BY pseudo COLLATE NOCASE")->fetchAll() : [];
 
 page_header('Officiers', 'admin');
 admin_tabs('admin');
@@ -59,6 +74,7 @@ admin_tabs('admin');
   </section>
 <?php endif; ?>
 
+<?php if ($canWeekly): ?>
 <details class="panel admin-fold">
   <summary><span>Reset hebdomadaire</span></summary>
   <div class="admin-fold-body">
@@ -76,7 +92,8 @@ admin_tabs('admin');
   </div>
 </details>
 
-<?php if ((int) cfg('backup_every_hours') > 0): ?>
+<?php endif; ?>
+<?php if (is_officer($me) && (int) cfg('backup_every_hours') > 0): ?>
 <details class="panel admin-fold">
   <summary><span>Sauvegardes automatiques</span></summary>
   <div class="admin-fold-body">
@@ -88,7 +105,7 @@ admin_tabs('admin');
 </details>
 <?php endif; ?>
 
-<?php if (aion_enabled()): ?>
+<?php if ($canSync && aion_enabled()): ?>
 <details class="panel admin-fold">
   <summary><span>GS et CP lus en jeu</span></summary>
   <div class="admin-fold-body">
@@ -102,7 +119,7 @@ admin_tabs('admin');
   <?php if ($aionIssues): ?>
     <ul class="access-list">
       <?php foreach ($aionIssues as $m): ?>
-        <li><?= class_icon($m['classe'], 26) ?><span class="access-name"><a href="profile.php?id=<?= (int) $m['id'] ?>"><?= e($m['pseudo']) ?></a></span>
+        <li><?= class_icon($m['classe'], 26) ?><span class="access-name"><?php if (can_open_profile($me, $m)): ?><a href="profile.php?id=<?= (int)$m['id'] ?>"><?= e($m['pseudo']) ?></a><?php else: ?><?= e($m['pseudo']) ?><?php endif; ?></span>
           <span class="muted small"><?= e($m['sync_message']) ?></span></li>
       <?php endforeach; ?>
     </ul>
@@ -111,6 +128,7 @@ admin_tabs('admin');
 </details>
 <?php endif; ?>
 
+<?php if ($canReset): ?>
 <details class="panel admin-fold">
   <summary><span>Accès des membres</span></summary>
   <div class="admin-fold-body">
@@ -119,20 +137,20 @@ admin_tabs('admin');
     <?php foreach ($members as $m): ?>
       <li>
         <?= class_icon($m['classe'], 26) ?>
-        <span class="access-name"><a href="profile.php?id=<?= (int) $m['id'] ?>"><?= e($m['pseudo']) ?></a></span>
+        <span class="access-name"><?php if (can_open_profile($me, $m)): ?><a href="profile.php?id=<?= (int)$m['id'] ?>"><?= e($m['pseudo']) ?></a><?php else: ?><?= e($m['pseudo']) ?><?php endif; ?></span>
         <span class="muted small"><?= ($m['active'] ? 'Compte actif' : 'Pas encore activé')
             . (($m['activation_expires'] && $m['activation_expires'] > time()) ? ', code en attente jusqu\'au ' . e(fmt_dt($m['activation_expires'])) : '') ?></span>
-        <?php if (can_act_on($me, $m)): ?>
+        <?php if (can_manage_member($me, $m, 'reset_access')): ?>
         <form method="post" class="inline"<?= $m['active'] ? ' data-confirm="Couper immédiatement les accès et générer un code de réinitialisation pour ' . e($m['pseudo']) . ' ?"' : '' ?>>
           <?= csrf_field() ?><input type="hidden" name="form" value="code"><input type="hidden" name="member_id" value="<?= (int) $m['id'] ?>">
           <button class="mini" type="submit"><?= $m['active'] ? 'Réinitialiser l\'accès' : 'Générer un code' ?></button>
         </form>
         <?php else: ?>
-        <span class="muted small"><?= (int) $m['id'] === (int) $me['id'] ? 'Toi' : (is_leader($m) ? 'Admin' : 'Officier : réservé aux admins') ?></span>
+        <span class="muted small">Accès protégé</span>
         <?php endif; ?>
       </li>
     <?php endforeach; ?>
   </ul>
   </div>
 </details>
-<?php page_footer();
+<?php endif; page_footer();

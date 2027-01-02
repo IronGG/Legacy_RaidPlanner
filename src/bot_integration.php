@@ -10,7 +10,7 @@ function bot_integration_buttons(): array
     return [
         'register' => ['Créer mon compte', 'journal_aide.php?tutorial=creation-compte'],
         'link' => ['Associer mon compte Discord', 'journal_aide.php?tutorial=discord'],
-        'tutorials' => ['Consulter les tutoriels', 'journal_aide.php'],
+        'tutorials' => ['Consulter les tutoriels', 'journal.php#tutoriels'],
         'progress' => ['Consulter mon intégration', null],
     ];
 }
@@ -112,7 +112,7 @@ function bot_integration_interaction(array $in): array
         $buttons = [
             bot_site_button('journal_aide.php?tutorial=creation-compte', 'Créer mon compte', 'integration:guest:register'),
             bot_site_button('journal_aide.php?tutorial=discord', 'Associer mon compte Discord', 'integration:guest:link'),
-            bot_site_button('journal_aide.php', 'Tutoriels', 'integration:guest:tutorials'),
+            bot_site_button('journal.php#tutoriels', 'Tutoriels', 'integration:guest:tutorials'),
         ];
         return bot_private_menu("**Bienvenue en Atréia !**\nTon compte Discord n’est pas encore associé à un compte Legacy actif.\nSi tu possèdes déjà un compte, connecte-toi puis associe Discord. Sinon, commence par le tutoriel Les premiers pas en Atréia.", [['type' => 1, 'components' => $buttons]]);
     }
@@ -135,7 +135,7 @@ function bot_integration_interaction(array $in): array
     if (!$next && $progress['waiting']) $lines[] = '🔒 **Prochaine étape** · ' . $progress['waiting'];
     else $lines[] = $next ? '**Prochaine mission :** ' . mb_substr($next['title'], 0, 100) : '**Parcours terminé !** Bien joué, Daeva !';
     $buttons = [bot_site_button('journal.php', 'Mon journal', 'integration:member:journal'),
-        bot_site_button('journal_aide.php', 'Tutoriels', 'integration:member:tutorials')];
+        bot_site_button('journal.php#tutoriels', 'Tutoriels', 'integration:member:tutorials')];
     if ($next) {
         $buttons[] = bot_site_button('journal_aide.php?tutorial=' . rawurlencode($next['id']), 'Tutoriel de la mission', 'integration:member:next');
         if ($next['link']) $buttons[] = bot_site_button($next['link'], 'Ouvrir la mission', 'integration:member:action');

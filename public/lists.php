@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
-$me = require_officer();
+$me = require_site_permission('manage_lists');
 
 $visibleLists = array_intersect_key(OPTION_LISTS, array_flip(['classe','role','instance']));
 $list = array_key_exists($_GET['l'] ?? '', $visibleLists) ? (string) $_GET['l'] : 'classe';

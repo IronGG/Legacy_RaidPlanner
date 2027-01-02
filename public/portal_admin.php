@@ -11,7 +11,7 @@ require __DIR__ . '/../src/portal_widgets.php';
 
 header('Cache-Control: no-store');
 $me = require_login();
-if (!is_officer($me)) {
+if (!site_has_permission($me, 'manage_portal_layout')) {
     http_response_code(403);
     exit('Gestion de l’accueil réservée aux officiers de la légion.');
 }

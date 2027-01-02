@@ -30,7 +30,10 @@ if (is_post()) {
     } else { http_response_code(400); exit('Action inconnue.'); }
     redirect('journal.php');
 }
-$progress = journal_progress($me);
+$catalog = journal_visible_catalog($me);
+$progress = journal_progress($me, $catalog);
+$extras = array_filter($catalog['missions'], static fn(array $item): bool => !$item['enabled']);
+$extras = [...$extras, ...$catalog['extraTutorials']];
 $missions = array_column([...$progress['missions'], ...$progress['optional']], null, 'id');
 $requested = $_GET['mission'] ?? '';
 $selected = is_string($requested) ? ($missions[$requested] ?? null) : null;
@@ -44,7 +47,7 @@ page_header('Journal du Daeva', 'progression');
 <p><a class="btn btn-gold" href="register.php">Créer mon compte</a> <a class="btn btn-ghost" href="login.php">Se connecter</a></p>
 <?php endif; ?></div><img src="assets/Background/journal-embleme.webp" alt="" class="journal-seal"></section>
 <div class="journal-layout">
-<aside class="card journal-list"><h2><?= $me ? 'Tes missions' : 'Aperçu des missions' ?><?php if ($me): ?> <small><?= $progress['done'] ?> / <?= $progress['total'] ?></small><?php endif; ?></h2>
+<aside class="card journal-list"<?= !$extras ? ' id="tutoriels"' : '' ?>><h2><?= $me ? 'Tes missions' : 'Aperçu des missions' ?><?php if ($me): ?> <small><?= $progress['done'] ?> / <?= $progress['total'] ?></small><?php endif; ?></h2>
 <?php foreach ($missions as $mission): $complete = isset($progress['completed'][$mission['id']]); $next = ($progress['next']['id'] ?? '') === $mission['id']; ?>
 <a class="journal-row<?= $complete ? ' journal-complete' : '' ?><?= $next ? ' journal-next' : '' ?>" href="?mission=<?= e($mission['id']) ?>"<?= $selected['id'] === $mission['id'] ? ' aria-current="page"' : '' ?>><img src="assets/Background/<?= e(rawurlencode($mission['art'])) ?>" alt=""><span><strong><?= e($mission['title']) ?></strong><small><?= $mission['required'] ? '' : 'Facultative · ' ?><?= $complete ? 'Mission accomplie' : ($next ? 'Prochaine mission' : 'Disponible') ?></small></span><b aria-hidden="true"><?= $complete ? '✓' : ($next ? '✦' : '○') ?></b></a>
 <?php endforeach; ?>
@@ -66,6 +69,13 @@ page_header('Journal du Daeva', 'progression');
 <?php elseif ($selected['check'] === 'manual'): ?>
 <form method="post" class="journal-action"><?= csrf_field() ?><input type="hidden" name="mission" value="<?= e($selected['id']) ?>"><button type="submit" class="btn btn-gold" name="action" value="confirm_mission">Valider cette mission</button></form>
 <?php elseif ($selected['id'] === 'reglement'): ?><form method="post" class="journal-action"><?= csrf_field() ?><button type="submit" class="btn btn-ghost" name="action" value="read_rules">J’ai lu le règlement</button></form><?php else: ?><p class="muted small">La mission se valide lorsque Legacy constate l’action réussie. Reviens ensuite au journal.</p><?php endif; ?>
-<?php endif; ?><p><a href="journal_aide.php">Retrouver tous les tutoriels</a></p></div></article></div>
+<?php endif; ?></div></article></div>
+<?php if ($extras): ?>
+<section class="journal-extras" id="tutoriels" aria-labelledby="titre-tutoriels">
+  <h2 id="titre-tutoriels">Tutoriels complémentaires</h2>
+  <p class="muted">Ces guides sont facultatifs et ne comptent pas dans ta progression.</p>
+  <?php journal_tutorial_cards($extras); ?>
+</section>
+<?php endif; ?>
 <?php require __DIR__ . '/../src/journal_welcome.php'; ?>
 <?php page_footer(runBackgroundTasks: false); ?>

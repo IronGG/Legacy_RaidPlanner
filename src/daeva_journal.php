@@ -186,9 +186,9 @@ function journal_record_activity(int $memberId, string $mission): void
     if (site_feature_enabled('journal')) journal_mark($memberId, $mission);
 }
 
-function journal_progress(?array $member): array
+function journal_progress(?array $member, ?array $catalog = null): array
 {
-    $entries = journal_visible_catalog($member)['missions'];
+    $entries = ($catalog ?? journal_visible_catalog($member))['missions'];
     $active = $locks = [];
     foreach ($entries as $entry) {
         if (!$entry['enabled']) continue;

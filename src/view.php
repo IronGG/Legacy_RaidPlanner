@@ -33,14 +33,11 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
         if (isset($space['tabs'][$currentPage])) { $progressionSpace = $space; break; }
     }
     $fullAccess = $me !== null && member_has_full_access($me);
-    if ($me && !$fullAccess) {
-        $nav = ['home'=>['home.php','Accueil']];
-    } elseif ($me) {
+    if ($fullAccess) {
         $nav = ['progression'=>['daeva.php','Activités'], 'rooms'=>['index.php','Salles'], 'war'=>['war.php','War'], 'members'=>['members.php','Membres'], 'rosters'=>['rosters.php','Rosters']];
-    } elseif (!in_array($active, ['home', 'login'], true)) {
+    } elseif (!$me && !in_array($active, ['home', 'login'], true)) {
         $nav = ['login' => ['login.php', 'Se connecter'], 'register' => ['register.php', "S'inscrire"]];
     }
-    if (!$fullAccess && site_feature_enabled('journal')) $nav['journal'] = ['journal.php', 'Journal du Daeva'];
     ?>
 <!doctype html>
 <html lang="fr">
@@ -84,7 +81,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <?php if ($currentPage === 'documentation.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/documentation.css')) ?>"><?php endif; ?>
 <?php if ($currentPage === 'confidentialite.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/privacy.css')) ?>"><?php endif; ?>
 <?php if ($currentPage === 'bot_admin.php'): ?><link rel="stylesheet" href="<?= e(asset_url('assets/CSS/bot.css')) ?>"><?php endif; ?>
-<?php if ($currentPage === 'bot_admin.php'): ?><script defer src="<?= e(asset_url('assets/JS/bot-channel-picker.js')) ?>"></script><?php endif; ?>
+<?php if ($currentPage === 'bot_admin.php'): ?><script defer src="<?= e(asset_url('assets/JS/bot-channel-picker.js')) ?>"></script><script defer src="<?= e(asset_url('assets/JS/bunny-admin.js')) ?>"></script><?php endif; ?>
 <?php if ($themeActive || $themeAdmin): ?>
 <link rel="stylesheet" href="<?= e(asset_url('assets/CSS/ambiences.css')) ?>">
 <?php foreach ($themeStyles as $themeStyle): ?>
@@ -121,14 +118,20 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
       <a href="<?= e($href) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>><?= nav_symbol($key) ?><?= e($label) ?></a>
       <?php endif; ?>
     <?php endforeach; ?>
-    <?php if ($me && is_officer($me)): ?>
+    <?php $activityLinks = []; if ($me) foreach (["lists","raid_admin","dungeon_admin","abyss_admin","checklist_admin","journal_admin"] as $module) if (site_has_permission($me,"manage_".$module)) $activityLinks[] = $module; ?>
+    <?php $botLinks = []; if ($me) foreach (['raids','dungeons','rosters','aion_news','legion_news'] as $module) if (site_has_permission($me,'bot_'.$module)) $botLinks[] = $module; ?>
+    <?php if ($me && (can_open_legion_admin($me) || $activityLinks || $botLinks || site_has_permission($me,'verify_accounts') || site_has_permission($me,'manage_portal_layout') || site_has_permission($me,'manage_legion_content') || site_has_permission($me,'manage_announcements'))): ?>
       <details class="legacy-menu">
         <summary<?= in_array($active, ['admin', 'portal_admin'], true) ? ' class="selected"' : '' ?>><?= nav_symbol('admin') ?>Administration</summary>
         <div class="legacy-menu-panel">
-          <a href="admin.php">Gérer la Légion</a>
-          <a href="lists.php">Configurer les activités</a>
+          <?php if (can_open_legion_admin($me)): ?><a href="admin.php">Gérer la Légion</a><?php endif; ?>
+          <?php if (!can_open_legion_admin($me) && site_has_permission($me,'verify_accounts')): ?><a href="verification.php">Comptes à vérifier</a><?php endif; ?>
+          <?php if ($activityLinks): ?><a href="<?= e($activityLinks[0].'.php') ?>">Configurer les activités</a><?php endif; ?>
           <?php if (is_leader($me)): ?><a href="performance.php">Configurer le site</a><?php endif; ?>
-          <?php if (site_feature_enabled('portal')): ?>
+          <?php if (!is_leader($me) && $botLinks): ?><a href="bot_admin.php?tab=<?= e($botLinks[0]) ?>">Bot Discord</a><?php endif; ?>
+          <?php if (site_has_permission($me,'manage_legion_content')): ?><a href="legion_content.php">Contenu de la Légion</a><?php endif; ?>
+          <?php if (site_has_permission($me,'manage_announcements')): ?><a href="annonce.php">Gérer les annonces</a><?php endif; ?>
+          <?php if (site_has_permission($me,'manage_portal_layout') && site_feature_enabled('portal')): ?>
             <a href="portal_admin.php"<?= $active === 'portal_admin' ? ' aria-current="page"' : '' ?>>Personnaliser l’accueil</a>
           <?php endif; ?>
         </div>
@@ -147,6 +150,7 @@ function page_header(string $title, string $active = '', bool $wide = false): vo
 <?php if ($me && $active === 'progression' && $progressionSpace !== null): ?>
 <nav class="raid-space-nav" aria-label="Activités">
 <?php foreach ($progressionSpace['tabs'] as $url=>$label): ?>
+<?php if (!$fullAccess && $url !== 'journal.php') continue; ?>
 <a href="<?= e($url) ?>"<?= basename($_SERVER['SCRIPT_NAME'] ?? '') === $url ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
 <?php endforeach; ?>
 </nav>
@@ -228,6 +232,10 @@ function admin_tabs(string $active): void
     }
     echo '<nav class="tabs" aria-label="'.($technical ? 'Configurer le site' : ($activities ? 'Configurer les activités' : 'Gérer la Légion')).'">';
     foreach ($tabs as $key => [$href, $label]) {
+        if ($key === 'verification' && !site_has_permission(current_member() ?? [],'verify_accounts')) continue;
+        if ($key === 'admin' && !can_open_legion_admin(current_member() ?? [])) continue;
+        if ($key === 'legion_content' && !site_has_permission(current_member() ?? [],'manage_legion_content')) continue;
+        if ($activities && (!( $viewer = current_member()) || !site_has_permission($viewer, "manage_".$key))) continue;
         echo '<a href="' . e($href) . '"' . ($key === $active ? ' aria-current="page"' : '') . '>' . e($label) . '</a>';
     }
     echo '</nav>';

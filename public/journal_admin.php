@@ -3,7 +3,7 @@ declare(strict_types=1);
 define('SKIP_WEEKLY_RESET', true);
 require __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/journal_admin_helpers.php';
-$me = require_officer();
+$me = require_site_permission('manage_journal_admin');
 header('Cache-Control: no-store');
 if (is_post()) {
     try {

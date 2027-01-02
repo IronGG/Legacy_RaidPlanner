@@ -6,8 +6,8 @@ require __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/portal_visibility.php';
 
 $member = current_member();
-$canManage = $member && can_lead($member);
-$preview = isset($_GET['preview']) && $member && is_officer($member);
+$canManage = $member && site_has_permission($member, 'manage_announcements');
+$preview = isset($_GET['preview']) && $member && site_has_permission($member, 'manage_legion_content');
 if (!site_feature_enabled('legion_announcements') && (is_post() || !$preview)) {
     header('Cache-Control: private, no-store');
     http_response_code(is_post() ? 403 : 404);

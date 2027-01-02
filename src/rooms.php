@@ -38,7 +38,7 @@ function room_visible(array $room, ?array $me): bool
     $link = room_roster_link($room);
     if (!$link) return true;
     if (!$me) return false;
-    if (is_officer($me)) return true;
+    if (site_has_permission($me, 'manage_roster_rooms')) return true;
     if ($link['roster_id'] === null) return false;
     if ($link['visibility'] === 'recruitment') return true;
     // Les inscrits conservent leur accès après la fermeture du recrutement.
@@ -65,14 +65,15 @@ function room_phase(array $room, ?int $now = null): string
 
 function can_manage_room(array $room, array $me): bool
 {
+    if (!member_has_full_access($me)) return false;
     $link = room_roster_link($room);
-    if ($link) return is_officer($me) || ($link['roster_id'] !== null && (int)$link['roster_leader'] === (int)$me['id'] && can_lead($me));
-    return can_lead($me) || (int) $room['leader_id'] === (int) $me['id'];
+    if ($link) return site_has_permission($me, 'manage_roster_rooms') || ($link['roster_id'] !== null && (int)$link['roster_leader'] === (int)$me['id'] && (site_has_permission($me, 'manage_own_rosters') || site_has_permission($me, 'manage_all_rosters')));
+    return site_has_permission($me, 'manage_other_rooms') || (int) $room['leader_id'] === (int) $me['id'];
 }
 
 function can_create_room(array $me): bool
 {
-    return cfg('room_creation') !== 'officers' || can_lead($me);
+    return member_has_full_access($me) && (cfg('room_creation') !== 'officers' || site_has_permission($me, 'create_restricted_rooms'));
 }
 
 /** Membres d'une ou plusieurs salles, titulaires d'abord puis réserve dans l'ordre d'arrivée. */
@@ -400,7 +401,7 @@ function locked_room(string $slug, ?array $me = null, bool $manage = false, bool
     $room = room_by_slug($slug);
     if (!$room || !room_visible($room, $me)) throw new RoomError('Salle introuvable.');
     if ($mustBeActive && $room['status'] !== 'active') throw new RoomError('Cette salle est fermée.');
-    if ($manage && (!$me || !can_manage_room($room, $me))) throw new RoomError('Seuls le chef de salle, les raid leads et les officiers peuvent faire ça.');
+    if ($manage && (!$me || !can_manage_room($room, $me))) throw new RoomError('Tu n’as pas l’autorisation de gérer cette salle.');
     return $room;
 }
 
@@ -494,6 +495,8 @@ function room_create(array $data, array $me, bool $joinSelf, int $cid=0, ?callab
     $slug = bin2hex(random_bytes(4));
     tx(function (PDO $pdo) use ($data, $me, $slug, $guard) {
     if ($guard) $guard();
+    $actor = member_by_id((int)$me['id']);
+    if (!$actor || !can_create_room($actor)) throw new RoomError('Création de salle interdite.');
     room_validate_raid($data);
     $minimum = $data['min_cp'] ?? room_catalog_min_cp($data);
     $data['min_cp'] = $minimum ?: null;
@@ -940,7 +943,7 @@ function room_close_join(string $slug, array $me, ?callable $guard=null): string
  */
 function can_finalize_room(array $room, array $me): bool
 {
-    if ($room['status'] !== 'active') return false;
+    if ($room['status'] !== 'active' || !member_has_full_access($me)) return false;
     // Officiers, raid leads et admins (via can_manage_room, qui garde la restriction des salles de roster), créateur et Raid Leader de la salle.
     if (can_manage_room($room, $me) || (int)$room['leader_id'] === (int)$me['id']) return true;
     return room_raid_leader($room) === (int)$me['id'];
@@ -1001,8 +1004,9 @@ function room_finish(string $slug, bool $cleared, array $me, array $participants
 /** Supprime une salle et ses données dépendantes, sans modifier la progression. */
 function room_delete(string $slug, array $me): string
 {
-    if (!is_officer($me)) throw new RoomError('Suppression réservée aux officiers et administrateurs.');
     return tx(function (PDO $pdo) use ($slug, $me) {
+        $me = member_by_id((int)$me['id']);
+        if (!$me || !site_has_permission($me, 'delete_rooms')) throw new RoomError('Suppression de salle interdite.');
         $room = locked_room($slug, $me, false, false);
         room_clear_holds((int)$room['id']);
         q('DELETE FROM rooms WHERE id = ?', [(int) $room['id']]);

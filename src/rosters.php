@@ -1,10 +1,10 @@
 <?php
 /** Les droits de gestion sont attachés au compte, pas au personnage. */
 function roster_manage(array $me, array $r): bool {
-    return is_officer($me) || (is_raid_lead($me) && (int)$r['leader_id'] === (int)$me['id']);
+    return site_has_permission($me, 'manage_all_rosters') || (site_has_permission($me, 'manage_own_rosters') && (int)$r['leader_id'] === (int)$me['id']);
 }
 function roster_list(array $me): array {
-    if (is_officer($me)) return q('SELECT * FROM rosters ORDER BY name COLLATE NOCASE,id')->fetchAll();
+    if (site_has_permission($me, 'manage_all_rosters')) return q('SELECT * FROM rosters ORDER BY name COLLATE NOCASE,id')->fetchAll();
     return q('SELECT * FROM rosters r WHERE r.leader_id=? OR EXISTS (SELECT 1 FROM roster_members m WHERE m.roster_id=r.id AND m.member_id=?) ORDER BY name COLLATE NOCASE,id', [(int)$me['id'],(int)$me['id']])->fetchAll();
 }
 function roster_character_key(mixed $key): array
@@ -110,13 +110,13 @@ function roster_assign_bulk(int $id, array $roster, array $post): void {
 function roster_write(array $me, array $roles, array $post): void {
     tx(function(PDO $pdo) use ($me,$roles,$post) {
         $actor = member_by_id((int)$me['id']);
-        if (!$actor || !can_lead($actor)) throw new DomainException('Accès refusé.');
+        if (!$actor || !site_has_permission($actor, 'manage_all_rosters') && !site_has_permission($actor, 'manage_own_rosters')) throw new DomainException('Accès refusé.');
         $action = $post['action'] ?? '';
         $id = (int)($post['id'] ?? 0);
         $r = $id ? q('SELECT * FROM rosters WHERE id=?',[$id])->fetch() : null;
         if ($action !== 'create' && (!$r || !roster_manage($actor,$r))) throw new DomainException('Accès refusé.');
         if ($action === 'delete') {
-            if (!is_officer($actor) || ($post['confirmation'] ?? null) !== $r['name']) throw new DomainException('Suppression non autorisée ou confirmation incorrecte.');
+            if (!site_has_permission($actor, 'delete_rosters') || ($post['confirmation'] ?? null) !== $r['name']) throw new DomainException('Suppression non autorisée ou confirmation incorrecte.');
             q('INSERT INTO roster_audit(roster_id,roster_name,actor_id,action,created_at) VALUES (?,?,?,?,?)',[$id,$r['name'],(int)$actor['id'],'delete',time()]);
             q('DELETE FROM rosters WHERE id=?',[$id]); return;
         }
@@ -160,7 +160,7 @@ function roster_write(array $me, array $roles, array $post): void {
         $leader = $post['leader']??'';
         if ($name==='' || mb_strlen($name)>60 || $troops===false || $troops<1 || $troops>8 || !is_string($leader) || !preg_match('/^([1-9][0-9]*):([0-9]+)$/D',$leader,$m)) throw new DomainException('Paramètres invalides.');
         $owner=(int)$m[1]; $cid=(int)$m[2];
-        if (!is_officer($actor) && $owner!==(int)$actor['id']) throw new DomainException('Personnage non autorisé.');
+        if (!site_has_permission($actor, 'manage_all_rosters') && $owner!==(int)$actor['id']) throw new DomainException('Personnage non autorisé.');
         $member=member_by_id($owner);
         if (!$member || !selected_character($member,$cid)) throw new DomainException('Personnage introuvable.');
         if ($action==='create') {

@@ -52,7 +52,7 @@ if (is_post()) {
             'message'       => war_set_message($id, in_str('message', 300), $me),
             'clear'         => war_clear_places($id, $me),
             'copy_previous' => war_copy_previous($id, $me),
-            'discord_post'  => can_manage_war($me) ? discord_post_war($id, $me) : throw new WarError('Seuls les officiers et les admins publient sur Discord.'),
+            'discord_post'  => can_manage_war($me) ? discord_post_war($id, $me) : throw new WarError('Gestion des Wars non autorisée.'),
             default         => throw new WarError('Action inconnue.'),
         };
         $result = ['ok' => true, 'message' => $msg];

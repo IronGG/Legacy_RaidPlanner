@@ -3,11 +3,11 @@ require __DIR__.'/../src/bootstrap.php';
 $me=require_login();
 $id=(int)($_GET['id']??$me['id']);
 $self=$id===(int)$me['id'];
-if (!$self && !can_lead($me)) redirect('raid_progress.php');
 $m=member_by_id($id);
 if (!$m) redirect('members.php');
+if (!can_open_progress($me, $m)) { http_response_code(403); exit('Accès refusé.'); }
 $isOfficer=is_officer($me);
-$readOnly=!$self&&!can_act_on($me,$m);
+$readOnly=!$self&&!can_manage_member($me,$m,'manage_progress');
 $selfUrl='raid_progress.php'.($self?'':'?id='.$id);
 function progress_reply(bool $ok, string $message, string $url): never {
     if (($_SERVER['HTTP_X_LEGACY_AUTOSAVE'] ?? '') === '1') {

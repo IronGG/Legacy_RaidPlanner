@@ -148,8 +148,8 @@ function integration_cron(DiscordCronModule $progress): array
             } catch (Throwable $e) {
                 $progress->recordFailure();
                 $label = integration_dm_error($e);
-                if ($e->getCode() === 403) $label .= ' Vérifie Server Members Intent.';
-                bot_log('integration_scan', 0, $label, 'CRON', 'error', INTEGRATION_DM);
+                $action = $e instanceof DiscordError && $e->getCode() === 403 ? 'integration_scan_forbidden' : 'integration_scan';
+                bot_log($action, 0, $label, 'CRON', 'error', INTEGRATION_DM);
                 $summary[] = $label;
             }
         } else {
@@ -174,7 +174,11 @@ function integration_cron(DiscordCronModule $progress): array
                 } else {
                     $retry = discord_queue_record_delivery_error($job, $e, true);
                 }
-                bot_log('integration_dm', 0, '…' . substr($id, -5) . ' · ' . integration_dm_error($e), 'CRON', 'error', INTEGRATION_DM);
+                $action = 'integration_dm';
+                if ($e instanceof DiscordError && $e->getCode() === 403) {
+                    $action = str_contains($e->getMessage(), '50007') ? 'integration_dm_closed' : 'integration_dm_forbidden';
+                }
+                bot_log($action, 0, integration_dm_error($e), 'CRON', 'error', INTEGRATION_DM);
                 if ($retry) $progress->recordDeferred();
                 else $progress->recordFailure();
                 if ($e instanceof DiscordRateLimited) break;

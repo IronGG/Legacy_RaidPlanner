@@ -541,7 +541,7 @@ function render_room_live(array $room, array $me): void
         </dialog>
       <?php endif; ?>
 
-      <?php if (is_officer($me)): ?>
+      <?php if (site_has_permission($me, 'delete_rooms')): ?>
         <section class="manage">
           <h2>Administration</h2>
           <p class="muted small">La suppression efface la salle, ses inscriptions et son journal. Les clears et la progression sont conservés.</p>

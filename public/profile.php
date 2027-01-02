@@ -6,22 +6,21 @@ $me = require_login();
 if (discord_oauth_enabled()) {
     send_security_headers(true);
 }
-$isOfficer = is_officer($me);
 $settings = defined("ACCOUNT_SETTINGS");
 
-// Un officier peut modifier un compte de rang inférieur ; un raid lead peut le consulter sans rien modifier.
 $id = $settings ? (int) $me['id'] : (int) ($_GET['id'] ?? $me['id']);
-if ($id !== (int) $me['id'] && !can_lead($me)) {
-    redirect('profile.php');
-}
 $m = member_by_id($id);
 if (!$m) {
     flash('error', 'Membre introuvable.');
     redirect('members.php');
 }
+if (!can_open_profile($me, $m)) { http_response_code(403); exit('Accès refusé.'); }
 $self = (int) $m['id'] === (int) $me['id'];
 $selfUrl = $settings ? 'account_settings.php' : 'profile.php' . ($self ? '' : '?id=' . (int) $m['id']);
-$readOnly = !$self && !can_act_on($me, $m);
+$readOnly = !$self && !can_manage_member($me, $m, 'manage_characters');
+$canVerify = can_manage_member($me, $m, 'verify_accounts');
+$canRank = can_act_on($me, $m) && site_has_permission($me, 'change_rank');
+$canDiscord = can_manage_member($me, $m, 'manage_discord_link');
 $errors = [];
 $passwordNotice = null;
 if ($self && !is_post()) {
@@ -29,8 +28,15 @@ if ($self && !is_post()) {
     unset($_SESSION['password_notice']);
 }
 
-if (is_post() && $readOnly) {
-    flash('error', 'Modification réservée à un officier de rang supérieur.');
+if (is_post() && !$self && !match ($_POST['form'] ?? '') {
+    'delete' => can_delete_other_account($me, $m),
+    'account_permissions' => $canVerify || $canRank,
+    'discord' => $canDiscord,
+    'make_leader' => is_leader($me) && can_act_on($me,$m),
+    'alt_search','alt_link','alt_refresh','character_delete','character_remove_main','sync' => !$readOnly,
+    default => false,
+}) {
+    flash('error', 'Modification non autorisée pour ce compte.');
     redirect($selfUrl);
 }
 
@@ -125,17 +131,29 @@ if (is_post() && in_array($_POST['form'] ?? '', ['character_delete','character_r
 }
 
 if (is_post() && ($_POST['form'] ?? '') === 'account_permissions') {
-    if (!can_act_on($me, $m)) { http_response_code(403); exit('Modification des permissions non autorisée.'); }
-    $new=['verifie'=>in_bool('verifie'),'updated_at'=>time()];
-    $rank=in_str('rank',20);
-    if ($rank!=='' && can_act_on($me,$m)) {
-        if (!in_array($rank,['member','raid_lead','officer','leader'],true) || (in_array($rank,['officer','leader'],true)&&!can_grant_officer($me,$m)) || ($rank==='leader'&&!$m['password_hash'])) {flash('error','Rang non autorisé.');redirect($selfUrl);}
-        $new['is_raid_lead']=$rank==='raid_lead'?1:0;
-        if(can_grant_officer($me,$m)) $new['is_officer']=in_array($rank,['officer','leader'],true)?1:0;
-        if($rank==='leader') $new['is_leader']=1;
-    }
-    $set=implode(', ',array_map(fn($k)=>"$k = ?",array_keys($new)));
-    q("UPDATE members SET $set WHERE id = ?",[...array_values($new),$id]);
+    $ok = tx(function () use ($me, $id): bool {
+        $actor = current_member(true);
+        $target = member_by_id($id);
+        if (!$actor || !$target) return false;
+        $canVerify = can_manage_member($actor, $target, 'verify_accounts');
+        $rank = $_POST['rank'] ?? '';
+        if (!is_string($rank)) return false;
+        $change = $rank !== '' && $rank !== (member_rank($target) ?? 'member');
+        if (!$canVerify && !$change) return false;
+        if ($change && !can_change_account_rank($actor, $target, $rank)) return false;
+        if (!$canVerify && isset($_POST['verifie'])) return false;
+        $new = ['updated_at'=>time()];
+        if ($canVerify) $new['verifie'] = in_bool('verifie');
+        if ($change) {
+            $new['is_raid_lead'] = (int)($rank === 'raid_lead');
+            $new['is_officer'] = (int)in_array($rank, ['officer','leader'], true);
+            $new['is_leader'] = (int)($rank === 'leader');
+        }
+        $set = implode(', ', array_map(fn($k)=>"$k = ?", array_keys($new)));
+        q("UPDATE members SET $set WHERE id = ?", [...array_values($new), $id]);
+        return true;
+    });
+    if (!$ok) { http_response_code(403); exit('Modification des permissions non autorisée.'); }
     flash('ok','Permissions enregistrées.');redirect($selfUrl);
 }
 
@@ -173,7 +191,7 @@ if (is_post() && ($_POST['form'] ?? '') === 'delete') {
 // Compte Discord lié
 if (is_post() && ($_POST['form'] ?? '') === 'discord' && !$self) {
     try {
-        if (!can_act_on($me, $m)) throw new DiscordError('Seul un rang supérieur au sien peut changer le compte Discord de ce membre.');
+        if (!$canDiscord) throw new DiscordError('Modification de la liaison Discord non autorisée.');
         flash('ok', discord_set_link($m, ($_POST['unlink'] ?? '') === '1' ? '' : in_str('discord_id', 25), $me));
     } catch (UserError $e) {
         flash('error', $e->getMessage());
@@ -260,7 +278,7 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
 <?php endforeach; ?>
 
 <?php if ($readOnly): ?>
-  <p class="flash flash-warn">Lecture seule : modification réservée à un officier de rang supérieur.</p>
+  <p class="flash flash-warn">Lecture seule pour les personnages de ce compte.</p>
 <?php endif; ?>
 
 <?php if ($settings): ?>
@@ -306,13 +324,13 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
     </blockquote>
   </div>
  <?php if ($settings || !$self): ?><div class="account-actions">
-<?php if ($self || can_lead($me)): ?><button type="button" class="account-action" data-account-open="account-discord"><span aria-hidden="true">◈</span>Discord <small><?= $m['discord_id'] ? 'Lié' : 'Non lié' ?></small></button>
+<?php if ($self || $canDiscord || site_has_permission($me, 'view_profiles')): ?><button type="button" class="account-action" data-account-open="account-discord"><span aria-hidden="true">◈</span>Discord <small><?= $m['discord_id'] ? 'Lié' : 'Non lié' ?></small></button>
 <?php endif; ?>
 <?php if ($self): ?><button type="button" class="account-action" data-account-open="account-password"><span aria-hidden="true">🔒</span>Mot de passe</button>
 <?php endif; ?>
-<?php if (can_act_on($me,$m) || $settings): ?><button type="button" class="account-action" data-account-open="account-permissions"><span aria-hidden="true">⚙</span>Permissions</button>
+<?php if ($canVerify || $canRank || $settings): ?><button type="button" class="account-action" data-account-open="account-permissions"><span aria-hidden="true">⚙</span>Permissions</button>
 <?php endif; ?>
-<?php $canDelete = $self || (is_leader($me) && can_act_on($me,$m)); ?>
+<?php $canDelete = $self || (can_delete_other_account($me,$m)); ?>
 <?php if ($canDelete): ?><button type="button" class="account-action btn-danger" data-account-open="account-delete">🗑 <?= $self?'Supprimer mon compte':'Supprimer le compte' ?></button><?php endif; ?>
 </div><?php endif; ?></section>
 <?php endif; ?>
@@ -324,7 +342,7 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
 <?php if ($canDelete): ?><dialog class="account-dialog" id="account-delete" aria-labelledby="account-delete-title"><div class="account-dialog-header"><h2 id="account-delete-title">Supprimer <?= $self?'mon compte':e($m['pseudo']) ?></h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body"><p class="flash flash-warn">Action définitive : le compte, ses personnages, progressions, checklists et inscriptions seront supprimés.</p><form method="post" action="<?= e($selfUrl) ?>" class="form form-narrow"><?= csrf_field() ?><input type="hidden" name="form" value="delete">
 <?php if ($self): ?><div class="field"><label for="delete-password">Mot de passe actuel</label><input id="delete-password" name="delete_password" type="password" required autocomplete="current-password"></div><?php endif; ?>
 <div class="field"><label for="delete-confirmation">Écris SUPPRIMER pour confirmer</label><input id="delete-confirmation" name="delete_confirmation" required pattern="SUPPRIMER" autocomplete="off"></div><p><button type="button" class="btn btn-ghost" data-account-close>Annuler</button> <button type="submit" class="btn btn-danger">Supprimer définitivement</button></p></form></div></dialog><?php endif; ?>
-<?php if ($self || can_lead($me)): ?><dialog class="account-dialog" id="account-discord" aria-labelledby="account-discord-title"><div class="account-dialog-header"><h2 id="account-discord-title">Compte Discord</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body">    <?php if ($m['discord_id']): ?>
+<?php if ($self || $canDiscord || site_has_permission($me, 'view_profiles')): ?><dialog class="account-dialog" id="account-discord" aria-labelledby="account-discord-title"><div class="account-dialog-header"><h2 id="account-discord-title">Compte Discord</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body">    <?php if ($m['discord_id']): ?>
       <p>Lié à <strong><?= e($m['discord_name'] ?: 'ID ' . $m['discord_id']) ?></strong><?= $m['discord_name'] ? ' <span class="muted small">(ID ' . e($m['discord_id']) . ')</span>' : '' ?>.</p>
     <?php else: ?>
       <p class="muted">Pas encore lié.</p>
@@ -334,7 +352,7 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
       <?php else: ?><p class="muted">La liaison personnelle Discord est désactivée.</p><?php endif; ?>
       <?php if ($m['discord_id']): ?><form method="post" action="discord_oauth.php" class="discord-form"><?= csrf_field() ?><button class="btn btn-danger" name="action" value="unlink" data-confirm="Délier ton compte Discord ?">Délier mon compte Discord</button></form><?php endif; ?>
     <?php endif; ?>
-    <?php if (!$self && can_act_on($me, $m)): ?>
+    <?php if (!$self && $canDiscord): ?>
       <form method="post" action="<?= e($selfUrl) ?>" class="discord-form">
         <?= csrf_field() ?><input type="hidden" name="form" value="discord">
         <div class="inline-fields">
@@ -359,9 +377,9 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
     </form>
 </div></dialog>
 <?php endif; ?>
-<?php if (can_act_on($me,$m) || $settings): ?><dialog class="account-dialog" id="account-permissions" aria-labelledby="account-permissions-title"><div class="account-dialog-header"><h2 id="account-permissions-title">Permissions & vérification</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body"><?php if ($settings): ?><p>Grade : <?= e($ranks[$rank][1]) ?></p><p><?= !empty($m["verifie"]) ? "Compte vérifié" : "Compte non vérifié" ?></p><?php else: ?><form method="post" action="<?= e($selfUrl) ?>" class="account-permission-form"><?= csrf_field() ?><input type="hidden" name="form" value="account_permissions"><div class="account-rank-grid">
-<?php foreach($ranks as $key=>[$icon,$label]): $allowed=can_act_on($me,$m)&&(!in_array($key,['officer','leader'],true)||can_grant_officer($me,$m))&&($key!=='leader'||$m['password_hash']); ?><label><input type="radio" name="rank" value="<?= e($key) ?>"<?= $rank===$key?' checked':'' ?><?= $allowed?'':' disabled' ?>><span><?= e($icon.' '.$label) ?></span></label><?php endforeach; ?></div>
-<label class="account-switch"><input type="checkbox" name="verifie" value="1"<?= !empty($m['verifie'])?' checked':'' ?>><span>Compte vérifié</span></label><button class="btn btn-gold">Enregistrer les permissions</button></form><?php endif; ?></div></dialog>
+<?php if ($canVerify || $canRank || $settings): ?><dialog class="account-dialog" id="account-permissions" aria-labelledby="account-permissions-title"><div class="account-dialog-header"><h2 id="account-permissions-title">Permissions & vérification</h2><button type="button" class="account-close" data-account-close aria-label="Fermer">×</button></div><div class="account-dialog-body"><?php if ($settings): ?><p>Grade : <?= e($ranks[$rank][1]) ?></p><p><?= !empty($m["verifie"]) ? "Compte vérifié" : "Compte non vérifié" ?></p><?php else: ?><form method="post" action="<?= e($selfUrl) ?>" class="account-permission-form"><?= csrf_field() ?><input type="hidden" name="form" value="account_permissions"><div class="account-rank-grid">
+<?php foreach($ranks as $key=>[$icon,$label]): $allowed=$key===$rank || ($canRank && can_change_account_rank($me,$m,$key)); ?><label><input type="radio" name="rank" value="<?= e($key) ?>"<?= $rank===$key?' checked':'' ?><?= $allowed?'':' disabled' ?>><span><?= e($icon.' '.$label) ?></span></label><?php endforeach; ?></div>
+<label class="account-switch"><input type="checkbox" name="verifie" value="1"<?= $canVerify ? '' : ' disabled' ?><?= !empty($m['verifie'])?' checked':'' ?>><span>Compte vérifié</span></label><button class="btn btn-gold">Enregistrer les permissions</button></form><?php endif; ?></div></dialog>
 <?php endif; ?>
 
 <?php endif; ?>
@@ -395,7 +413,7 @@ page_header($settings ? 'Paramètres du compte' : ($self ? 'Mon profil' : $m['ps
 </div>
 
 
-<?php if (!$self && can_lead($me)): ?><p><a class="btn btn-ghost" href="raid_progress.php?id=<?= (int)$id ?>">Consulter la progression raid</a></p><?php endif; ?>
+<?php if (!$self && can_open_progress($me, $m)): ?><p><a class="btn btn-ghost" href="raid_progress.php?id=<?= (int)$id ?>">Consulter la progression raid</a></p><?php endif; ?>
 <?php endif; ?>
 <?php if (!$settings): ?><footer class="profile-actions-bar">
 <a href="<?= $settings ? 'profile.php' : ($self ? 'index.php' : 'members.php') ?>" class="btn btn-back">← Retour</a>

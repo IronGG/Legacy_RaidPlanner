@@ -1,20 +1,27 @@
 <?php
 declare(strict_types=1);
 
-const BOT_REGISTRATION_MODULE = 'Inscriptions Legacy';
+const BOT_REGISTRATION_MODULE = 'Comptes Legacy';
 const BOT_REGISTRATION_QUEUE = 'registrations';
 
 function bot_registration_settings(): array
 {
     $saved = json_decode(kv_get('bot_registration_settings'), true);
-    return array_replace(['enabled'=>false, 'guild'=>'', 'channel'=>'', 'role'=>'', 'generation'=>''], is_array($saved) ? $saved : []);
+    return array_replace(['enabled'=>false, 'deletions'=>false, 'guild'=>'', 'channel'=>'', 'deletion_channel'=>'', 'role'=>'', 'generation'=>''], is_array($saved) ? $saved : []);
 }
 
-function bot_registration_enabled(): bool
+function bot_registration_enabled(bool $deletion = false): bool
 {
     $settings = bot_registration_settings();
-    return bot_bot_enabled() && $settings['enabled'] && $settings['guild'] === (string) dcfg('guild_id')
-        && bot_daeva_id($settings['channel']) && $settings['generation'] !== '';
+    return bot_bot_enabled() && !empty($settings[$deletion ? 'deletions' : 'enabled']) && $settings['guild'] === (string) dcfg('guild_id')
+        && bot_daeva_id($settings[$deletion ? 'deletion_channel' : 'channel']) && ($deletion || $settings['generation'] !== '');
+}
+
+function bot_deletion_destination(array $settings): array
+{
+    $settings['channel'] = $settings['deletion_channel'];
+    $settings['role'] = '';
+    return $settings;
 }
 
 function bot_registration_cancel(): void
@@ -84,6 +91,52 @@ function bot_registration_text(string $text): string
     return trim($plain) === '' ? 'Non renseigné' : discord_escape(mb_substr(trim($plain), 0, 100));
 }
 
+function bot_deletion_payload(string $target, string $actor, int $at): array
+{
+    return [
+        'allowed_mentions' => ['parse'=>[]],
+        'embeds' => [[
+            'title' => '🗑️ Compte Legacy supprimé',
+            'color' => 0xD5B971,
+            'fields' => [
+                ['name'=>'Compte supprimé', 'value'=>bot_registration_text($target)],
+                ['name'=>'Supprimé par', 'value'=>bot_registration_text($actor)],
+                ['name'=>'Suppression', 'value'=>'<t:' . $at . ':F>'],
+            ],
+        ]],
+    ];
+}
+
+/** Après validation de la transaction, les deux pseudos ne vivent que le temps de cette requête. */
+function bot_registration_after_delete(string $target, string $actor, int $at): void
+{
+    try {
+        if (!bot_registration_enabled(true)) return;
+        $destination = bot_registration_settings();
+        discord_after_response(static function () use ($destination, $target, $actor, $at): void {
+            try {
+                if (!bot_registration_enabled(true) || bot_registration_settings() !== $destination) return;
+                 $destination = bot_deletion_destination($destination);
+                bot_registration_channel($destination);
+                $payload = bot_deletion_payload($target, $actor, $at);
+                $result = discord_api('POST', '/channels/' . $destination['channel'] . '/messages', $payload);
+                if (!bot_daeva_id($result['id'] ?? null)) throw new DiscordError('Envoi non confirmé.');
+                bot_registration_log('deletion_sent', 'Suppression signalée aux officiers.', 'Legacy');
+            } catch (Throwable $e) {
+                bot_registration_failure('deletion', $e, 'Legacy');
+            }
+        });
+    } catch (Throwable $e) {
+        bot_registration_failure('deletion', $e, 'Legacy');
+    }
+}
+
+function bot_registration_failure(string $event, Throwable $e, string $actor): void
+{
+    $reason = $e instanceof DiscordError && $e->getCode() === 403 ? 'forbidden' : 'error';
+    bot_registration_log($event . '_' . $reason, 'Échec de la notification.', $actor, 'error');
+}
+
 function bot_registration_payload(array $member, string $role = '', bool $test = false): array
 {
     $character = empty($member['character_removed']) ? trim((string) ($member['perso'] ?? '')) : '';
@@ -149,7 +202,7 @@ function bot_registration_cron(DiscordCronModule $progress): array
             } else {
                 $retry = discord_queue_record_delivery_error($job, $e, $posting);
             }
-            bot_registration_log('signup_error', 'Échec de la notification.', 'CRON', 'error');
+            bot_registration_failure('signup', $e, 'CRON');
             if ($retry) $progress->recordDeferred();
             else $progress->recordFailure();
             if ($e instanceof DiscordRateLimited) break;
