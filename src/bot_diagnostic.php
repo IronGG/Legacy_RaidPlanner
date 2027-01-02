@@ -104,7 +104,7 @@ function bot_diag_services(): array {
         $daeva['enabled'] ? 'Rendu local et commandes dans les salons autorisés' : 'Module désactivé');
     require_once __DIR__ . '/bot_integration.php';
     $integration = bot_integration_settings();
-    $add(BOT_INTEGRATION_MODULE, $integration['enabled'] ? (bot_integration_enabled() && bot_daeva_id($integration['channel'])) : null,
+    $add(BOT_INTEGRATION_MODULE, $integration['enabled'] ? (bot_integration_enabled() && (bot_daeva_id($integration['channel']) || ($integration['auto_dm'] && bot_daeva_id($integration['role'])) || bot_public_site_url('journal.php') !== null)) : null,
         $integration['enabled'] ? 'Accueil et progression du Journal du Daeva' : 'Module désactivé');
     $add('cURL',function_exists('curl_init'),'Extension HTTP');
     $add('Sodium',function_exists('sodium_crypto_sign_verify_detached'),'Vérification Ed25519');

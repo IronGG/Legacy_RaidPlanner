@@ -62,6 +62,10 @@ function site_save_feature(mixed $feature, bool $enabled): void
     }
 
     kv_set('site_feature_' . $feature, $enabled ? '1' : '0');
+    if (!$enabled && in_array($feature, ['journal', 'discord'], true)) {
+        require_once __DIR__ . '/bot_integration_dm.php';
+        integration_reset_watch();
+    }
     if ($feature === 'discord' && !$enabled) bot_status_cancel_pending([]);
 }
 

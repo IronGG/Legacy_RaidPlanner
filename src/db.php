@@ -732,6 +732,17 @@ SQL);
             $pdo->exec('COMMIT');
         } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
     }
+    if ($version < 49) {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 49) {
+                require_once __DIR__ . '/legacy_wording.php';
+                migrate_legacy_wording($pdo);
+                $pdo->exec('PRAGMA user_version = 49');
+            }
+            $pdo->exec('COMMIT');
+        } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+    }
 }
 
 /** Remplit les listes avec les valeurs de l'Excel, plus toute valeur déjà utilisée en base. */

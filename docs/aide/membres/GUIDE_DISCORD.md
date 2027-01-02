@@ -7,7 +7,7 @@ Si la liaison personnelle est activée, ouvrir le bouton Discord du profil Legac
 
 Lorsque le Journal du Daeva est actif, le tutoriel public **Les premiers pas en Atréia** est accessible avant la connexion à Legacy. Le lien à partager dans le salon d’accueil Discord utilise le domaine de Legacy suivi de /journal_aide.php?tutorial=creation-compte. Il explique l’inscription depuis le portail, avec l’accès à la connexion et à l’activation d’un profil existant. Le tutoriel de liaison Discord est lui aussi consultable sans compte associé.
 
-Lorsque les officiers ont publié le message d’accueil, utilise **Créer mon compte**, **Associer mon compte Discord** ou **Consulter les tutoriels**. Le bouton **Consulter mon intégration** et la commande /integration (si activée) affichent ta progression en privé dans le salon d’accueil. Si tu as déjà un compte sans liaison Discord, connecte-toi sur Legacy et associe-le. Après la liaison, les missions sont récupérées directement depuis ton Journal du Daeva.
+Le MP de bienvenue de Bunny contient quatre boutons. **Créer mon compte** et **Associer mon compte Discord** ouvrent les premières explications, même si tu n’as pas encore associé Discord. **Consulter les tutoriels** ouvre la bibliothèque. **Consulter mon intégration** te montre ta progression privée et l’étape suivante une fois ton compte associé. Le titre mène à ton Journal du Daeva sur Legacy. Si tu possèdes déjà un compte, connecte-toi puis associe Discord. En cas de MP bloqués, tu peux toujours ouvrir le journal sur le site et demander un nouvel envoi à un officier. Le salon d’accueil et /integration restent disponibles si ta légion les a configurés.
 
 ## Consulter son équipement Daeva
 

@@ -40,7 +40,7 @@ if(is_post()) {
             $result = bot_commands_admin_action($action, $_POST);
         } elseif ($tab === 'integration') {
             require_once __DIR__.'/../src/bot_integration_admin.php';
-            $result = bot_integration_admin_action($action, $_POST);
+            $result = bot_integration_admin_action($action, $_POST, $me);
         } elseif ($tab === 'daeva') {
             $result = bot_daeva_admin_action($action, $me, $_POST);
         } elseif (isset(bot_portal_modules()[$tab]) && in_array($action, ['save_portal_news', 'test_portal_news'], true)) {
@@ -262,7 +262,7 @@ if(is_post()) {
                 default: throw new UserError('Action inconnue.');
             }
         }
-        if (!in_array($action,['clear_log','save_roster_diagnostic','save_log_preferences'],true)) bot_log($action,$id,'Action terminée.',$me['pseudo'],'success',$action==='save_oauth'?'oauth':$logModule); flash('ok',$result);
+        if (!in_array($action,['clear_log','save_roster_diagnostic','save_log_preferences'],true)) bot_log($action,$id,in_array($action, ['test_dm','send_dm'], true) ? $result : 'Action terminée.',$me['pseudo'],'success',$action==='save_oauth'?'oauth':$logModule); flash('ok',$result);
     } catch(Throwable $e) { $msg=$e instanceof UserError?$e->getMessage():'Erreur technique Discord.'; bot_log($action,$id,$msg,$me['pseudo'],'error',$logModule); flash('error',$msg); }
     redirect('bot_admin.php?tab='.$tab);
 }
