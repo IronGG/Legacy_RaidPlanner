@@ -83,6 +83,7 @@ function bot_handle_interaction(array $in): array
     if (bot_integration_matches($in)) return bot_integration_interaction($in);
     if ((int)($in['type']??0)!==3) throw new BotInteractionRefusal('Interaction non prise en charge', 'Interaction non prise en charge.');
     $custom=(string)($in['data']['custom_id']??'');
+    if (str_starts_with($custom,'roomdm:')) return bot_invite_interaction($in,$custom);
     if (str_starts_with($custom,'sielroster:')) return bot_roster_interaction($in,$custom);
     // Accepte les annonces publiées avant le changement de nom.
     if (str_starts_with($custom, 'siel:')) $custom = 'bot:' . substr($custom, 5);
@@ -319,7 +320,9 @@ function bot_room_composition(array $in,array $room,array $m,string $short,strin
     if($action==='comp_pick') {
         $opts=[]; $occupied=occupied_positions($members);
         // Discord limite chaque menu à 25 choix : deux menus couvrent les salles jusqu’à 40 places.
+        $holds = room_holds((int)$room['id']);
         foreach(room_slot_roles($room) as $pos=>$role) {
+            if (isset($holds[$pos])) continue;
             $label='Place '.($pos+1).' — '.(isset($occupied[$pos])?$name($occupied[$pos]):($role?:'Libre'));
             $opts[]=['label'=>mb_substr($label,0,100),'value'=>$base.':'.$pos];
         }

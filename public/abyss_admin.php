@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../src/bootstrap.php';
-require_officer();
+require_site_permission('manage_abyss_admin');
 if (is_post()) {
     try {
         $action = (string) ($_POST['do'] ?? '');

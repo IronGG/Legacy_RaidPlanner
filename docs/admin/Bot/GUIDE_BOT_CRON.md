@@ -23,9 +23,13 @@ docker compose exec -u www-data app php /var/www/app/bin/discord.php cron
 
 Cette commande peut publier de vrais messages : utiliser exclusivement le bot et les salons de test.
 
-## Convocations des rosters — Docker
+## Convocations, inscriptions et MP d’accueil sous Docker
 
-Depuis le correctif du 29 novembre 2026, `roster-cron` partage le volume `guildraid-data` avec `app`, fonctionne sous `www-data` et exécute `php bin/discord.php roster-cron`, puis attend 60 secondes. Ce service ne remplace pas le cron général des autres modules.
+Le service **roster-cron** partage le volume SQLite du site. Il exécute successivement les convocations, les notifications d’inscription et l’accueil privé avec des commandes séparées. La pause de 60 secondes commence à la fin de chaque cycle. La tâche horaire du portail collecte les articles. Leur publication sur Discord et la reprise des annonces de War relèvent du CRON général.
+
+Avant d’activer ce dernier, contrôle les tâches déjà planifiées et **Système → Diagnostic**. Les tâches spécialisées de Docker ne suffisent pas à vider toutes les files. Vérifie les articles anciens en attente pour éviter une publication groupée et compare chaque livraison incertaine avec le salon avant une éventuelle reprise. Un passage du CRON général peut envoyer de vrais messages.
+
+L’accueil privé nécessite l’activation du Journal et de Bunny, un rôle déclencheur dédié, l’option d’accueil automatique et l’accès à la liste des membres Discord. Le premier relevé complet sert de référence. Attribue le rôle après ce relevé à un volontaire qui accepte les MP. Vérifie le salon privé et les inscriptions en attente avant de recréer le planificateur.
 
 ```powershell
 docker compose up -d --build
@@ -57,4 +61,4 @@ Le CRON Discord vide les deux files indépendamment. Les HTTP 429 reportent l’
 
 ## Salles créées depuis Discord
 
-/raid et /donjon créent la salle dans SQLite, puis utilisent la file persistante des annonces existantes. L’envoi peut commencer après la réponse privée et le planificateur général reprend les tâches en attente ou reportées. Aucune tâche Infomaniak supplémentaire n’est nécessaire. En cas d’annonce absente, ouvrir **Bot Discord → Suivi → Diagnostic**, vérifier la file, puis les passages des modules Raids et Donjons.
+/raid et /donjon créent la salle dans SQLite, puis utilisent la file persistante des annonces existantes. L’envoi peut commencer après la réponse privée et le planificateur général reprend les tâches en attente ou reportées. Aucune tâche Infomaniak supplémentaire n’est nécessaire. En cas d’annonce absente, ouvrir **Bot Discord → Système → Diagnostic**, vérifier la file, puis les passages des modules Raids et Donjons.

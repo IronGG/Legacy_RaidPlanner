@@ -121,3 +121,9 @@ Sans Docker, le planificateur HTTPS général de Legacy collecte les flux AION 2
 ### Commandes Discord
 
 La mise à jour conserve les sélections et références des commandes existantes. Les nouvelles commandes /raid et /donjon sont désactivées par défaut. Quand tu souhaites les ouvrir, configure les salons dans **Bot Discord → Activités**, puis active et synchronise les commandes dans l’onglet dédié. Le cron HTTPS général reste suffisant.
+
+### Vérifier la protection des vidéos du Journal
+
+Les vidéos sont lues par `journal_aide.php?video=IDENTIFIANT`. La réponse dépend des droits de la session sur la fiche. Conserver le fichier caché `public/assets/journal/.htaccess` et interdire l’accès HTTP direct à **tout** le répertoire `/assets/journal/`. Sous Apache, vérifier que l’hôte applique `Require all denied` dans ce répertoire ou dans sa configuration. Avec un autre serveur ou un CDN, appliquer le refus équivalent à la source et au cache. Purger les anciennes copies publiques en cache.
+
+Reconstruire l’image Docker pour charger la règle Apache. Avant ouverture, une requête directe vers un fichier vidéo existant doit renvoyer **403 ou 404**, y compris avec un en-tête Range. Contrôler ensuite les deux guides publics et un tutoriel privé en tant que visiteur puis en tant que membre autorisé. Le lecteur doit permettre d’avancer dans la vidéo.

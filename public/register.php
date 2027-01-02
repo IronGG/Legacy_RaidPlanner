@@ -47,6 +47,7 @@ if (is_post()) {
                         q("INSERT INTO members(pseudo,perso,password_hash,classe,role,gs,cp,aion_char_id,aion_avatar,aion_level,aion_legion,synced_at,sync_tried_at,sync_status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'ok',?,?)",[$pseudo,$info['name'],$hash,$class,aion_class_role($class),$info['gs'],$info['cp'],$key,$info['avatar'],$info['level'],$info['legion'],$now,$now,$now,$now]);
                         $created=member_by_pseudo($pseudo); $pdo->exec('COMMIT');
                     } catch (Throwable $e) { $pdo->exec('ROLLBACK'); throw $e; }
+                    bot_registration_enqueue($created);
                     unset($_SESSION['register_character']); login_member($created); flash('ok','Bienvenue dans la légion !'); redirect('profile.php');
                 }
             }

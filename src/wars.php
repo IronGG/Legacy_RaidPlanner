@@ -41,7 +41,7 @@ function war_roles_order(): array
 
 function can_manage_war(array $me): bool
 {
-    return is_officer($me); // officiers et admins
+    return site_has_permission($me, 'manage_wars');
 }
 
 function war_length(): int
@@ -231,7 +231,7 @@ function locked_war(int $warId, ?array $me = null, bool $manage = false): array
 {
     $war = war_by_id($warId);
     if (!$war) throw new WarError("Cette war n'existe pas.");
-    if ($manage && (!$me || !can_manage_war($me))) throw new WarError('Seuls les officiers et les admins organisent les wars.');
+    if ($manage && (!$me || !can_manage_war($me))) throw new WarError('Vous ne disposez pas de l’autorisation de gérer les Wars.');
     return $war;
 }
 

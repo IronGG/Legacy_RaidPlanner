@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/site_roles.php';
+
 const MAX_AUTH_ATTEMPTS = 20;      // par IP
 const MAX_ACCOUNT_ATTEMPTS = 10;
 const AUTH_WINDOW       = 15 * 60; // sur 15 minutes
@@ -115,14 +117,7 @@ function require_login(): array
     return $me;
 }
 
-/*
- * Permissions, du rang le plus haut au plus bas :
- *  - Chef de légion : tout ce que fait un officier, plus donner ou retirer le rang d'officier, agir sur les
- *    officiers (les retirer de la légion, réinitialiser leur accès) et nommer d'autres chefs. Il peut y en avoir
- *    plusieurs ; aucun n'agit sur un autre chef (retirer le rang : php bin/install.php --retirer Pseudo).
- *  - Officier : salles, membres, accès, listes du site. N'agit que sur les membres de rang inférieur au sien.
- *  - Raid lead : gère toutes les salles et consulte les profils des membres, sans rien modifier.
- */
+/** Rangs historiques pour la hiérarchie. Les actions délégables sont définies dans site_roles.php. */
 function is_leader(array $m): bool
 {
     return (int) ($m['is_leader'] ?? 0) === 1;
@@ -178,7 +173,7 @@ function enforce_verified_access(): void
     if (!$me || member_has_full_access($me)) return;
     $page = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
     $open = ['home.php', 'profile.php', 'account_settings.php', 'account_avatar.php', 'discord_oauth.php', 'logout.php',
-        'confidentialite.php', 'reglement.php', 'annonce.php', 'journal_aide.php', 'portal_media.php', 'theme.php',
+        'confidentialite.php', 'reglement.php', 'annonce.php', 'journal.php', 'journal_aide.php', 'portal_media.php', 'theme.php',
         'login.php', 'register.php', 'activate.php'];
     if ($page === 'profile.php' && isset($_GET['id']) && (int) $_GET['id'] !== (int) $me['id']) $page = '';
     if (in_array($page, $open, true)) return;
@@ -191,14 +186,15 @@ function enforce_verified_access(): void
     redirect('home.php');
 }
 
-/**
- * Agir sur un autre membre : le retirer de la légion, réinitialiser son accès, changer son rang de raid lead.
- * Réservé aux officiers, et seulement sur un rang inférieur au sien : un officier n'agit ni sur un autre
- * officier ni sur un chef de légion, et un chef n'agit pas sur un autre chef.
- */
+/** Socle historique du changement de rang. Les autres actions vérifient leur autorisation dédiée. */
 function can_act_on(array $me, array $m): bool
 {
     return is_officer($me) && (int) $me['id'] !== (int) $m['id'] && rank_level($me) > rank_level($m);
+}
+
+function can_delete_other_account(array $actor, array $target): bool
+{
+    return can_manage_member($actor, $target, 'delete_accounts');
 }
 
 /** Donner ou retirer le rang d'officier : un chef de légion. */
@@ -225,6 +221,61 @@ function remove_leader(array $m): bool
     });
 }
 
+function can_manage_member(array $actor, array $target, string $permission): bool
+{
+    if (empty($target['id']) || (int)$actor['id'] === (int)$target['id']
+        || rank_level($actor) <= rank_level($target) || !site_has_permission($actor, $permission)) return false;
+    // Un code d'accès peut donner le contrôle complet du compte, y compris ses rôles personnalisés.
+    if (in_array($permission, ['reset_access', 'manage_discord_link'], true) || ($permission === 'verify_accounts' && empty($target['verifie']))) {
+        return can_delegate_roles($actor, site_member_role_keys($target));
+    }
+    return true;
+}
+
+function can_delegate_roles(array $actor, array $roles): bool
+{
+    return !array_diff_key(site_permissions_for_roles($roles), site_effective_permissions($actor));
+}
+
+function can_open_profile(array $actor, array $target): bool
+{
+    if ((int)$actor['id'] === (int)$target['id'] || site_has_permission($actor, 'view_profiles')) return true;
+    if (can_act_on($actor, $target) && site_has_permission($actor, 'change_rank')) return true;
+    foreach (['manage_characters', 'manage_progress', 'manage_discord_link', 'verify_accounts', 'delete_accounts'] as $permission) {
+        if (can_manage_member($actor, $target, $permission)) return true;
+    }
+    return false;
+}
+
+function can_open_progress(array $actor, array $target): bool
+{
+    return (int)$actor['id'] === (int)$target['id'] || site_has_permission($actor, 'view_profiles')
+        || can_manage_member($actor, $target, 'manage_progress');
+}
+
+function can_open_legion_admin(array $actor): bool
+{
+    return is_officer($actor) || site_has_any_permission($actor, ['reset_access', 'reset_weekly_raids', 'sync_all_characters']);
+}
+
+function can_change_account_rank(array $actor, array $target, string $rank): bool
+{
+    if (!can_act_on($actor, $target) || !site_has_permission($actor, 'change_rank')) return false;
+    if (!in_array($rank, ['member','raid_lead','officer','leader'], true)) return false;
+    if (in_array($rank, ['officer','leader'], true) && !can_grant_officer($actor, $target)) return false;
+    if ($rank === 'leader' && empty($target['password_hash'])) return false;
+    $roles = site_member_role_keys($target);
+    $roles[0] = $rank;
+    return can_delegate_roles($actor, $roles);
+}
+
+function require_site_permission(string $permission): array
+{
+    $me = require_login();
+    if (!site_has_permission($me, $permission)) { http_response_code(403); exit('Autorisation insuffisante.'); }
+    return $me;
+}
+
 function require_officer(): array
 {
     $me = require_login();
@@ -249,8 +300,11 @@ function after_login_url(): string
 {
     $url = (string) ($_SESSION['after_login'] ?? '');
     unset($_SESSION['after_login']);
-    // Seulement un chemin local (pas de redirection ouverte vers un autre site)
-    return (str_starts_with($url, '/') && !str_starts_with($url, '//') && !str_contains($url, '\\')) ? $url : site_home_url(true);
+    // Les invitations Discord pointent sur une salle précise. OAuth conserve son état et sa redirection propres.
+    if (preg_match('~^/(?:[a-zA-Z0-9_-]+/)*(?:room\.php\?r=[a-zA-Z0-9_-]+(?:&[^\x00-\x20\\\\#]*)?|discord_oauth\.php(?:\?[^\x00-\x20\\\\#]*)?)$~D', $url)) {
+        return $url;
+    }
+    return site_home_url(true);
 }
 
 /*

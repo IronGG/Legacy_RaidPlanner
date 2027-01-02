@@ -1,5 +1,6 @@
 <?php
 if (is_post() && ($_POST['form'] ?? '') === 'raid_progress') {
+    if (!$self && !can_manage_member($me,$m,'manage_progress')) { http_response_code(403); exit('Modification non autorisée.'); }
     $cid=(int)($_POST['character_id']??-1); $rid=(int)($_POST['raid_id']??0);
     $raid=q('SELECT * FROM raid_catalog WHERE id=? AND enabled=1 AND upcoming=0',[$rid])->fetch();
     if (!$raid) { progress_reply(false,'Raid introuvable.',$selfUrl); }
@@ -24,7 +25,7 @@ if (is_post() && ($_POST['form'] ?? '') === 'raid_progress') {
             progress_reply(false,($character['character_name']??'Ce personnage').' dépasse sa limite de clears de la semaine (toutes difficultés confondues).',$selfUrl);
     }
     if (!$modes && !empty($settings['clear_semaine'])) $clear=(int)$counts[0]['default'];
-    $released=tx(function(PDO $pdo) use($id,$cid,$rid,$data,$clear,$isOfficer,$m,$characters,$settings,$modes,$counts) {
+    $released=tx(function(PDO $pdo) use($id,$cid,$rid,$data,$clear,$isOfficer,$me,$m,$characters,$settings,$modes,$counts) {
         if ($modes && !empty($settings['clear_semaine'])) foreach($characters as $charId=>$character) foreach($modes as $mode) {
             $n=(int)$counts[$charId][$mode];
             if($n>0) q('INSERT INTO raid_difficulty_clears(member_id,character_id,raid_id,difficulty_id,clear_count) VALUES(?,?,?,?,?) ON CONFLICT(member_id,character_id,raid_id,difficulty_id) DO UPDATE SET clear_count=excluded.clear_count',[$id,$charId,$rid,$mode,$n]);
@@ -32,7 +33,7 @@ if (is_post() && ($_POST['form'] ?? '') === 'raid_progress') {
         }
         q('INSERT INTO raid_progress VALUES(?,?,?,?,?) ON CONFLICT(member_id,character_id,raid_id) DO UPDATE SET data=excluded.data,clear_semaine=excluded.clear_semaine',[$id,$cid,$rid,json_encode($data,JSON_THROW_ON_ERROR),$clear]);
         if (!$modes && !empty($settings['clear_semaine'])) foreach($characters as $charId=>$character) if($charId!==0) q('INSERT INTO raid_progress VALUES(?,?,?,?,?) ON CONFLICT(member_id,character_id,raid_id) DO UPDATE SET clear_semaine=excluded.clear_semaine',[$id,$charId,$rid,'{}',(int)$counts[$charId]['default']]);
-        if ($cid===0 && $rid===1) q('UPDATE members SET connaissance=?,meilleure_etape=?,objectif=?,helper=?,shot_caller=?,clear_semaine=?,verifie=?,updated_at=? WHERE id=?',[$data['connaissance']??null,$data['meilleure_etape']??null,$data['objectif']??null,$data['helper']??0,$data['shot_caller']??0,(int)($clear>=raid_clear_limit($settings,'')),$isOfficer?$m['verifie']:0,time(),$id]);
+        if ($cid===0 && $rid===1) q('UPDATE members SET connaissance=?,meilleure_etape=?,objectif=?,helper=?,shot_caller=?,clear_semaine=?,verifie=?,updated_at=? WHERE id=?',[$data['connaissance']??null,$data['meilleure_etape']??null,$data['objectif']??null,$data['helper']??0,$data['shot_caller']??0,(int)($clear>=raid_clear_limit($settings,'')),($isOfficer || (int)$m['id'] !== (int)$me['id'])?$m['verifie']:0,time(),$id]);
         // Personnage arrivé à sa limite : il quitte les salles de ce contenu prévues cette semaine.
         $released=0;
         if (!empty($settings['clear_semaine'])) foreach($characters as $charId=>$character) foreach(raid_shared_clears($settings)?['']:($modes?:['']) as $mode)

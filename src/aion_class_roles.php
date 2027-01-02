@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function aion_valid_class(string $class): bool
 {
-    return $class !== 'Autre' && preg_match("/^[\\p{L}][\\p{L}\\p{M} ’'-]{0,39}$/uD", $class) === 1;
+    return $class !== 'Autre' && preg_match("/^[\\p{L}][\\p{L}\\p{M}\\p{N} ’'-]{0,39}$/uD", $class) === 1;
 }
 
 function aion_class_catalog(): array
@@ -12,19 +12,69 @@ function aion_class_catalog(): array
         (int) $class['active'] === 1 && aion_valid_class($class['value']));
 }
 
-function aion_remember_class(string $class): string
+function aion_class_metadata(bool $refresh = false): array
 {
+    static $metadata;
+    if ($refresh || $metadata === null) {
+        $metadata = json_decode(kv_get('aion_class_metadata', '{}'), true, 32, JSON_THROW_ON_ERROR);
+    }
+    return $metadata;
+}
+
+function aion_class_lookup(string $name, int $pcId = 0): ?array
+{
+    static $indexed, $names, $variants;
+    $metadata = aion_class_metadata();
+    if ($metadata !== $indexed) {
+        $names = $variants = [];
+        foreach ($metadata as $id => $entry) {
+            foreach ($entry['names'] as $alias) $names[aion_fold($alias)] = $id;
+            foreach ($entry['variants'] as $variant) $variants[$variant] = $id;
+        }
+        $indexed = $metadata;
+    }
+    $byName = $names[aion_fold($name)] ?? null;
+    $byVariant = $variants[$pcId] ?? null;
+    if ($byName && $byVariant && $byName !== $byVariant) return null;
+    return $metadata[$byVariant ?? $byName] ?? null;
+}
+
+function aion_profile_class(string $name, int $pcId = 0): string
+{
+    $key = aion_fold($name);
     foreach (all_options()['classe'] as $option) {
-        if (aion_fold($option['value']) === aion_fold($class)) {
+        if (aion_fold($option['value']) === $key) {
             return $option['value'];
         }
     }
+    $entry = aion_class_lookup($name, $pcId);
+    if ($entry) {
+        foreach (all_options()['classe'] as $option) {
+            if ((int) $option['id'] === $entry['local']) return $option['value'];
+        }
+    }
+    return $name;
+}
+
+function aion_insert_class(string $class): int
+{
     q(
         "INSERT OR IGNORE INTO options(list,value,position,updated_at)
          SELECT 'classe', ?, COALESCE(MAX(position), -1) + 1, ? FROM options WHERE list = 'classe'",
         [$class, time()]
     );
-    all_options(true);
+    $id = q("SELECT id FROM options WHERE list='classe' AND value=?", [$class])->fetchColumn();
+    if (!$id) throw new AionError('Impossible de référencer la classe AION 2.');
+    return (int) $id;
+}
+
+function aion_remember_class(string $class): string
+{
+    $class = aion_profile_class($class);
+    if (!opt_row('classe', $class)) {
+        aion_insert_class($class);
+        all_options(true);
+    }
     return $class;
 }
 

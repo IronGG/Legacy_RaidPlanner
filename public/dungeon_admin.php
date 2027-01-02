@@ -1,7 +1,7 @@
 <?php
 require __DIR__.'/../src/bootstrap.php';
 require __DIR__.'/../src/activity_image_library.php';
-$me=require_officer();
+$me=require_site_permission('manage_dungeon_admin');
 if(is_post()) {
  $id=(int)($_POST['dungeon_id']??0);
  if (($_POST['dungeon_action']??'') === 'delete') {

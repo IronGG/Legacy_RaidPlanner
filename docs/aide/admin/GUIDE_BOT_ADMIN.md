@@ -23,7 +23,7 @@ Le bouton Gérer la salle permet aux responsables autorisés d’accéder à la 
 
 ## Annonces du portail
 
-Dans **Configurer le site → Bot Discord**, ouvre **Actualités**, puis **Actualités AION 2** ou **Annonces de la légion**, sélectionne le salon textuel du module, puis enregistre. **Tester le salon Discord** envoie un vrai message de test sans mention. Chaque module a son propre interrupteur et son propre salon.
+Dans **Configurer le site → Bot Discord**, ouvre **Publications**, puis **Actualités AION 2** ou **Annonces de la légion**, sélectionne le salon textuel du module, puis enregistre. **Tester le salon Discord** envoie un vrai message de test sans mention. Chaque module a son propre interrupteur et son propre salon.
 
 - **Actualités AION 2** relaie les nouveautés des flux officiels activés pour le portail. La première collecte prend les articles déjà présents comme référence.
 - **Annonces de la légion** relaie les nouvelles annonces publiées dans **Activités → Annonces de la légion**. Tu peux choisir **Aucune**, **@everyone**, **@here** ou **Rôle personnalisé**. La mention s’applique uniquement à la première publication. Les corrections actualisent le même message et les retraits le suppriment.
@@ -67,7 +67,7 @@ Un délai de quinze secondes par compte s’applique aux deux commandes. Chaque 
 
 ## Équipement Daeva
 
-Dans **Bot Discord → Membres → Équipement Daeva**, choisis les salons autorisés et le rang Legacy requis. Pour limiter l’accès à certains rôles Discord, active le filtre et sélectionne un ou plusieurs rôles. Le membre doit en posséder au moins un. Quand le filtre est désactivé, Discord gère l’accès aux salons autorisés et les rôles sélectionnés restent enregistrés. Un compte Discord associé à un compte Legacy actif reste obligatoire. La réponse est éphémère par défaut et le délai entre deux commandes du même compte est de 5 secondes.
+Dans **Bot Discord → Communauté → Équipement Daeva**, choisis les salons autorisés et le rang Legacy requis. Pour limiter l’accès à certains rôles Discord, active le filtre et sélectionne un ou plusieurs rôles. Le membre doit en posséder au moins un. Quand le filtre est désactivé, Discord gère l’accès aux salons autorisés et les rôles sélectionnés restent enregistrés. Un compte Discord associé à un compte Legacy actif reste obligatoire. La réponse est éphémère par défaut et le délai entre deux commandes du même compte est de 5 secondes.
 
 1. Dans **Bot Discord → Configuration**, ouvre **Serveur Discord** et clique sur **Charger les salons et les rôles**. Tu peux aussi saisir leurs identifiants dans l’onglet **Équipement Daeva**.
 2. Active le module, sélectionne au moins un salon, puis enregistre.
@@ -84,7 +84,23 @@ Pour installer le bot, consulter la documentation technique, catégorie Bot Disc
 
 ## Liaison personnelle et diagnostic
 
-Dans Configuration, activer la liaison Discord OAuth2 après avoir configuré l’URL de redirection et le Client Secret selon le guide technique d’installation. Tous les grades peuvent alors associer leur compte depuis leur profil. Désactiver les nouvelles associations ne supprime pas les liaisons existantes. Dans Convocations des rosters, utiliser le message privé de test avec son propre compte lié, indépendamment du CRON. Garder les convocations automatiques désactivées pendant la validation. La liaison et le MP de test ont été validés sous Docker.
+Dans Configuration, activer la liaison Discord OAuth2 après avoir configuré l’URL de redirection et le Client Secret selon le guide technique d’installation. Tous les grades peuvent alors associer leur compte depuis leur profil. Désactiver les nouvelles associations ne supprime pas les liaisons existantes. Dans **Messages privés → Convocations des rosters**, utiliser le message privé de test avec son propre compte lié, indépendamment du CRON. Garder les convocations automatiques désactivées pendant la validation. La liaison et le MP de test ont été validés sous Docker.
+
+## Notifications privées des invitations individuelles
+
+Dans **Bot Discord → Activités → Messages privés**, active les notifications par MP et choisis les types de salle concernés. Les MP sont facultatifs. Legacy enregistre immédiatement chaque invitation sur le site, même sans bot ni liaison Discord. Les réservations, invitations et réponses sur le site sont indépendantes de ces interrupteurs.
+
+Le destinataire lié peut répondre depuis le MP si le bot et les notifications de cette activité sont actifs. La première réponse enregistrée sur Legacy ou sur Discord fait foi. Les réponses et annulations du site invalident immédiatement le lien avec la place. L’actualisation visuelle du MP dépend de la disponibilité de Discord. Le rappel à 24 h suit le réglage des convocations.
+
+En cas d’échec de livraison, le responsable voit l’état sur la place et dans le journal. Préviens le membre de consulter **Salles** sur Legacy. Annule l’invitation uniquement si tu souhaites libérer la place.
+
+## Notifications de changement de statut
+
+Dans **Administration → Bot Discord → Activités → Messages privés**, active les MP de changement de statut, coche les activités voulues et enregistre le délai en heures (entier de 1 à 8 760). Au premier démarrage, le module est arrêté, les raids sont cochés, les donjons et les Abysses décochés, avec un délai de 24 h. Ces paramètres sont indépendants des invitations et des convocations.
+
+Le changement doit être enregistré pendant la période choisie, borne de début incluse, strictement avant le départ d’une salle active et datée. Les inscriptions initiales, les départs et les échanges entre deux titulaires sont silencieux. Le réglage s’applique aux nouvelles transitions. Une désactivation annule les envois en attente pour les activités concernées.
+
+Le planificateur Discord existant traite les MP. Pour les salles proches du départ, choisis une fréquence courte compatible avec ton hébergement. Si la salle est déjà commencée au prochain passage, Legacy écarte le message. Consulte le journal du bot et le diagnostic de la file en cas d’erreur. Une réponse réseau ambiguë après création du MP nécessite une vérification avant toute relance.
 
 ## Convocations automatiques
 
@@ -92,9 +108,15 @@ Activer le module uniquement après le MP de test. Les membres concernés et li�
 
 ## Navigation et réglages
 
-![Navigation du Bot Discord avec la rubrique Activités et ses quatre modules.](assets/docs/bot-navigation.png)
+Dans **Administration → Espace admin → Bot Discord**, la direction peut ouvrir chaque module depuis sa carte ou ses onglets.
 
-La navigation regroupe Wars, Raids, Donjons et Convocations des rosters dans **Activités** ; Équipement Daeva et Intégration dans **Membres** ; les deux canaux d’annonces dans **Actualités** ; le journal et le diagnostic dans **Suivi**. **Commandes Discord** et **Configuration** restent accessibles directement. Le badge **Automatisation active** ou **Automatisation inactive** indique si les conditions d’activation du module sont réunies. Pour vérifier l’accès à Discord, utilise le test de connexion dans **Configuration**.
+- **Vue d’ensemble** affiche les états enregistrés. Pour tester la connexion, ouvre **Système → Configuration**.
+- **Communauté** réunit l’intégration des membres, les comptes Legacy et l’équipement Daeva.
+- **Activités** regroupe Wars, Raids, Donjons et Messages privés. Les convocations, invitations et changements de statut gardent leurs propres interrupteurs.
+- **Publications** sépare les actualités AION 2 et les annonces de la légion.
+- **Système** regroupe configuration, commandes Discord, diagnostic et journal d’activité.
+
+Dans les grands formulaires, les raccourcis ouvrent la section choisie. Enregistre chaque réglage dans son formulaire avant de tester ou publier.
 
 ![Exemple réel d’interrupteur désactivé dans Legacy, utilisé comme référence graphique](assets/docs/interrupteur-legacy.png)
 
@@ -110,19 +132,50 @@ Le bouton peut envoyer des messages réels (cinq traitements maximum). Le désac
 
 ## Intégration des membres
 
-Dans **Configurer le site → Fonctionnalités**, active le Journal du Daeva. Ouvre ensuite **Bot Discord → Membres → Intégration des membres**. Le module démarre désactivé ; les réglages enregistrés restent en vigueur après les mises à jour.
+Dans **Configurer le site → Fonctionnalités**, active le Journal du Daeva. Ouvre ensuite **Bot Discord → Communauté → Intégration des membres**. Le module démarre désactivé ; les réglages enregistrés restent en vigueur après les mises à jour.
 
-1. Sélectionne le salon d’accueil, personnalise le titre et le message, choisis les boutons et enregistre.
-2. Consulte l’aperçu. En mode local les liens vers Legacy sont désactivés ; en production, configure l’adresse HTTPS du site.
-3. Envoie un message de test après confirmation, puis active et publie le message permanent. Une nouvelle publication actualise le même message. Pour changer de salon, retire d’abord l’ancien message permanent.
-4. Si tu souhaites proposer /integration, active-la dans **Commandes Discord**, enregistre puis synchronise. Fais de même après désactivation.
-5. Le bouton Consulter mon intégration et /integration affichent la progression personnelle dans le salon d’accueil, en réponse privée.
+### Bienvenue en message privé
 
-![Configuration de l’intégration Discord, choix du salon, aperçu et actions de publication.](assets/docs/bot-integration.png)
+1. En production, renseigne l’adresse HTTPS publique. Configure l’application, son jeton et le serveur dans **Configuration**. Charge les salons et les rôles. Dans le [portail Discord](https://discord.com/developers/applications), sélectionne l’application de Bunny puis **Bot → Privileged Gateway Intents → Server Members Intent**. Active cette option et enregistre. La liste paginée des membres demande cet accès privilégié. Un bot vérifié peut devoir obtenir une autorisation supplémentaire.
+2. Choisis un rôle dédié, par exemple Membre, attribué aux personnes qui ont accepté de recevoir cet accueil en MP. L’accord doit être explicite. L’activation de l’automatisation est facultative et initialement désactivée.
+3. Enregistre le titre et le texte, vérifie l’aperçu puis utilise **Tester en MP** avec ton compte Discord associé. Le module, le Journal et le bot doivent être actifs. Les MP contiennent la bannière, le titre cliquable vers le Journal, les trois liens d’aide et le bouton de progression privée.
+4. Le premier relevé complet du CRON sert de référence. Attends que l’état indique la surveillance active avant d’attribuer le rôle à un volontaire. Un retrait suivi d’une réattribution ne produit pas de deuxième accueil. Un changement de rôle déclencheur ou une réactivation relance le relevé de référence.
+5. Pour répondre à un membre qui le demande, sélectionne son compte lié ou colle son identifiant Discord. Vérifie le destinataire avant l’envoi. En cas de tentative antérieure, vérifie le journal puis autorise explicitement le renvoi. Un test personnel ne valide aucune attribution.
 
-Les missions et vidéos se configurent dans Configurer les activités → Journal du Daeva. Le message d’accueil est permanent et fonctionne avec l’architecture HTTP actuelle ; l’envoi individuel à l’arrivée sur Discord nécessiterait de pouvoir recevoir les événements Gateway. Il n’est pas activé par ce module.
+![Accueil privé, rôle, aperçu, envoi manuel et publication facultative](assets/docs/bot-integration.png)
+
+**Diagnostic.** En cas de refus 403 pendant le relevé, vérifie le serveur, la présence de Bunny et [l’accès à la liste des membres](https://docs.discord.com/developers/resources/guild#list-guild-members). Un refus en MP avec le code 50007 indique que Discord ne permet pas la livraison au destinataire. Vérifie le journal avant tout renvoi.
+
+**Suivi.** Le planificateur existant interroge le serveur par pages de 1 000 membres et traite au plus cinq accueils par passage. Le délai dépend de sa fréquence et du nombre de pages. Un changement entièrement compris entre deux relevés peut échapper au suivi. La file et l’historique sont locaux. Les bots et les adhésions en attente sont exclus. Un refus de MP reste privé. Une limite HTTP 429 reporte le traitement, une livraison incertaine exige une vérification avant toute nouvelle tentative. Consulte **Système → Journal d’activité → Intégration des membres** et le diagnostic du CRON.
+
+**Progression privée.** Le bouton de progression et `/integration` appliquent les droits du Journal au compte lié. Avant vérification, Bunny affiche les missions accessibles, les validations acquises et la prochaine étape. Les missions verrouillées ne livrent aucun détail privé. Sans liaison identifiable, Bunny propose l’inscription, l’aide Discord et les tutoriels. Une fois la vérification accordée, la prochaine consultation reprend la progression existante.
+
+**Salon facultatif.** Choisis un salon uniquement pour le message permanent et la commande /integration. Les cases de sélection des boutons filtrent la publication en salon. Confirme le test dans le salon, puis publie ou actualise le message sur place. Vérifie ensuite le contenu sur Discord. Si tu changes de salon, retire d’abord l’ancien message. Pour activer /integration, enregistre la commande puis synchronise-la dans **Commandes Discord**. La progression y est privée.
+
+Une ancienne publication peut contenir un texte antérieur à la mise à jour. Un rappel apparaît si la migration a corrigé le message enregistré et qu’une référence existe. Après avoir vérifié le lien et le texte, choisis **Actualiser le message permanent**. Les messages privés déjà reçus restent dans l’historique du destinataire.
+
+[Liste des membres Discord](https://docs.discord.com/developers/resources/guild#list-guild-members) · [Règles Discord sur les messages privés](https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy)
 
 En cas d’envoi incertain, vérifie le salon avant de rattacher le message retrouvé ou de libérer la réservation. Les actions manuelles apparaissent dans le journal d’activité, et les interactions dans le diagnostic.
+
+## Comptes Legacy
+
+Dans **Bot Discord → Communauté → Comptes Legacy**, la direction peut activer les alertes pour les officiers. Les deux alertes sont indépendantes et désactivées par défaut. Elles fonctionnent indépendamment du Journal du Daeva, des MP d’accueil et de la liaison Discord du nouvel inscrit.
+
+1. Active Bunny. En production, renseigne l’adresse HTTPS publique pour le bouton de vérification. En mode local, les tests et les alertes restent possibles avec les liens vers Legacy désactivés. Enregistre puis charge les salons et les rôles depuis **Configuration**.
+2. Sur Discord, réserve le salon aux officiers. Refuse **Voir le salon** à `@everyone` et contrôle les accès hérités, les droits administrateur et les [dérogations Discord](https://docs.discord.com/developers/topics/permissions#permission-overwrites) par rôle et par membre. Bunny doit pouvoir voir le salon, envoyer des messages et intégrer des liens.
+3. Sélectionne le salon et, si nécessaire, un rôle que Bunny peut mentionner. Confirme les accès, active les notifications et enregistre. Bunny contrôle le serveur et le refus explicite à `@everyone` à l’enregistrement actif et avant chaque envoi.
+4. Vérifie l’aperçu puis confirme **Envoyer un test**. Le test utilise le salon enregistré et un exemple fictif sans mention. Attends 30 secondes entre deux tests.
+
+**Suppressions.** Coche « Notifier les suppressions de comptes » pour utiliser le même salon sans mention de rôle. Après une suppression confirmée sur le site, Bunny indique les pseudos du compte et de l’auteur connecté ainsi que la date et l’heure. L’envoi se fait une fois après validation en base. Une erreur laisse le compte supprimé et une trace dans le journal. Vérifie le salon avant toute intervention. L’aperçu de suppression utilise des pseudos fictifs.
+
+**Inscriptions.** Seules les nouvelles inscriptions réussies via le formulaire du site entrent dans la file. Le planificateur traite jusqu’à cinq alertes par passage. Le message indique le pseudo, la date et l’heure de création, le personnage principal si disponible, la liaison Discord et la vérification au moment de l’envoi. **Comptes à vérifier** ouvre la page réservée aux officiers après connexion.
+
+Consulte **Système → Journal d’activité → Comptes Legacy** en cas d’échec. En cas de 403, vérifie les droits de Bunny sur le salon et sur le rôle mentionné. Pour les inscriptions, Bunny reporte les limitations Discord et évite de renvoyer automatiquement un message quand sa réception est incertaine. Vérifie alors le salon avant toute intervention. Désactiver les inscriptions ou changer de destination annule les alertes en attente.
+
+**Suivi des inscriptions.** Une création réussie ajoute une entrée `signup_queued` au journal de Bunny. La carte des comptes indique le nombre d’alertes en attente ou en cours. Un test manuel envoie uniquement un exemple fictif. Il laisse les inscriptions en file.
+
+Sous Docker Compose, le service `roster-cron` exécute aussi `php bin/discord.php registrations-cron` à chaque cycle, avec une pause de 60 secondes entre les cycles. Lors d’une mise à jour, la nouvelle commande nécessite la recréation de ce service. Vérifie la file avant de le relancer, car les alertes déjà en attente seront envoyées. Sur hébergement mutualisé, le planificateur général existant inclut déjà cette tâche. Les deux chemins partagent la réservation des travaux SQLite. Dans le journal, `signup_sent` confirme l’envoi et `signup_error` signale un incident.
 
 ## Journal d’activité
 

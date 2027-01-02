@@ -40,6 +40,20 @@ Si la salle affiche un **CP minimum**, le personnage choisi doit atteindre ce se
 
 Si tu es en réserve, ton inscription y reste jusqu’à ce qu’un responsable te fasse passer dans le groupe. Une place qui se libère ne déclenche pas ce déplacement.
 
+## Passage titulaire ou réserviste
+
+Si ton compte Discord est lié et que la légion a activé cette alerte, un MP t’indique quand ton personnage passe titulaire ou réserviste à l’approche du départ. Le message précise l’activité, l’horaire, le personnage, les deux statuts et le lien vers la salle. Tu n’as rien à confirmer. Si la composition change plusieurs fois, consulte la salle pour vérifier ta place actuelle.
+
+## Réserver une place et inviter un personnage
+
+Sur une place libre, le cadenas ouvert en haut à gauche réserve la place. **Libérer la place** la rend à nouveau disponible. Utilise **Gérer la place** pour choisir le rôle avant la réservation. **Choisir un personnage** sert à t’inscrire toi-même.
+
+Sur une place libre ou réservée, clique sur **+ Ajouter**. Recherche le nom du personnage et sélectionne sa carte. Legacy propose les principaux et secondaires compatibles, et retrouve automatiquement le compte qui recevra l’invitation. Une place bloquée reste exclue des inscriptions et des montées de réserve.
+
+Retrouve tes invitations en haut de **Salles** ou dans la salle concernée. **Accepter** inscrit le personnage indiqué après vérification des conditions. **Refuser** libère la place. Si tu reçois aussi un MP Discord, tu peux utiliser ses boutons. Seule la première réponse compte.
+
+Un MP impossible ou un bot désactivé laisse l’invitation en attente sur le site. Le responsable peut l’annuler depuis la place. Modifier les paramètres ou fermer la salle invalide les invitations. Les convocations de roster privé conservent leur fonctionnement.
+
 ## Consulter les archives
 
 Dans **Salles**, clique sur **Historique complet** sous les salles récentes. Les cartes illustrées sont regroupées par jour et indiquent l’effectif et le résultat. Tu peux filtrer par type et ouvrir une carte pour consulter le détail de la salle.

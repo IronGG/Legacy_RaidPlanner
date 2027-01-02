@@ -6,7 +6,7 @@ require __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../src/portal_visibility.php';
 
 $member = current_member();
-$preview = isset($_GET['preview']) && $member && is_officer($member);
+$preview = isset($_GET['preview']) && $member && site_has_permission($member, 'manage_legion_content');
 $rules = ($preview || portal_can_view('reglement', $member)) ? (portal_blocks($preview)['reglement'] ?? null) : null;
 header('Cache-Control: private, no-store');
 if (!$rules || $rules['title'] === '' || $rules['body'] === '') {

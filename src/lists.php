@@ -17,13 +17,24 @@ const OPTION_LISTS = [
     'connaissance' => ['label' => 'Connaissance du raid', 'columns' => [['members', 'connaissance']]],
 ];
 
-const DEFAULT_OPTIONS = [
-    'classe'       => ['Gladiateur', 'Templier', 'Assassin', 'Rôdeur', 'Sorcier', 'Spiritualiste', 'Clerc', 'Aède', 'Autre'],
+const AION_INITIAL_CLASSES = [
+    'Gladiateur' => 'gladiator',
+    'Templier' => 'templar',
+    'Assassin' => 'assassin',
+    'Rôdeur' => 'ranger',
+    'Sorcier' => 'sorcerer',
+    'Spiritualiste' => 'elementalist',
+    'Clerc' => 'cleric',
+    'Aède' => 'chanter',
+];
+
+define('DEFAULT_OPTIONS', [
+    'classe'       => [...array_keys(AION_INITIAL_CLASSES), 'Autre'],
     'role'         => ['Tank', 'Soin', 'Support', 'DPS', 'Polyvalent'],
     'etape'        => ['Découverte', 'Rahu', 'Ketu', 'Ludra - try', 'Ludra - proche', 'Ludra - clear'],
     'objectif'     => ['Clear', 'Progression', 'Apprentissage', 'Flexible'],
     'connaissance' => ['Débutant', 'Intermédiaire', 'Confirmé', 'Référent'],
-];
+]);
 const DEFAULT_ROLE_COLORS = ['Tank' => '#72a3e8', 'Soin' => '#84d3a3', 'Support' => '#c49ce8', 'DPS' => '#ee8f6d', 'Polyvalent' => '#d2c68b'];
 const DEFAULT_REQUIRED_ROLES = ['Tank', 'Soin'];
 

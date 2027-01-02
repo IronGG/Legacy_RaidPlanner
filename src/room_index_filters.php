@@ -49,7 +49,7 @@ function room_index_filter_active(array $rooms, array $filters): array
             return false;
         }
         if (isset($filters['availability'])) {
-            $full = slot_counts($room['members'])['main'] >= (int) $room['capacity'];
+            $full = slot_counts($room['members'])['main'] + count($room['holds'] ?? []) >= (int) $room['capacity'];
             if ($full !== ($filters['availability'] === 'full')) return false;
         }
         return true;

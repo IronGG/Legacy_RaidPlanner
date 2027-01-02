@@ -17,11 +17,13 @@ $sections = array_filter([
 $snapshot = array_intersect_key($equipment, array_flip(['equipment', 'details', 'companions', 'boards', 'skills', 'appearances']));
 $snapshot['info'] = ['profile' => $characterProfile, 'stat' => ['statList' => $stats],
     'title' => $titles, 'daevanion' => $info['daevanion'] ?? []];
+require_once __DIR__ . '/daeva_media.php';
+$boardStart = daeva_node_icon(['type' => 'Start'], (string) ($characterProfile['className'] ?? $character['classe'] ?? ''));
 ?>
 <?php if (!$sections): ?>
     <p>Aucune donnée d’équipement publiée pour ce personnage.</p>
 <?php else: ?>
-    <section class="stuff-content" data-character-class="<?= e($character['classe'] ?? '') ?>" data-character-level="<?= (int) ($character['aion_level'] ?? 0) ?>">
+    <section class="stuff-content" data-board-start="<?= e($boardStart) ?>" data-character-level="<?= (int) ($character['aion_level'] ?? 0) ?>">
       <template id="stuff-data"><?= e(json_encode($snapshot, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)) ?></template>
       <div class="stuff-tabs" role="tablist" aria-label="Détails du personnage" hidden>
         <?php foreach ($sections as $id => $label): ?>

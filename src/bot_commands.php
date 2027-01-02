@@ -87,7 +87,7 @@ function bot_commands_help(array $in): array
                 $lines[] = '**/' . $name . '** · ' . $catalog[$name]['description'];
             }
             $lines[] = 'Utilise l’option **personnage** pour choisir un alt.';
-            if (can_lead($member)) $lines[] = 'Utilise **membre** pour choisir un autre joueur lié.';
+            if (site_has_permission($member, 'bot_view_other_daevas')) $lines[] = 'Utilise **membre** pour choisir un autre joueur lié.';
         } catch (BotInteractionRefusal) {
             // Les commandes Daeva restent filtrées selon les accès du salon et du membre.
         }

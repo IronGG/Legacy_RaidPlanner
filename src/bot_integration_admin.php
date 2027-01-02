@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/bot_integration_dm.php';
+require_once __DIR__ . '/bot_admin_directory.php';
 
 function bot_integration_reference(): array
 {
@@ -14,29 +16,41 @@ function bot_integration_save(array $input): string
     $message = is_string($input['message'] ?? null) ? trim($input['message']) : '';
     $buttons = array_values(array_intersect(array_keys(bot_integration_buttons()), array_filter((array) ($input['buttons'] ?? []), 'is_string')));
     $enabled = isset($input['enabled']);
-    if (($channel !== '' && !bot_daeva_id($channel)) || ($enabled && ($channel === '' || !$buttons))
-        || $title === '' || mb_strlen($title) > 160 || $message === '' || mb_strlen($message) > 1800) {
-        throw new UserError('Renseigne un titre, un message et, pour activer le module, un salon et au moins un bouton.');
+    $auto = isset($input['auto_dm']);
+    $role = is_string($input['role'] ?? null) ? trim($input['role']) : '';
+    $roles = bot_admin_discord_directory()['roles'] ?? [];
+    if (($role !== '' && (!bot_daeva_id($role) || $role === (string) dcfg('guild_id')))
+        || ($auto && ($role === '' || !isset($roles[$role]) || empty($input['consent'])))) {
+        throw new UserError('Charge les rôles dans Configuration, choisis un rôle dédié et confirme l’accord des membres.');
     }
-    tx(function () use ($enabled, $channel, $title, $message, $buttons): void {
+    if (($channel !== '' && !bot_daeva_id($channel)) || ($enabled && $channel !== '' && !$buttons)
+        || $title === '' || mb_strlen($title) > 160 || $message === '' || mb_strlen($message) > 1800) {
+        throw new UserError('Vérifie le titre, le message et les boutons du salon facultatif.');
+    }
+    tx(function () use ($enabled, $channel, $title, $message, $buttons, $auto, $role): void {
+        $old = bot_integration_settings();
+        if ($old['enabled'] !== $enabled || $old['auto_dm'] !== $auto || $old['role'] !== $role) integration_reset_watch();
+        if ($old['title'] !== $title || $old['message'] !== $message || $old['buttons'] !== $buttons) {
+            if (bot_integration_reference()) kv_set('bot_integration_refresh', '1');
+        }
         kv_set('bot_integration_settings', json_encode([
-            'enabled' => $enabled, 'command' => bot_integration_settings()['command'], 'channel' => $channel,
+            'enabled' => $enabled, 'command' => $old['command'], 'auto_dm' => $auto, 'role' => $role, 'channel' => $channel,
             'title' => $title, 'message' => $message, 'buttons' => $buttons,
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     });
     return 'Configuration de l’intégration enregistrée.';
 }
 
-function bot_integration_admin_action(string $action, array $input): string
+function bot_integration_admin_action(string $action, array $input, array $actor = []): string
 {
-    if ($action === 'save_integration') return bot_integration_save($input);
-    if (!in_array($action, ['test_integration', 'publish_integration', 'remove_integration', 'resolve_integration'], true)) {
+    $save = $action === 'save_integration';
+    if (!$save && !in_array($action, ['test_integration', 'test_dm', 'send_dm', 'publish_integration', 'remove_integration', 'resolve_integration'], true)) {
         throw new UserError('Action d’intégration inconnue.');
     }
-    if (!isset($input['confirm'])) throw new UserError('Confirme cette action Discord.');
+    if (!$save && !isset($input['confirm'])) throw new UserError('Confirme cette action Discord.');
     $guild = (string) dcfg('guild_id');
     $app = (string) dcfg('application_id');
-    if (!bot_daeva_id($guild) || !bot_daeva_id($app) || empty(discord_secrets()['bot_token'])) {
+    if (!$save && (!bot_daeva_id($guild) || !bot_daeva_id($app) || empty(discord_secrets()['bot_token']))) {
         throw new UserError('Renseigne les identifiants généraux du bot et le serveur Discord.');
     }
     $lock = fopen(dirname(cfg('db_path')) . '/bot-integration.lock', 'c');
@@ -45,10 +59,34 @@ function bot_integration_admin_action(string $action, array $input): string
         throw new UserError('Une action d’intégration est déjà en cours.');
     }
     try {
+        if ($save) return bot_integration_save($input);
         $retryKey = 'bot_integration_retry_' . $action;
         if ((int) kv_get($retryKey) > time()) throw new UserError('Attends 30 secondes entre deux demandes.');
         kv_set($retryKey, (string) (time() + 30));
         $settings = bot_integration_settings();
+        if (in_array($action, ['test_dm','send_dm'], true)) {
+            $test = $action === 'test_dm';
+            if (!bot_integration_enabled()) throw new UserError('Active le bot, le journal et l’intégration avant cet envoi.');
+            if (!$test && !isset($input['consent'])) throw new UserError('Le membre doit avoir demandé cet accueil privé.');
+            $id = $test ? ($actor['discord_id'] ?? '') : in_str('recipient', 20, $input);
+            if (!bot_daeva_id($id)) throw new UserError($test ? 'Associe ton compte Discord pour recevoir le test.' : 'Identifiant Discord invalide.');
+            $key = integration_welcome_key($id);
+            if (!$test) {
+                $state = q('SELECT state FROM discord_jobs WHERE job_key=?', [$key])->fetchColumn();
+                if (in_array($state, ['pending', 'running'], true)) throw new UserError('Accueil déjà en attente.');
+                if ($state && !isset($input['resend'])) throw new UserError('Une tentative existe. Vérifie le journal puis confirme le renvoi.');
+            }
+            try {
+                integration_send_dm($id, $settings, $key . ':' . $action . ':' . time(), $test);
+            } catch (Throwable $e) {
+                throw new UserError('MP · …' . substr($id, -5) . ' · ' . integration_dm_error($e));
+            }
+            if (!$test) {
+                discord_queue_enqueue($key, INTEGRATION_DM, 'welcome', $id);
+                q("UPDATE discord_jobs SET state='done',updated_at=?,last_result='Envoi manuel' WHERE job_key=?", [time(), $key]);
+            }
+            return $test ? 'Test envoyé dans tes MP.' : 'Message privé envoyé au membre.';
+        }
         $reference = bot_integration_reference();
         if ($reference && (($reference['guild'] ?? '') !== $guild || ($reference['app'] ?? '') !== $app)) {
             throw new UserError('Le message enregistré appartient à une autre configuration Discord.');
@@ -82,6 +120,7 @@ function bot_integration_admin_action(string $action, array $input): string
         }
         if (!bot_bot_enabled() || !site_feature_enabled('journal')) throw new UserError('Active le bot Discord et le Journal du Daeva.');
         if ($action === 'publish_integration' && !$settings['enabled']) throw new UserError('Active d’abord le module d’intégration.');
+        if (empty($settings['buttons'])) throw new UserError('Sélectionne au moins un bouton pour le salon.');
         $channel = $settings['channel'];
         if (!bot_daeva_id($channel)) throw new UserError('Enregistre un salon d’accueil.');
         $discordChannel = discord_api('GET', '/channels/' . $channel);
@@ -96,6 +135,7 @@ function bot_integration_admin_action(string $action, array $input): string
         if (!empty($reference['id'])) {
             if ($reference['channel'] !== $channel) throw new UserError('Retire d’abord le message permanent de l’ancien salon.');
             discord_api('PATCH', '/channels/' . $channel . '/messages/' . $reference['id'], bot_integration_payload($settings));
+            kv_set('bot_integration_refresh', '0');
             return 'Message permanent actualisé.';
         }
         $reference = ['guild' => $guild, 'app' => $app, 'channel' => $channel, 'pending' => true];
@@ -113,6 +153,7 @@ function bot_integration_admin_action(string $action, array $input): string
         unset($reference['pending']);
         $reference['id'] = $message['id'];
         kv_set('bot_integration_message', json_encode($reference, JSON_THROW_ON_ERROR));
+        kv_set('bot_integration_refresh', '0');
         return 'Message permanent publié.';
     } finally {
         flock($lock, LOCK_UN);

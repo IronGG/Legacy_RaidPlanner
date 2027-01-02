@@ -1,7 +1,6 @@
 <?php
 require __DIR__ . '/../src/bootstrap.php';
 $me = require_login();
-$canView = can_lead($me); // officiers et raid leads : accès aux profils et aux signalements
 
 $f = [
     'classe'      => in_choice('classe', opts('classe', null, true), null, $_GET),
@@ -128,10 +127,10 @@ page_header('Membres', 'members', true);
       </div>
       <?php endforeach; ?>
       <?php if ($m['notes']): ?><p class="muted small"><?= e($m['notes']) ?></p><?php endif; ?>
-      <?php if ($canView || (int)$me['id']===(int)$m['id']): ?><a href="profile.php?id=<?= (int)$m['id'] ?>">Voir le profil ↗</a><?php endif; ?>
+      <?php if (can_open_profile($me, $m)): ?><a href="profile.php?id=<?= (int)$m['id'] ?>">Voir le profil ↗</a><?php endif; ?>
     </div>
   </details>
-  <?php if (is_leader($me) && can_act_on($me,$m)): ?><a class="member-delete" href="profile.php?id=<?= (int)$m['id'] ?>#account-delete" title="Supprimer le compte" aria-label="Supprimer le compte"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></a><?php endif; ?>
+  <?php if (can_delete_other_account($me,$m)): ?><a class="member-delete" href="profile.php?id=<?= (int)$m['id'] ?>#account-delete" title="Supprimer le compte" aria-label="Supprimer le compte"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></a><?php endif; ?>
 </article>
 <?php endforeach; ?>
 </div>

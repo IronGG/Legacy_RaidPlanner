@@ -126,6 +126,8 @@ function render_room_card(array $room, array $me): void
 {
     $phase = room_phase($room);
     $members = $room['members'];
+    $room['holds'] ??= $room['status'] === 'active' ? room_holds((int)$room['id']) : [];
+    $holds = $room['holds'];
     $counts = slot_counts($members);
     $slotRoles = $room['slot_roles'] ?? room_slot_roles($room);
     $occupied = occupied_positions($members);
@@ -150,6 +152,8 @@ function render_room_card(array $room, array $me): void
       <?php for ($i = 0; $i < (int) $room['capacity']; $i++): $m = $occupied[$i] ?? null; $want = $slotRoles[$i] ?? null; ?>
         <?php if ($m): ?>
           <li class="pip filled"><?= character_avatar($m,36) ?><span class="sr"><?= e($m['character_name']??$m['pseudo']) ?></span></li>
+        <?php elseif (isset($holds[$i])): ?>
+          <li class="pip pip-held" title="<?= isset($holds[$i]['member'])?'Invitation en attente':'Place réservée' ?>"><span aria-hidden="true"><?= isset($holds[$i]['member'])?'…':'🔒' ?></span></li>
         <?php else: ?>
           <li class="pip<?= $want ? ' pip-role ' . e(role_class($want)) : '' ?>" title="<?= e($want ? "Place libre : $want" : 'Place libre') ?>"><?= role_icon($want, 22) ?><span class="sr"><?= e($want ? "Place libre : $want" : 'Place libre') ?></span></li>
         <?php endif; ?>
@@ -157,7 +161,7 @@ function render_room_card(array $room, array $me): void
     </ol>
     <div class="rc-side">
       <div class="rc-stat">
-        <p class="rc-count"><strong><?= $counts['main'] ?></strong>/<?= (int) $room['capacity'] ?>
+        <p class="rc-count"><?php if ($holds): ?><span class="hold-count"><?= count($holds) ?> <?= count($holds)===1?'bloquée':'bloquées' ?> · </span><?php endif; ?><strong><?= $counts['main'] ?></strong>/<?= (int) $room['capacity'] ?>
           <?php if ($counts['reserve']): ?><span class="muted">+<?= $counts['reserve'] ?> en réserve</span><?php endif; ?></p>
         <?php if (!room_is_raid($room)): ?>
           <p class="timer timer-late">Inscriptions ouvertes</p>
@@ -178,6 +182,8 @@ function render_room_live(array $room, array $me): void
 {
     $phase = room_phase($room);
     $members = room_members_of([(int) $room['id']])[(int) $room['id']];
+    $room['holds'] ??= $room['status'] === 'active' ? room_holds((int)$room['id']) : [];
+    $holds = $room['holds'];
     $counts = slot_counts($members);
     $reserve = array_values(array_filter($members, fn($m) => $m['slot'] === 'reserve'));
     $slotRoles = room_slot_roles($room);
@@ -211,14 +217,18 @@ function render_room_live(array $room, array $me): void
     $characters = character_choices($me);
     $joinable = [];
     foreach ($slotRoles as $position => $requiredRole) {
-        if (isset($occupied[$position])) continue;
+        if (isset($occupied[$position]) || isset($holds[$position])) continue;
         foreach ($choices as $id => $eligibility) {
-            if ($eligibility['slot'] === 'main' && ($requiredRole === null || $requiredRole === ($characters[$id]['role'] ?? null))) {
+            if ($eligibility['slot'] === 'main' && room_slot_priority($requiredRole, $eligibility['roles']) !== null) {
                 $joinable[$position][] = $id;
             }
         }
     }
     $manage = can_manage_room($room, $me) && $room['status'] === 'active';
+    render_room_invites($me, $room);
+    $roomJournal = room_log_entries((int)$room['id']);
+    $managePlaces = $manage && room_holds_allowed($room, $rosterLink);
+    $invite = $managePlaces && in_array($room['kind'], ['raid','donjon','abyss'], true);
     $roles = role_counts($members);
     $avg = avg_cp($members);
     $action = 'room.php?r=' . e(rawurlencode($room['slug']));
@@ -268,7 +278,7 @@ function render_room_live(array $room, array $me): void
   <?php if ($raidLayout): ?></div><?php endif; ?>
   <section class="party" aria-label="Groupe">
     <div class="party-head">
-      <h2><?= $isAbyss ? 'Troupe' : 'Groupe' ?> <span class="muted"><?= $counts['main'] ?>/<?= (int) $room['capacity'] ?></span></h2>
+      <h2><?= $isAbyss ? 'Troupe' : 'Groupe' ?> <span class="muted"><?= $counts['main'] ?>/<?= (int) $room['capacity'] ?></span><?php if ($holds): ?> <small class="hold-count"> · <?= count($holds) ?> <?= count($holds)===1?'bloquée':'bloquées' ?> · <?= (int)$room['capacity']-count($holds)-$counts['main'] ?> dispo.</small><?php endif; ?></h2>
       <ul class="comp">
         <?php foreach ($roles as $role => $n): ?>
           <?php $need = $needs[$role] ?? 0; $missing = ($need > 0 && $n < $need) || ($n === 0 && in_array($role, required_roles(), true)); ?>
@@ -288,6 +298,11 @@ function render_room_live(array $room, array $me): void
       <p class="muted small">Places libérées : <?php foreach ($releasedPresence as $released): ?><span class="roster-presence-status roster-presence-<?= e($released['status']) ?>"><?= e($released['pseudo']) ?> (<?= e($presenceLabels[$released['status']]) ?>)</span> <?php endforeach; ?></p>
     <?php endif; ?>
     <?php if ($manage): ?>
+      <?php foreach ($roomJournal as $event):
+          if ((int)$event['ts'] < time()-300) break;
+          if (!str_contains($event['message'], 'notification Discord indisponible')) continue; ?>
+          <p class="flash flash-error" role="alert"><?= e($event['message']) ?></p>
+      <?php break; endforeach; ?>
       <p class="hint manage-hint">Glisse un joueur sur une place (ou clique sur lui puis sur la place) pour le déplacer ; sur une place occupée, les deux échangent.
         Clique sur une place libre pour choisir le rôle recherché.</p>
     <?php endif; ?>
@@ -312,7 +327,13 @@ function render_room_live(array $room, array $me): void
           <?php if ($troops): $group=array_filter($occupied,fn($p)=>intdiv((int)$p['position'],5)+1===$troop); $composition=role_counts(array_values($group)); ?>
             <div class="party-head troop-head"><h3><?= $isRaid ? 'Troupe' : 'Groupe' ?> <?= $troop ?> <span class="muted"><?= count($group) ?>/<?= min(5, (int)$room['capacity'] - ($troop-1)*5) ?></span></h3>
               <?php if ($isAbyss): ?><progress class="abyss-group-progress" max="5" value="<?= count($group) ?>" aria-label="Remplissage du groupe <?= $troop ?>"></progress><?php endif; ?>
-              <span class="muted">Tank <?= $composition['Tank']??0 ?> · Soin <?= $composition['Soin']??0 ?> <?php if (!$isAbyss): ?>· Support <?= $composition['Support']??0 ?> <?php endif; ?>· DPS <?= $composition['DPS']??0 ?></span>
+              <span class="muted"><?php
+                $summary = [];
+                foreach ($composition as $role => $number) {
+                    if ($number || isset($needs[$role])) $summary[] = $role . ' ' . $number;
+                }
+                echo e(implode(' · ', $summary));
+              ?></span>
             </div>
           <?php endif; ?>
           <ol class="slots">
@@ -339,25 +360,53 @@ function render_room_live(array $room, array $me): void
             </div>
 
           </li>
+        <?php elseif (isset($holds[$i])): $hold=$holds[$i]; $pending=isset($hold['member']); ?>
+          <li class="slot slot-empty slot-held<?= $pending?' slot-pending':'' ?>">
+            <span class="slot-num"><?= $i+1 ?></span>
+            <?php if ($pending && $manage): ?><small class="invite-status"><?= e($hold['delivery'] ?? (isset($hold['message']) ? 'MP envoyé' : 'Notification en cours…')) ?></small><?php endif; ?>
+            <strong><?= $pending ? 'En attente de confirmation' : '🔒 Place réservée' ?></strong>
+            <span><?= e($want ?: 'Tous rôles') ?><?= $pending && $manage ? ' · '.e($hold['name']) : '' ?></span>
+            <?php if ($manage): ?>
+              <form method="post" action="<?= $action ?>" class="hold-actions"><?= csrf_field() ?>
+                <input type="hidden" name="position" value="<?= $i ?>">
+                <input type="hidden" name="hold" value="<?= e($hold['token']) ?>">
+                <button class="hold-link" name="action" value="<?= $pending?'cancel_invite':'release_place' ?>"><?= $pending?'Annuler l’invitation':'Libérer la place' ?></button>
+              </form>
+              <?php if (!$pending && $invite) room_invite_button($i,$want,$hold['token']); ?>
+            <?php endif; ?>
+          </li>
         <?php else: ?>
           <li class="slot slot-empty<?= $want ? ' slot-wants ' . e(role_class($want)) : '' ?>" data-pos="<?= $i ?>">
             <span class="slot-num" aria-hidden="true"><?= $i + 1 ?></span>
             <?php if ($raidLayout): $watermark = role_icon($want, 112); ?>
               <?php if ($watermark !== ''): ?><span class="raid-slot-watermark" aria-hidden="true"><?= $watermark ?></span><?php else: ?><span class="raid-slot-symbol" aria-hidden="true">+</span><?php endif; ?>
             <?php endif; ?>
+            <?php if ($managePlaces): ?>
+              <form method="post" action="<?= $action ?>" class="seat-lock"><?= csrf_field() ?>
+                <input type="hidden" name="position" value="<?= $i ?>">
+                <button name="action" value="hold_place" aria-label="Réserver la place <?= $i+1 ?>" title="Réserver la place">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                    <rect x="4" y="11" width="16" height="11" rx="3"/><path d="M8 11V7a5 5 0 0 1 10 0M12 16v2"/>
+                  </svg>
+                </button>
+              </form>
+            <?php endif; ?>
             <span class="slot-need"><?= $want ? e($want) . ' recherché' : 'Tous rôles' ?></span>
             <?php if (!empty($joinable[$i])): ?>
               <button type="button" class="room-character-open" data-character-open="<?= $i ?>" data-role-label="<?= e($want ?? 'Tous rôles') ?>" data-character-ids="<?= e(implode(',', $joinable[$i])) ?>">Choisir un personnage</button>
             <?php endif; ?>
             <?php if ($manage): ?>
+              <?php if ($invite) room_invite_button($i, $want, ''); ?>
               <details class="slot-role">
-                <summary>Changer le rôle</summary>
-                <form method="post" action="<?= $action ?>" class="slot-role-menu"><?= csrf_field() ?><input type="hidden" name="action" value="slot_role"><input type="hidden" name="position" value="<?= $i ?>">
-                  <button type="submit" name="role" value=""<?= $want === null ? ' aria-pressed="true"' : '' ?>>Tous rôles</button>
-                  <?php foreach (opts('role', $want) as $r): ?>
-                    <button type="submit" name="role" value="<?= e($r) ?>" class="<?= e(role_class($r)) ?>"<?= $want === $r ? ' aria-pressed="true"' : '' ?>><?= $raidLayout ? role_icon($r, 18) : '' ?><?= e($r) ?></button>
-                  <?php endforeach; ?>
-                </form>
+                <summary><?= $managePlaces ? 'Gérer la place' : 'Changer le rôle' ?></summary>
+                <div class="slot-role-menu">
+                  <form method="post" action="<?= $action ?>" class="slot-role-buttons"><?= csrf_field() ?><input type="hidden" name="action" value="slot_role"><input type="hidden" name="position" value="<?= $i ?>">
+                    <button type="submit" name="role" value=""<?= $want === null ? ' aria-pressed="true"' : '' ?>>Tous rôles</button>
+                    <?php foreach (opts('role', $want) as $r): ?>
+                      <button type="submit" name="role" value="<?= e($r) ?>" class="<?= e(role_class($r)) ?>"<?= $want === $r ? ' aria-pressed="true"' : '' ?>><?= $raidLayout ? role_icon($r, 18) : '' ?><?= e($r) ?></button>
+                    <?php endforeach; ?>
+                  </form>
+                </div>
               </details>
             <?php endif; ?>
           </li>
@@ -372,7 +421,7 @@ function render_room_live(array $room, array $me): void
       <div class="party-head">
         <h2>Réserve <span class="muted"><?= $counts['reserve'] ?>/<?= (int) $room['reserve_capacity'] ?></span></h2>
         <?php if ($manage && $reserve): ?>
-          <?php $canIntegrate = false; foreach ($reserve as $candidate) { if (best_free_slot($slotRoles, $occupied, $candidate['role'] ?: null) !== null) { $canIntegrate = true; break; } } ?>
+          <?php $canIntegrate = false; foreach ($reserve as $candidate) { if (best_free_slot($slotRoles, $occupied, $candidate['roles']) !== null) { $canIntegrate = true; break; } } ?>
           <form method="post" action="<?= $action ?>"><?= csrf_field() ?><button class="btn btn-gold" type="submit" name="action" value="integrate_reserves"<?= $canIntegrate ? '' : ' disabled' ?>>Intégrer les réservistes</button></form>
         <?php endif; ?>
       </div>
@@ -492,7 +541,7 @@ function render_room_live(array $room, array $me): void
         </dialog>
       <?php endif; ?>
 
-      <?php if (is_officer($me)): ?>
+      <?php if (site_has_permission($me, 'delete_rooms')): ?>
         <section class="manage">
           <h2>Administration</h2>
           <p class="muted small">La suppression efface la salle, ses inscriptions et son journal. Les clears et la progression sont conservés.</p>
@@ -509,13 +558,30 @@ function render_room_live(array $room, array $me): void
       <section class="journal">
         <h2>Journal</h2>
         <ol>
-          <?php foreach (room_log_entries((int) $room['id']) as $l): ?>
+          <?php foreach ($roomJournal as $l): ?>
             <li><time><?= e(fmt_when($l['ts'], true)) ?></time> <?= e($l['message']) ?></li>
           <?php endforeach; ?>
         </ol>
       </section>
     </aside>
   </div>
+  <?php if ($invite): ?>
+    <dialog class="raid-finish-dialog room-invite-dialog" aria-labelledby="room-invite-title">
+      <div class="raid-dialog-head"><h2 id="room-invite-title">Inviter un personnage</h2><button type="button" class="btn btn-ghost" data-invite-close aria-label="Fermer">×</button></div>
+      <form method="post" action="<?= $action ?>"><?= csrf_field() ?>
+        <input type="hidden" name="action" value="invite_member"><input type="hidden" name="position"><input type="hidden" name="hold">
+        <p class="hold-count" data-seat-description></p>
+        <small class="muted">L’invitation apparaît dans Salles sur Legacy.<?= bot_invite_enabled($room['kind'])?' Un MP est aussi prévu si Discord est lié.':'' ?></small>
+        <label>Nom du personnage<input type="search" data-invite-filter placeholder="Rechercher un personnage…" autocomplete="off"></label>
+        <p class="muted" data-invite-info aria-live="polite"></p>
+        <div class="roster-leader-grid" data-invite-grid role="radiogroup" aria-label="Personnage à inviter"></div>
+        <div class="roster-actions">
+          <button type="button" class="btn btn-ghost" data-invite-close>Annuler</button>
+          <button class="btn btn-gold" type="submit" disabled>Envoyer l’invitation</button>
+        </div>
+      </form>
+    </dialog>
+  <?php endif; ?>
   <?php if ($joinable): ?>
     <dialog class="raid-finish-dialog room-character-dialog" aria-labelledby="room-character-title">
       <div class="raid-dialog-head"><h2 id="room-character-title">Choisir un personnage</h2><button type="button" class="btn btn-ghost" data-character-close aria-label="Fermer">×</button></div>
@@ -527,7 +593,9 @@ function render_room_live(array $room, array $me): void
             <label class="room-character-card" data-character-card="<?= (int)$id ?>" hidden>
               <input type="radio" name="character_id" value="<?= (int)$id ?>" required disabled>
               <?= character_avatar($c, 64) ?>
-              <span class="room-character-info"><small><?= $id === 0 ? 'Personnage principal' : 'Personnage secondaire' ?></small><strong><?= e($c['character_name']) ?></strong><span><?= e($c['classe'] ?? '—') ?> · Niveau <?= e($c['aion_level'] ?? '—') ?></span><span class="<?= e(role_class($c['role'] ?? '')) ?>"><?= e($c['role'] ?? '—') ?></span><small>CP <?= e(fmt_cp($c['cp'] ?? null)) ?></small></span>
+              <span class="room-character-info"><small><?= $id === 0 ? 'Personnage principal' : 'Personnage secondaire' ?></small><strong><?= e($c['character_name']) ?></strong><span><?= e($c['classe'] ?? '—') ?> · Niveau <?= e($c['aion_level'] ?? '—') ?></span>
+                <span><?php foreach ($eligibility['roles'] as $role): ?><span class="<?= e(role_class($role)) ?>"><?= e($role) ?></span> <?php endforeach; ?><?= !$eligibility['roles'] ? '—' : '' ?></span>
+                <small>CP <?= e(fmt_cp($c['cp'] ?? null)) ?></small></span>
             </label>
           <?php endforeach; ?>
         </div>
@@ -558,4 +626,62 @@ function room_finalize_html(array $room, array $me, string $action): string
           </div>
     <?php endif;
     return (string) ob_get_clean();
+}
+
+function room_invite_button(int $pos, ?string $role, string $token): void
+{
+    ?>
+    <button type="button" class="hold-link" data-invite-position="<?= $pos ?>" data-invite-role="<?= e($role ?? '') ?>" data-invite-hold="<?= e($token) ?>" aria-label="Ajouter un personnage à la place <?= $pos + 1 ?>">+ Ajouter</button>
+    <?php
+}
+
+function room_invite_options(array $room, array $actor, array $members, array $holds): void
+{
+    $excluded = array_fill_keys(array_column($members, 'id'), true);
+    foreach ($holds as $h) if (isset($h['member'])) $excluded[$h['member']] = true;
+    $byClass = [];
+    foreach (q("SELECT * FROM members WHERE password_hash IS NOT NULL AND password_hash<>'' ORDER BY perso COLLATE NOCASE")->fetchAll() as $member) {
+        $id = (int)$member['id'];
+        if (!member_has_full_access($member) || !room_visible($room, $member) || empty($member['password_hash']) || $id === (int)$actor['id'] || isset($excluded[$id])) continue;
+        foreach (character_choices($member) as $cid=>$c) {
+            $roles = $byClass[$c['classe'] ?? ''] ??= aion_character_roles($c);
+            if (!$roles || !room_admission($room,$c,$members)['ok']) continue;
+            ?>
+            <label class="roster-leader-choice" data-roles="<?= e(json_encode($roles, JSON_THROW_ON_ERROR)) ?>" data-character-name="<?= e($c['character_name']) ?>">
+              <input type="radio" name="candidate" required value="<?= $id.':'.(int)$cid ?>">
+              <span class="roster-leader-card">
+                <?= character_avatar($c, 40) ?>
+                <span><strong><?= e($c['character_name']) ?></strong>
+                  <small><?= $cid ? 'Secondaire' : 'Principal' ?> · <?= e($c['classe'] ?? '') ?></small>
+                  <small><?= e(implode(' / ', $roles)) ?></small>
+                </span>
+              </span>
+            </label>
+            <?php
+        }
+    }
+}
+
+function render_room_invites(array $me, ?array $room = null): void
+{
+    $groups = $room ? [(int)$room['id'] => $room['holds'] ?? room_holds((int)$room['id'])] : room_all_holds();
+    foreach ($groups as $id=>$items) foreach ($items as $h) {
+        if (($h['member'] ?? null) !== (int)$me['id']) continue;
+        $r = $room ?? q('SELECT * FROM rooms WHERE id=?', [$id])->fetch();
+        if (!$r || $r['status'] !== 'active' || !room_visible($r, $me)) continue;
+        $url = 'room.php?r='.rawurlencode($r['slug']);
+        ?>
+        <section class="legacy-seat-invite">
+          <h2>Invitation individuelle · <a href="<?= e($url) ?>"><?= e($r['title']) ?></a></h2>
+          <p><?= e($h['name']) ?> · <?= e($h['assigned']) ?> · Place <?= $h['position']+1 ?> · <?= $r['starts_at'] ? e(fmt_when((int)$r['starts_at'])) : 'Dès que possible' ?></p>
+          <form method="post" action="<?= e($url) ?>"><?= csrf_field() ?>
+            <input type="hidden" name="action" value="answer_invite">
+            <input type="hidden" name="hold" value="<?= e($h['token']) ?>">
+            <input type="hidden" name="position" value="<?= $h['position'] ?>">
+            <button type="submit" class="btn btn-gold" name="answer" value="yes">Accepter</button>
+            <button type="submit" class="btn btn-ghost" name="answer" value="no">Refuser</button>
+          </form>
+        </section>
+        <?php
+    }
 }

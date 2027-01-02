@@ -25,3 +25,4 @@ public/assets/portal/hymnes/*
 public/assets/portal/emblemes/*
 # Vidéos ajoutées depuis la configuration du journal
 public/assets/journal/personnalise-*
+docker-compose.override.yml

@@ -82,6 +82,7 @@ function bot_diag_module(array $in): string {
     if (preg_match('/^(?:bot:dungeon:|siel:dungeon:|sd:)/',$id)) return 'Donjon';
     if (preg_match('/^(?:bot:war:|siel:war:|sw:)/',$id)) return 'War';
     if (str_starts_with($id,'sielroster:')) return 'Roster';
+    if (str_starts_with($id,'roomdm:')) return 'Invitation';
     return 'Autre';
 }
 function bot_diag_services(): array {
@@ -102,8 +103,14 @@ function bot_diag_services(): array {
     $add(BOT_DAEVA_MODULE, $daeva['enabled'] ? ($render && bot_bot_enabled() && !empty($daeva['channels'])) : null,
         $daeva['enabled'] ? 'Rendu local et commandes dans les salons autorisés' : 'Module désactivé');
     require_once __DIR__ . '/bot_integration.php';
+    $signup = bot_registration_settings();
+    $add(BOT_REGISTRATION_MODULE, ($signup['enabled'] || $signup['deletions']) ? (
+        (!$signup['enabled'] || (bot_registration_enabled() && bot_site_notification_ready('verification.php')))
+        && (!$signup['deletions'] || bot_registration_enabled(true))
+    ) : null,
+        ($signup['enabled'] || $signup['deletions']) ? 'Salon privé des officiers · comptes Legacy' : 'Module désactivé');
     $integration = bot_integration_settings();
-    $add(BOT_INTEGRATION_MODULE, $integration['enabled'] ? (bot_integration_enabled() && bot_daeva_id($integration['channel'])) : null,
+    $add(BOT_INTEGRATION_MODULE, $integration['enabled'] ? (bot_integration_enabled() && (bot_daeva_id($integration['channel']) || ($integration['auto_dm'] && bot_daeva_id($integration['role'])) || bot_public_site_url('journal.php') !== null)) : null,
         $integration['enabled'] ? 'Accueil et progression du Journal du Daeva' : 'Module désactivé');
     $add('cURL',function_exists('curl_init'),'Extension HTTP');
     $add('Sodium',function_exists('sodium_crypto_sign_verify_detached'),'Vérification Ed25519');

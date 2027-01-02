@@ -20,7 +20,7 @@ $media = false;
 if (isset($_GET['preview'])) {
     $kind = $_GET['kind'] ?? null;
     $name = $_GET['file'] ?? null;
-    if ($me && is_officer($me) && in_array($kind, ['banner', 'audio', 'emblem'], true)
+    if ($me && site_has_permission($me, 'manage_portal_layout') && in_array($kind, ['banner', 'audio', 'emblem'], true)
         && is_string($name) && in_array($name, portal_media_files($kind), true)) {
         $path = portal_media_file_path($kind, $name);
         try {
@@ -39,7 +39,7 @@ if (isset($_GET['preview'])) {
         "SELECT kind, mime, content, source_file FROM portal_media WHERE id = ? AND kind IN ('banner', 'audio', 'emblem') AND members_only <= ?",
         [$id, (int) ($me !== null)]
     )->fetch();
-    $editor = ($_GET['editor'] ?? null) === '1' && $me && is_officer($me);
+    $editor = ($_GET['editor'] ?? null) === '1' && $me && site_has_permission($me, 'manage_portal_layout');
     if ($media && !$editor && !portal_can_view($media['kind'], $me)) {
         $media = false;
     }

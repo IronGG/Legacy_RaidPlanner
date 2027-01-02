@@ -166,4 +166,37 @@
 .journal li { padding: .3rem 0; border-top: 1px solid var(--rule); color: var(--mist); }
 .journal li:first-child { border-top: 0; }
 .journal time { color: var(--parchment); font-variant-numeric: tabular-nums; margin-right: .35rem; }
+.slot.slot-held {
+  border: 1px solid var(--gold); background: linear-gradient(140deg, #332440, #191427);
+  color: var(--gold); overflow-wrap: anywhere;
+}
+.slot.slot-pending { border: 1px dashed #cda3fb; color: #e4c8ff; }
+.slot-held > span:not(.slot-num) { font-size: .83rem; color: var(--mist); }
+.slot-empty .hold-actions { width: auto; }
+.hold-link { padding: .2rem .4rem; color: var(--gold); background: transparent; border: 0; cursor: pointer; font: inherit; font-size: .82rem; }
+.hold-link:hover, .hold-link:focus-visible { text-decoration: underline; }
+.hold-count, .pip-held { color: var(--gold); font-size: .85rem; }
+.room-invite-dialog { margin: auto; width: min(94vw, 36rem); max-height: 90dvh; overflow-y: auto; }
+.room-invite-dialog form { display: grid; gap: .85rem; padding: 1rem; }
+.room-invite-dialog label { display: grid; min-width: 0; gap: .4rem; }
+.room-invite-dialog .roster-leader-grid { max-height: min(42dvh, 23rem); margin: 0; padding: 3px; }
+.room-invite-dialog .roster-leader-choice { display: block; }
+.room-invite-dialog .roster-leader-card:hover { border-color: var(--gold); }
+.room-invite-dialog .roster-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.slot-empty .seat-lock { position: absolute; top: 0; left: 0; width: auto; z-index: 2; }
+.seat-lock button {
+  display: grid; place-items: center; padding: 0; width: 2rem; height: 2rem;
+  border: none; background: transparent; color: var(--gold); cursor: pointer;
+}
+.seat-lock button:hover, .seat-lock button:focus-visible { color: var(--parchment); }
+.slot-empty [data-invite-position] { text-decoration: underline; font-size: .75rem; padding: 0 .25rem; }
+.raid-room .slot-empty:has(.seat-lock) { gap: .4rem; }
+@media (max-width: 520px) {
+  .room-invite-dialog .roster-leader-grid { grid-template-columns: minmax(0,1fr); }
+  .room-invite-dialog .roster-actions .btn { flex: 1 1 auto; }
+}
 
+.legacy-seat-invite { margin: 1rem 0; padding: 1rem; border: 1px solid var(--gold); border-radius: var(--radius); background: #1b1429; overflow-wrap: anywhere; }
+.legacy-seat-invite h2 { font-size: 1.15rem; color: var(--gold); }
+.legacy-seat-invite form { display: flex; flex-wrap: wrap; gap: .6rem; }
+.slot-held .invite-status { font-size: .75rem; overflow-wrap: anywhere; }

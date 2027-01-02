@@ -236,6 +236,12 @@ function bot_public_site_url(string $page): ?string
     return $url;
 }
 
+/** En local, les notifications restent disponibles avec des boutons de navigation désactivés. */
+function bot_site_notification_ready(string $page): bool
+{
+    return bot_local_mode() || bot_public_site_url($page) !== null;
+}
+
 /** Bouton de navigation commun, indépendant des inscriptions Discord. */
 function bot_site_button(string $page, string $label, string $id): array
 {
@@ -328,14 +334,21 @@ function discord_war_message(array $war): array
     return $payload;
 }
 
-/** Lien fait par un officier depuis le profil (identifiant Discord, vide pour délier). */
+/** Liaison manuelle depuis le profil (identifiant Discord, vide pour délier). */
 function discord_set_link(array $member, string $discordId, array $me): string
 {
     $discordId = trim($discordId);
     if ($discordId !== '' && (!ctype_digit($discordId) || strlen($discordId) < 15 || strlen($discordId) > 21)) {
         throw new DiscordError('Identifiant Discord invalide : 17 à 20 chiffres (mode développeur de Discord, clic droit sur la personne > Copier l\'identifiant).');
     }
-    return tx(function () use ($member, $discordId) {
+    return tx(function () use ($member, $discordId, $me) {
+        $actor = member_by_id((int)$me['id']);
+        $target = member_by_id((int)$member['id']);
+        if (!$actor || !$target || ((int)$actor['id'] === (int)$target['id']
+            ? $discordId !== ''
+            : !can_manage_member($actor, $target, 'manage_discord_link'))) {
+            throw new DiscordError('Modification de la liaison non autorisée.');
+        }
         if ($discordId === '') {
             q('UPDATE members SET discord_id = NULL, discord_name = NULL, updated_at = ? WHERE id = ?', [time(), $member['id']]);
             return $member['pseudo'] . ' n\'est plus lié à un compte Discord.';
@@ -514,9 +527,13 @@ function discord_cron(): array
         'Donjons' => fn(DiscordCronModule $progress) => bot_dungeon_cron('dungeon', $progress),
         'Raids' => fn(DiscordCronModule $progress) => bot_dungeon_cron('raid', $progress),
         'Rosters' => fn(DiscordCronModule $progress) => bot_roster_cron($progress),
+        'Invitations' => fn(DiscordCronModule $progress) => bot_invite_cron($progress),
+        'Statuts des salles' => fn(DiscordCronModule $progress) => bot_status_cron($progress),
         'Wars' => fn(DiscordCronModule $progress) => discord_war_cron($progress),
         'Actualités AION 2' => fn(DiscordCronModule $progress) => bot_portal_cron('aion_news', $progress),
         'Annonces de la légion' => fn(DiscordCronModule $progress) => bot_portal_cron('legion_news', $progress),
+        'Accueil privé' => fn(DiscordCronModule $progress) => integration_cron($progress),
+        'Inscriptions Legacy' => fn(DiscordCronModule $progress) => bot_registration_cron($progress),
     ];
     require_once __DIR__ . '/portal_news_collect.php';
     try {
@@ -527,6 +544,13 @@ function discord_cron(): array
         $modules['Collecte des flux AION 2'] = static function (DiscordCronModule $progress) use ($e): array {
             throw $e;
         };
+    }
+    try {
+        if (aion_class_sync_due()) {
+            $modules['Classes AION 2'] = static fn() => [aion_sync_classes()];
+        }
+    } catch (Throwable $e) {
+        $modules['Classes AION 2'] = static fn() => throw $e;
     }
     $log = discord_cron_run_modules($modules);
     try {
@@ -575,3 +599,7 @@ require_once __DIR__.'/bot.php';
 require_once __DIR__.'/bot_dungeons.php';
 
 require_once __DIR__.'/bot_rosters.php';
+require_once __DIR__.'/bot_integration_dm.php';
+require_once __DIR__.'/bot_registrations.php';
+require_once __DIR__.'/bot_room_invites.php';
+require_once __DIR__.'/bot_room_status.php';

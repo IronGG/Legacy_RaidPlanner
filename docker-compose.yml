@@ -22,7 +22,7 @@ services:
     depends_on:
       - app
     entrypoint: ["/bin/sh", "-c"]
-    command: ["while true; do php bin/discord.php roster-cron; sleep 60; done"]
+    command: ["while true; do php bin/discord.php roster-cron; php bin/discord.php registrations-cron; php bin/discord.php integration-cron; sleep 60; done"]
     restart: unless-stopped
 
   portal-news:

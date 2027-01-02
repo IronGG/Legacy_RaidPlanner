@@ -1,5 +1,22 @@
 <?php
 /** Convocations privées : file persistante et traitement après réponse. */
+function bot_dm_channel(string $recipient): string
+{
+    $dm = discord_api('POST', '/users/@me/channels', ['recipient_id'=>$recipient]);
+    if (empty($dm['id'])) throw new DiscordError('Salon privé non confirmé.');
+    return (string)$dm['id'];
+}
+
+function bot_dm_send(string $channel, string $key, array $payload): string
+{
+    $path = '/channels/'.$channel.'/messages';
+    $payload['nonce'] = substr(hash('sha256', $key), 0, 24);
+    $payload['enforce_nonce'] = true;
+    $msg = discord_api('POST', $path, $payload);
+    if (empty($msg['id'])) throw new DiscordError('Message privé non confirmé.');
+    return (string)$msg['id'];
+}
+
 function bot_roster_enabled(): bool {
     return bot_bot_enabled() && kv_get('bot_roster_enabled')==='1';
 }
@@ -32,7 +49,7 @@ function bot_roster_context(int $room,int $member): ?array {
     $r=q('SELECT r.*,m.pseudo AS leader_pseudo FROM rooms r LEFT JOIN members m ON m.id=r.leader_id JOIN roster_raids rr ON rr.room_id=r.id WHERE r.id=?',[$room])->fetch();
     $m=member_by_id($member);
     $p=q('SELECT p.*,rm.member_id AS enrolled,rm.character_id FROM roster_raid_presence p LEFT JOIN room_members rm ON rm.room_id=p.room_id AND rm.member_id=p.member_id WHERE p.room_id=? AND p.member_id=?',[$room,$member])->fetch();
-    return $r && $m && $p ? [$r,$m,$p] : null;
+    return $r && $m && member_has_full_access($m) && $p ? [$r,$m,$p] : null;
 }
 /** Diagnostic local, sans appel Discord ni modification de la file. */
 function bot_roster_diagnostic(): array {
@@ -110,20 +127,14 @@ function bot_roster_deliver(array $job): ?string
         $creatingMessage = false;
         try {
             if (empty($s['channel'])) {
-                $dm = discord_api('POST', '/users/@me/channels', ['recipient_id'=>$recipient]);
-                if (empty($dm['id'])) throw new DiscordError('Salon privé non confirmé.');
-                $s['channel'] = (string) $dm['id'];
+                $s['channel'] = bot_dm_channel($recipient);
                 $s['recipient'] = $recipient;
                 kv_set($key, json_encode($s, JSON_THROW_ON_ERROR));
             }
             $path = '/channels/'.$s['channel'].'/messages';
             if (empty($s['message'])) {
                 $creatingMessage = true;
-                $payload['nonce'] = substr(hash('sha256', $key), 0, 24);
-                $payload['enforce_nonce'] = true;
-                $msg = discord_api('POST', $path, $payload);
-                if (empty($msg['id'])) throw new DiscordError('Convocation non confirmée.');
-                $s['message'] = (string) $msg['id'];
+                $s['message'] = bot_dm_send($s['channel'], $key, $payload);
             } elseif (($s['hash'] ?? '') !== $hash) {
                 discord_api('PATCH', $path.'/'.$s['message'], $payload);
             }

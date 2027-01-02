@@ -12,6 +12,29 @@ Avec le portail désactivé, les membres arrivent sur les salles et les visiteur
 
 Active le **Journal du Daeva** dans Fonctionnalités. L’onglet apparaît dans **Activités → Mon espace Daeva** et la bibliothèque de tutoriels est accessible depuis le centre d’aide. La progression et les confirmations sont enregistrées par compte dans SQLite. Le module démarre désactivé sur une installation neuve ou à sa première introduction. Dans **Administration → Configurer les activités → Journal du Daeva**, les officiers peuvent modifier les titres et les textes, choisir les illustrations, réordonner les missions non prioritaires et sélectionner ou ajouter une vidéo WebM/MP4 (24 Mio maximum). L’inscription et la liaison Discord restent prioritaires. Désactiver une mission la retire du parcours obligatoire tout en laissant son tutoriel accessible dans l’aide. Les tutoriels complémentaires peuvent être masqués séparément. Les vidéos sont stockées dans `public/assets/journal/`. Les illustrations et les miniatures du journal utilisent le dossier commun `public/assets/Background/`; les images identiques sont partagées. Les vidéos d’origine restent disponibles, et les ressources peuvent être consultées dans Fichiers stockés. Le désactiver masque le journal et conserve les progrès déjà enregistrés. Les missions qui nécessitent Mon stuff ou un règlement publié sont proposées lorsque ces fonctions sont disponibles.
 
+### Qui peut ouvrir une fiche ?
+
+Dans chaque mission ou tutoriel complémentaire, choisis **Accès au contenu**, puis indique si le cadenas doit apparaître. Un élément verrouillé montre uniquement la condition à remplir. Quand tu masques le cadenas, la fiche disparaît des listes. Ces réglages s’appliquent aussi aux liens directs, aux vidéos et à Bunny.
+
+| Accès | Personnes autorisées |
+| --- | --- |
+| Public | Toute personne, même déconnectée. Les visiteurs peuvent lire sans enregistrer de progression. |
+| Compte Legacy inscrit | Tout membre connecté, même en attente de vérification. |
+| Compte Discord associé | Membre connecté avec une liaison Discord en cours. Un membre vérifié sans liaison doit également associer son compte. |
+| Compte vérifié par un officier | Membre vérifié ou disposant de l’accès complet prévu par Legacy, même sans Discord. |
+
+Les deux premières missions restent publiques, actives, obligatoires et automatiques. Les autres fiches existantes utilisent par défaut le niveau vérifié. Choisis par exemple **Compte Legacy inscrit** pour un guide du profil personnel. Une mission peut rester facultative et se valider manuellement à chaque niveau. Les droits des pages de destination et les conditions des activités restent applicables.
+
+Avant une publication publique, vérifie le texte et la vidéo, notamment si cette vidéo sert aussi à une autre fiche. Une ressource utilisée dans un guide public est lisible par tous via ce guide. Un changement de niveau conserve l’historique des validations. Le compteur inclut les missions obligatoires visibles avec cadenas. La prochaine mission proposée est la première réalisable. Les paramètres sont enregistrés avec le catalogue, sans migration SQLite.
+
+**Créer et organiser le parcours.** Déplie « Ajouter une mission » ou « Ajouter un tutoriel ». La création et la duplication ouvrent une fiche désactivée. Complète le titre, l’objectif, les instructions, l’illustration et la vidéo, puis enregistre avec l’interrupteur actif. Utilise les flèches pour changer l’ordre. L’inscription et la liaison Discord restent actives aux deux premières positions. Le règlement conserve sa confirmation de lecture.
+
+**Choisir la validation.** Une mission obligatoire entre dans la progression. Une mission facultative reste accessible en bonus. Choisis une action reconnue par le site ou la confirmation du membre et indique la page à ouvrir. Une activité déjà réalisée peut valider une nouvelle mission qui la réutilise. Les validations acquises sont conservées lors des modifications. Une copie reçoit un identifiant distinct.
+
+**Retirer et restaurer.** « Supprimer et archiver » retire immédiatement la fiche du parcours et de l’aide. La section Archives permet de retrouver son contenu et les validations du membre. Les médias partagés restent disponibles. La désactivation d’une mission d’origine conserve son tutoriel dans l’aide. Une nouvelle fiche inactive reste en préparation.
+
+![Édition d’une mission, mode de validation et ordre du parcours](assets/docs/journal-gestion.png)
+
 Le catalogue fourni comprend 18 tutoriels vidéo. Les tutoriels complémentaires de la checklist, de la progression raid,
 des archives, des signalements et des commandes Discord restent consultables après le parcours. Pour accueillir les
 nouveaux arrivants sur Discord, partage le lien public du tutoriel Les premiers pas en Atréia (chemin
@@ -56,7 +79,7 @@ doit avoir activé son profil. Retirer le rang d'un admin (il reste officier) se
 `php bin/install.php --retirer Pseudo`, refusé pour le dernier admin. `php bin/install.php` avec son propre pseudo sert
 aussi à retrouver l'accès, car personne ne peut réinitialiser celui d'un admin depuis le site.
 
-**Vérification des comptes.** Un membre ou un raid lead non vérifié ne voit que l’accueil, son profil, les paramètres de son compte et les pages publiques. Les autres pages le renvoient à l’accueil, où un bloc rouge remplace les prochains événements. Le bot Discord refuse ses inscriptions, /raid, /donjon et les fiches Daeva ; /integration reste ouvert. Les officiers et les admins gardent toujours l’accès complet. Pour vérifier un compte : **Gérer la Légion → Comptes à vérifier**, ou la case « Compte vérifié » du profil (rang supérieur requis). Changer ou retirer son personnage principal remet le compte en attente de vérification.
+**Vérification des comptes.** Un membre ou un raid lead non vérifié peut consulter l’accueil, son profil, les paramètres de son compte, les pages publiques et les étapes autorisées du Journal. Les autres pages le renvoient à l’accueil, où un bloc rouge remplace les prochains événements. Le bot Discord refuse ses inscriptions, /raid, /donjon et les fiches Daeva ; /integration reste ouvert. Les officiers et les admins gardent toujours l’accès complet. Pour vérifier un compte : **Gérer la Légion → Comptes à vérifier**, ou la case « Compte vérifié » du profil (rang supérieur requis). Changer ou retirer son personnage principal remet le compte en attente de vérification.
 
 Chaque membre porte le tag de son rang le plus élevé : « Admin », « Officier » ou « Raid lead ». Helper,
 shot caller et « clear cette semaine » sont des choix du joueur, dans « Ce que je propose ».
@@ -127,4 +150,3 @@ Nettoyage automatique, une fois par jour (déclenché par les visites, comme les
 
 La page annonce que les sauvegardes manuelles (par exemple `avant-poivre`) sont supprimées quand elles ne servent plus :
 pense à les effacer de `data/backups/` après une maintenance réussie.
-

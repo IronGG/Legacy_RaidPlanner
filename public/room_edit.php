@@ -33,6 +33,9 @@ page_header('Modifier « ' . $room['title'] . ' »', 'rooms');
 ?>
 <p class="back"><a href="room.php?r=<?= e(rawurlencode($slug)) ?>">Retour à la salle</a></p>
 <h1>Modifier la salle</h1>
+<?php if (array_filter(room_holds((int)$room['id']), static fn($h)=>isset($h['member']))): ?>
+  <p class="flash flash-warn">Enregistrer une modification annulera les invitations individuelles en attente. Tu pourras les renvoyer avec les nouvelles informations.</p>
+<?php endif; ?>
 <?php foreach ($errors as $err): ?><p class="flash flash-error"><?= e($err) ?></p><?php endforeach; ?>
 <?php room_form_render($v, $room, $counts); ?>
 <?php page_footer();

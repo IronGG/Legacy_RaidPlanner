@@ -22,10 +22,6 @@ const grade = {
   Common: "Commun", Special: "Spécial", Uncommon: "Peu commun", Rare: "Rare",
   Unique: "Unique", Legend: "Légendaire", Epic: "Épique", Mythic: "Mythique"
 };
-const classSlugs = {
-  Gladiateur: "gladiator", Templier: "templar", Assassin: "assassin", Rôdeur: "ranger",
-  Sorcier: "sorcerer", Spiritualiste: "elementalist", Clerc: "cleric", Aède: "chanter"
-};
 const imageHosts = new Set(["assets.playnccdn.com", "profileimg.plaync.com", "fizz-download.playnccdn.com"]);
 const characterAssets = "https://assets.playnccdn.com/static-aion2/characters/img/";
 const dialog = root?.querySelector("#stuff-dialog");
@@ -93,7 +89,7 @@ function buildSnapshot(character) {
     wingAppearance: character.companions?.wingSkin,
     appearances: character.appearances ?? [],
     skills: character.skills ?? [],
-    characterClass: character.info?.profile?.className || root.dataset.characterClass,
+    boardStart: root.dataset.boardStart,
     characterLevel: character.info?.profile?.characterLevel ?? Number(root.dataset.characterLevel),
     titles: character.info?.title,
     titleId: character.info?.profile?.titleId,
@@ -508,7 +504,7 @@ function boardTab(build) {
     }
   }
   function draw() {
-    const graph = makeGraph(details.nodeList, Number(zoom.value), showLinks.checked, activeNodeId, showNode, build.characterClass);
+    const graph = makeGraph(details.nodeList, Number(zoom.value), showLinks.checked, activeNodeId, showNode, build.boardStart);
     activeButton = graph.querySelector("[aria-pressed='true']");
     scroll.replaceChildren(graph);
     requestAnimationFrame(() => {
@@ -534,7 +530,7 @@ function boardTab(build) {
   return frame;
 }
 
-function makeGraph(nodeList, step, showLinks, activeNodeId, showNode, characterClass) {
+function makeGraph(nodeList, step, showLinks, activeNodeId, showNode, boardStart) {
   const nodes = nodeList.filter((node) => node.type !== "None").sort((a, b) => a.row - b.row || a.col - b.col);
   const graph = make("div", "graph");
   if (!nodes.length) return graph;
@@ -575,9 +571,8 @@ function makeGraph(nodeList, step, showLinks, activeNodeId, showNode, characterC
     button.dataset.grade = node.grade;
     button.style.gridArea = (node.row - top + 1) + " / " + (node.col - left + 1);
     const state = start ? "Point de départ" : node.open ? "Débloqué" : "Verrouillé";
-    const slug = classSlugs[characterClass];
-    const iconName = start && slug ? "start_" + slug : String(node.grade || "").toLowerCase() + (node.open ? "_open" : "");
-    const icon = /^start_[a-z]+$|^(common|rare|legend|unique)(_open)?$/.test(iconName)
+    const iconName = String(node.grade || "").toLowerCase() + (node.open ? "_open" : "");
+    const icon = start && boardStart ? boardStart : /^(common|rare|legend|unique)(_open)?$/.test(iconName)
       ? characterAssets + "daevanion/board_icon_" + iconName + ".png" : node.icon;
     const title = node.name || state;
     button.setAttribute("aria-label", title + " · " + state);

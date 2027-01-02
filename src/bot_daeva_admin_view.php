@@ -11,7 +11,7 @@ $previewData = $previewCharacter ? bot_daeva_snapshot($previewCharacter) : [];
 <div class="bot-war-heading"><div><h2>Équipement Daeva</h2><p class="muted">Consultation des fiches locales depuis les commandes Discord.</p></div>
   <span class="bot-state<?= $commandsActive ? ' is-active' : '' ?>"><?= $commandsActive ? 'Commandes actives' : 'Commandes désactivées' ?></span>
 </div>
-<section class="bot-war-card">
+<div class="bot-war-grid bot-daeva-layout"><section class="bot-war-card">
     <h3>Accès et configuration</h3>
     <form class="bot-form" method="post">
       <?= csrf_field() ?>
@@ -61,7 +61,7 @@ $previewData = $previewCharacter ? bot_daeva_snapshot($previewCharacter) : [];
     <button class="btn btn-ghost" name="action" value="prepare_daeva">Préparer les aperçus</button>
   </form>
   <?php if ($previewData): ?>
-  <div class="bot-war-grid bot-daeva-preview">
+  <div class="bot-daeva-preview bot-preview-stack">
     <?php foreach (['stuff', 'arcanas', 'skills', 'stigmas', 'daevanion'] as $view):
       $card = bot_daeva_card($previewCharacter, $previewData, $daeva, (int) $me['id'], $previewChoice, $view, 0, time() + 900);
       if (!isset($card['image'])) continue;
@@ -73,3 +73,5 @@ $previewData = $previewCharacter ? bot_daeva_snapshot($previewCharacter) : [];
   </div>
   <?php endif; ?>
 </section>
+
+</div>
