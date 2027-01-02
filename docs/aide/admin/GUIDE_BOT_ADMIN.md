@@ -128,15 +128,23 @@ Le bouton peut envoyer des messages réels (cinq traitements maximum). Le désac
 
 Dans **Configurer le site → Fonctionnalités**, active le Journal du Daeva. Ouvre ensuite **Bot Discord → Membres → Intégration des membres**. Le module démarre désactivé ; les réglages enregistrés restent en vigueur après les mises à jour.
 
-1. Sélectionne le salon d’accueil, personnalise le titre et le message, choisis les boutons et enregistre.
-2. Consulte l’aperçu. En mode local les liens vers Legacy sont désactivés ; en production, configure l’adresse HTTPS du site.
-3. Envoie un message de test après confirmation, puis active et publie le message permanent. Une nouvelle publication actualise le même message. Pour changer de salon, retire d’abord l’ancien message permanent.
-4. Si tu souhaites proposer /integration, active-la dans **Commandes Discord**, enregistre puis synchronise. Fais de même après désactivation.
-5. Le bouton Consulter mon intégration et /integration affichent la progression personnelle dans le salon d’accueil, en réponse privée.
+### Bienvenue en message privé
 
-![Configuration de l’intégration Discord, choix du salon, aperçu et actions de publication.](assets/docs/bot-integration.png)
+1. Configure une adresse publique HTTPS, l’application, son jeton et le serveur dans **Configuration**. Charge les salons et les rôles. Active **Server Members Intent** sur la page Bot du Developer Portal. La liste paginée des membres demande cet accès privilégié. Un bot vérifié peut devoir obtenir une autorisation supplémentaire.
+2. Choisis un rôle dédié, par exemple Membre, attribué aux personnes qui ont accepté de recevoir cet accueil en MP. L’accord doit être explicite. L’activation de l’automatisation est facultative et initialement désactivée.
+3. Enregistre le titre et le texte, vérifie l’aperçu puis utilise **Tester en MP** avec ton compte Discord associé. Le module, le Journal et le bot doivent être actifs. Les MP contiennent la bannière, le titre cliquable vers le Journal, les trois liens d’aide et le bouton de progression privée.
+4. Le premier relevé complet du CRON sert de référence. Attends que l’état indique la surveillance active avant d’attribuer le rôle à un volontaire. Un retrait suivi d’une réattribution ne produit pas de deuxième accueil. Un changement de rôle déclencheur ou une réactivation relance le relevé de référence.
+5. Pour répondre à un membre qui le demande, sélectionne son compte lié ou colle son identifiant Discord. Vérifie le destinataire avant l’envoi. En cas de tentative antérieure, vérifie le journal puis autorise explicitement le renvoi. Un test personnel ne valide aucune attribution.
 
-Les missions et vidéos se configurent dans Configurer les activités → Journal du Daeva. Le message d’accueil est permanent et fonctionne avec l’architecture HTTP actuelle ; l’envoi individuel à l’arrivée sur Discord nécessiterait de pouvoir recevoir les événements Gateway. Il n’est pas activé par ce module.
+![Accueil privé, rôle, aperçu, envoi manuel et publication facultative](assets/docs/bot-integration.png)
+
+**Suivi.** Le planificateur existant interroge le serveur par pages de 1 000 membres et traite au plus cinq accueils par passage. Le délai dépend de sa fréquence et du nombre de pages. Un changement entièrement compris entre deux relevés peut échapper au suivi. La file et l’historique sont locaux. Les bots et les adhésions en attente sont exclus. Un refus de MP reste privé. Une limite HTTP 429 reporte le traitement, une livraison incertaine exige une vérification avant toute nouvelle tentative. Consulte **Suivi → Journal d’activité → Intégration des membres** et le diagnostic du CRON.
+
+**Salon facultatif.** Choisis un salon uniquement pour le message permanent et la commande /integration. Les cases de sélection des boutons filtrent la publication en salon. Confirme le test dans le salon, puis publie ou actualise le message sur place. Vérifie ensuite le contenu sur Discord. Si tu changes de salon, retire d’abord l’ancien message. Pour activer /integration, enregistre la commande puis synchronise-la dans **Commandes Discord**. La progression y est privée.
+
+Une ancienne publication peut contenir un texte antérieur à la mise à jour. Un rappel apparaît si la migration a corrigé le message enregistré et qu’une référence existe. Après avoir vérifié le lien et le texte, choisis **Actualiser le message permanent**. Les messages privés déjà reçus restent dans l’historique du destinataire.
+
+[Liste des membres Discord](https://docs.discord.com/developers/resources/guild#list-guild-members) · [Règles Discord sur les messages privés](https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy)
 
 En cas d’envoi incertain, vérifie le salon avant de rattacher le message retrouvé ou de libérer la réservation. Les actions manuelles apparaissent dans le journal d’activité, et les interactions dans le diagnostic.
 

@@ -12,6 +12,14 @@ Avec le portail désactivé, les membres arrivent sur les salles et les visiteur
 
 Active le **Journal du Daeva** dans Fonctionnalités. L’onglet apparaît dans **Activités → Mon espace Daeva** et la bibliothèque de tutoriels est accessible depuis le centre d’aide. La progression et les confirmations sont enregistrées par compte dans SQLite. Le module démarre désactivé sur une installation neuve ou à sa première introduction. Dans **Administration → Configurer les activités → Journal du Daeva**, les officiers peuvent modifier les titres et les textes, choisir les illustrations, réordonner les missions non prioritaires et sélectionner ou ajouter une vidéo WebM/MP4 (24 Mio maximum). L’inscription et la liaison Discord restent prioritaires. Désactiver une mission la retire du parcours obligatoire tout en laissant son tutoriel accessible dans l’aide. Les tutoriels complémentaires peuvent être masqués séparément. Les vidéos sont stockées dans `public/assets/journal/`. Les illustrations et les miniatures du journal utilisent le dossier commun `public/assets/Background/`; les images identiques sont partagées. Les vidéos d’origine restent disponibles, et les ressources peuvent être consultées dans Fichiers stockés. Le désactiver masque le journal et conserve les progrès déjà enregistrés. Les missions qui nécessitent Mon stuff ou un règlement publié sont proposées lorsque ces fonctions sont disponibles.
 
+**Créer et organiser le parcours.** Déplie « Ajouter une mission » ou « Ajouter un tutoriel ». La création et la duplication ouvrent une fiche désactivée. Complète le titre, l’objectif, les instructions, l’illustration et la vidéo, puis enregistre avec l’interrupteur actif. Utilise les flèches pour changer l’ordre. L’inscription et la liaison Discord restent actives aux deux premières positions. Le règlement conserve sa confirmation de lecture.
+
+**Choisir la validation.** Une mission obligatoire entre dans la progression. Une mission facultative reste accessible en bonus. Choisis une action reconnue par le site ou la confirmation du membre et indique la page à ouvrir. Une activité déjà réalisée peut valider une nouvelle mission qui la réutilise. Les validations acquises sont conservées lors des modifications. Une copie reçoit un identifiant distinct.
+
+**Retirer et restaurer.** « Supprimer et archiver » retire immédiatement la fiche du parcours et de l’aide. La section Archives permet de retrouver son contenu et les validations du membre. Les médias partagés restent disponibles. La désactivation d’une mission d’origine conserve son tutoriel dans l’aide. Une nouvelle fiche inactive reste en préparation.
+
+![Édition d’une mission, mode de validation et ordre du parcours](assets/docs/journal-gestion.png)
+
 Le catalogue fourni comprend 18 tutoriels vidéo. Les tutoriels complémentaires de la checklist, de la progression raid,
 des archives, des signalements et des commandes Discord restent consultables après le parcours. Pour accueillir les
 nouveaux arrivants sur Discord, partage le lien public du tutoriel Les premiers pas en Atréia (chemin
@@ -127,4 +135,3 @@ Nettoyage automatique, une fois par jour (déclenché par les visites, comme les
 
 La page annonce que les sauvegardes manuelles (par exemple `avant-poivre`) sont supprimées quand elles ne servent plus :
 pense à les effacer de `data/backups/` après une maintenance réussie.
-

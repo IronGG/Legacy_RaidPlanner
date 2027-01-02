@@ -19,9 +19,9 @@ function bot_integration_settings(): array
 {
     $saved = json_decode(kv_get('bot_integration_settings'), true);
     return array_replace([
-        'enabled' => false, 'command' => false, 'channel' => '',
+        'enabled' => false, 'auto_dm' => false, 'role' => '', 'command' => false, 'channel' => '',
         'title' => 'Bienvenue dans la Légion Legacy !',
-        'message' => 'Prêt à prendre ton envol ? Crée ton compte, associe Discord et découvre les missions du Journal du Daeva. Unis dans le chaos, légendaires en flux tendu !',
+        'message' => 'Prêt à prendre ton envol ? Crée ton compte, associe Discord et découvre les missions du Journal du Daeva. Unis dans le chaos, légendaires ensemble !',
         'buttons' => array_keys(bot_integration_buttons()),
     ], is_array($saved) ? $saved : []);
 }
@@ -72,19 +72,25 @@ function bot_integration_interaction(array $in): array
 {
     $settings = bot_integration_settings();
     $component = (int) ($in['type'] ?? 0) === 3;
+    $private = $component && empty($in['guild_id']) && ($in['data']['custom_id'] ?? '') === 'integration:progress';
     if (!bot_integration_enabled() || (!$component && !$settings['command'])
-        || ($component && !in_array('progress', $settings['buttons'], true))) {
+        || ($component && !$private && !in_array('progress', $settings['buttons'], true))) {
         throw new BotInteractionRefusal('Intégration désactivée', 'Le parcours d’intégration est actuellement désactivé.');
     }
     if (!bot_daeva_id((string) dcfg('guild_id')) || !bot_daeva_id((string) dcfg('application_id'))
-        || ($in['guild_id'] ?? '') !== (string) dcfg('guild_id')
+        || (!$private && ($in['guild_id'] ?? '') !== (string) dcfg('guild_id'))
         || ($in['application_id'] ?? '') !== (string) dcfg('application_id')) {
         throw new BotInteractionRefusal('Serveur non autorisé', 'Serveur Discord non autorisé.');
     }
-    if (($in['channel_id'] ?? '') !== $settings['channel']) {
+    if (!$private && ($settings['channel'] === '' || ($in['channel_id'] ?? '') !== $settings['channel'])) {
         throw new BotInteractionRefusal('Salon intégration non autorisé', 'Utilise le salon d’accueil de la Légion.');
     }
-    $discordId = $in['member']['user']['id'] ?? null;
+    $discordId = $private ? ($in['user']['id'] ?? null) : ($in['member']['user']['id'] ?? null);
+    if ($private && (!bot_daeva_id($in['channel_id'] ?? null)
+        || ($in['message']['author']['id'] ?? '') !== (string) dcfg('application_id')
+        || !bot_daeva_id($discordId) || kv_get('integration_dm_' . $in['channel_id']) !== $discordId)) {
+        throw new BotInteractionRefusal('MP non autorisé', 'Utilise ton propre message d’accueil.');
+    }
     if (!bot_daeva_id($discordId)) throw new BotInteractionRefusal('Compte Discord inconnu', 'Compte Discord inconnu.');
     $member = bot_daeva_linked_member($discordId);
     if ($member) {
@@ -118,6 +124,7 @@ function bot_integration_interaction(array $in): array
     $filled = (int) round($percent / 10);
     $lines = ['**Ton Journal du Daeva**', str_repeat('▰', $filled) . str_repeat('▱', 10 - $filled) . ' **' . $percent . '%** · ' . $done . '/' . $total . ' missions', ''];
     foreach ($progress['missions'] as $mission) {
+        if (mb_strlen(implode("\n", $lines)) > 1300) { $lines[] = '… Suite dans ton journal.'; break; }
         $lines[] = (isset($progress['completed'][$mission['id']]) ? '✓ ' : '○ ') . mb_substr($mission['title'], 0, 100);
     }
     $next = $progress['next'];
@@ -131,4 +138,3 @@ function bot_integration_interaction(array $in): array
     }
     return bot_private_menu(implode("\n", $lines), [['type' => 1, 'components' => $buttons]]);
 }
-

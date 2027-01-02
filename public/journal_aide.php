@@ -5,10 +5,10 @@ require_once __DIR__ . '/../src/daeva_journal.php';
 if (!site_feature_enabled('journal')) { http_response_code(404); exit('Les tutoriels du journal sont désactivés.'); }
 $me = current_member();
 $catalog = journal_catalog();
-$essential = $me ? journal_missions($me) : array_slice($catalog['missions'], 0, 2);
+$essential = $me ? array_filter(journal_missions($me), static fn(array $m): bool => $m['required']) : array_slice($catalog['missions'], 0, 2);
 // Les missions facultatives restent consultables ; les tutoriels de découverte peuvent être masqués séparément.
 $extras = $me ? array_values(array_filter([
-    ...array_filter(journal_available_missions($me), static fn(array $mission): bool => !$mission['enabled']),
+    ...array_filter(journal_available_missions($me), static fn(array $mission): bool => empty($mission['draft']) && (!$mission['enabled'] || !$mission['required'])),
     ...array_filter($catalog['extraTutorials'], static fn(array $tutorial): bool => $tutorial['enabled'] && ($tutorial['id'] !== 'fiche-daeva' || site_feature_enabled('stuff'))),
 ])) : [];
 $tutorials = array_column([...$essential, ...$extras], null, 'id');

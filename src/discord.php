@@ -519,6 +519,7 @@ function discord_cron(): array
         'Wars' => fn(DiscordCronModule $progress) => discord_war_cron($progress),
         'Actualités AION 2' => fn(DiscordCronModule $progress) => bot_portal_cron('aion_news', $progress),
         'Annonces de la légion' => fn(DiscordCronModule $progress) => bot_portal_cron('legion_news', $progress),
+        'Accueil privé' => fn(DiscordCronModule $progress) => integration_cron($progress),
     ];
     require_once __DIR__ . '/portal_news_collect.php';
     try {
@@ -584,5 +585,6 @@ require_once __DIR__.'/bot.php';
 require_once __DIR__.'/bot_dungeons.php';
 
 require_once __DIR__.'/bot_rosters.php';
+require_once __DIR__.'/bot_integration_dm.php';
 require_once __DIR__.'/bot_room_invites.php';
 require_once __DIR__.'/bot_room_status.php';

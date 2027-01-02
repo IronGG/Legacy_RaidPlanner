@@ -75,7 +75,7 @@ function portal_widget_discord_message(): string
     $previous = 'Discussions, annonces, événements et entraide avec la légion.';
     $message = kv_get('portal_discord_message', $previous);
     return $message === $previous
-        ? 'Retrouve ta bande de cassos, partage tes aventures et rejoins le flux tendu !'
+        ? 'Retrouve ta bande de cassos, partage tes aventures et rejoins la Légion !'
         : $message;
 }
 

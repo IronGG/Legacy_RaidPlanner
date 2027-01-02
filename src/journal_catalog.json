@@ -46,7 +46,7 @@
       "tutorial": "principal",
       "media": "video",
       "mediaNote": "Recherche AION 2 expliquée et non filmée",
-      "description": "Présente ton personnage à la bande, vérifie sa classe et son rôle afin que tes compagnons sachent à qui faire confiance dans le flux tendu.",
+      "description": "Présente ton personnage à la bande, vérifie sa classe et son rôle afin que tes compagnons sachent à qui faire confiance au sein de la Légion.",
       "objective": "Vérifier et enregistrer son profil",
       "validation": "Automatique · Profil enregistré",
       "instruction": "Dans Activités, ouvre Mon espace Daeva, puis « Mon profil ». Vérifie ton personnage et enregistre tes informations.",
@@ -79,7 +79,7 @@
     },
     {
       "id": "inscription",
-      "title": "Ensemble en flux tendu",
+      "title": "Ensemble sous la bannière Legacy",
       "art": "war-army.webp",
       "tutorial": "raid",
       "media": "video",

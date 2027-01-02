@@ -17,6 +17,8 @@ La recherche AION 2 ne constitue pas une preuve de propriété du personnage. Ne
 
 Lorsque le parcours est activé, visite **Activités → Mon espace Daeva → Journal du Daeva**. Le journal reconnaît les étapes déjà réalisées, notamment la création du compte, la liaison Discord, le personnage principal, la consultation des salles et la participation à une activité. Les étapes liées à l’équipement ou au règlement apparaissent lorsque celles-ci sont disponibles. Confirme manuellement la lecture du règlement. Les autres étapes se valident à partir des informations enregistrées par Legacy.
 
+Seules les missions obligatoires comptent dans le pourcentage. Les missions facultatives sont indiquées dans le journal. Lorsque le bouton **Valider cette mission** apparaît, confirme après avoir réalisé l’activité. Les autres missions se valident selon l’action indiquée. Tu peux revenir consulter les tutoriels après le parcours.
+
 Tant que le parcours reste incomplet, le widget compact de l’accueil montre la progression, la prochaine mission et le bouton Reprendre mon aventure.
 
 Les tutoriels peuvent être relus à tout moment depuis le journal ou le centre d’aide. Chaque étape indique la prochaine action et mène directement à la page correspondante. Les vidéos de découverte restent facultatives pour terminer le parcours. Utilise Lecture, Pause, Recommencer ou Agrandir selon tes besoins.

@@ -72,11 +72,11 @@ page_header($preview ? 'Aperçu de l’accueil' : 'Accueil', 'home', true);
     <?php if ($me): ?><p class="portal-hero-welcome">Heureux de te revoir, <?= e($me['pseudo']) ?> !</p><?php endif; ?>
     <p class="portal-hero-intro">
       <?php if ($me): ?>
-        Prépare tes ailes, retrouve ta bande de cassos et reprends ta place dans le flux tendu.
-        <strong class="portal-hero-invitation">Unis dans le chaos, légendaires en flux tendu.</strong>
+        Prépare tes ailes, retrouve ta bande de cassos et reprends ta place dans la Légion.
+        <strong class="portal-hero-invitation">Unis dans le chaos, légendaires ensemble.</strong>
       <?php else: ?>
-        Une bande de héros improbables, unis dans l'adversité, légendaires dans leurs conneries et toujours en flux tendu.
-        <strong class="portal-hero-invitation">Unis dans le chaos, légendaires en flux tendu.</strong>
+        Une bande de héros improbables, unis dans l'adversité, légendaires dans leurs conneries et toujours prêts à repartir.
+        <strong class="portal-hero-invitation">Unis dans le chaos, légendaires ensemble.</strong>
       <?php endif; ?>
     </p>
     <?php if (!$me): ?>

@@ -26,10 +26,41 @@ function journal_configuration(): array
     return is_array($settings) ? $settings : [];
 }
 
-function journal_catalog(): array
+/** Les identifiants de référence restent ceux du catalogue et des activités existantes. */
+function journal_sources(?array $settings = null): array
+{
+    $catalog = journal_default_catalog();
+    $settings ??= journal_configuration();
+    foreach ($settings['added'] ?? [] as $group => $entries) {
+        if (isset($catalog[$group])) $catalog[$group] = array_merge($catalog[$group], array_values($entries));
+    }
+    return $catalog;
+}
+
+function journal_checks(): array
+{
+    $choices = ['manual' => 'Confirmation du membre'];
+    foreach (journal_default_catalog()['missions'] as $mission) {
+        if (empty($mission['priority']) && $mission['id'] !== 'reglement') {
+            $choices[$mission['id']] = $mission['validation'];
+        }
+    }
+    return $choices;
+}
+
+function journal_destinations(): array
+{
+    $links = ['journal.php' => 'Mon journal'];
+    foreach (journal_default_catalog() as $items) {
+        foreach ($items as $item) $links[$item['link']] ??= $item['title'];
+    }
+    return $links;
+}
+
+function journal_catalog(bool $archived = false): array
 {
     $settings = journal_configuration();
-    $catalog = journal_default_catalog();
+    $catalog = journal_sources($settings);
     $illustrations = journal_art_inventory();
     foreach ($catalog as $group => &$entries) {
         $byId = array_column($entries, null, 'id');
@@ -40,9 +71,29 @@ function journal_catalog(): array
         $entries = [];
         foreach ($order as $id) {
             $item = $byId[$id];
+            if (!empty($settings['archived'][$id]) && empty($item['priority'])) {
+                if (!$archived) continue;
+                $item['archived'] = true;
+            }
             $custom = $settings['items'][$id] ?? [];
+            if ($group === 'missions') {
+                $defaultCheck = $item['check'] ?? $id;
+                $item['required'] = !empty($item['priority']) || ($custom['required'] ?? $item['required'] ?? true);
+                $check = $custom['check'] ?? $defaultCheck;
+                $item['check'] = !empty($item['priority']) || $id === 'reglement' ? $id : $check;
+                if ($item['check'] !== $id && !isset(journal_checks()[$item['check']])) {
+                    $item['check'] = $defaultCheck;
+                }
+                if ($item['check'] !== $id) {
+                    $item['validation'] = journal_checks()[$item['check']];
+                }
+            }
+            if (isset(journal_destinations()[$custom['link'] ?? '']) && empty($item['priority']) && $id !== 'reglement') {
+                $item['link'] = $custom['link'];
+            }
             $item['enabled'] = !empty($item['priority']) || ($custom['enabled'] ?? true) === true;
-            foreach (['title', 'description', 'instruction', 'art', 'video'] as $field) {
+            if (isset($settings['added'][$group][$id]) && !$item['enabled']) $item['draft'] = true;
+            foreach (['title', 'description', 'instruction', 'art', 'video', 'objective'] as $field) {
                 if (isset($custom[$field]) && is_string($custom[$field])) $item[$field] = $custom[$field];
             }
             $legacyArt = [
@@ -64,7 +115,7 @@ function journal_available_missions(array $member): array
     require_once __DIR__ . '/portal_visibility.php';
     $rules = portal_can_view('reglement', $member) ? (portal_blocks(false)['reglement'] ?? []) : [];
     $available = ['reglement' => !empty($rules['title']) && !empty($rules['body']), 'stuff' => site_feature_enabled('stuff')];
-    return array_values(array_filter(journal_catalog()['missions'], static fn(array $mission): bool => $available[$mission['id']] ?? true));
+    return array_values(array_filter(journal_catalog()['missions'], static fn(array $mission): bool => ($available[$mission['id']] ?? true) && ($available[$mission['check']] ?? true)));
 }
 
 function journal_missions(array $member): array
@@ -85,7 +136,9 @@ function journal_record_activity(int $memberId, string $mission): void
 function journal_progress(array $member): array
 {
     $id = (int) $member['id'];
-    $missions = journal_missions($member);
+    $active = journal_missions($member);
+    $missions = array_values(array_filter($active, static fn(array $m): bool => $m['required']));
+    $optional = array_values(array_filter($active, static fn(array $m): bool => !$m['required']));
     $completed = array_fill_keys(q('SELECT mission FROM daeva_journal_progress WHERE member_id=?', [$id])->fetchAll(PDO::FETCH_COLUMN), true);
     $verified = ['creation-compte' => true, 'discord' => !empty($member['discord_id']), 'profil' => empty($member['character_removed']) && !empty($member['aion_char_id'])];
     if (!isset($completed['stuff']) && site_feature_enabled('stuff')) {
@@ -108,8 +161,16 @@ function journal_progress(array $member): array
         }
     }
     if (!$verified['discord']) unset($completed['discord']);
+    $activity = $completed;
+    foreach ($active as $item) {
+        $source = $item['check'];
+        if ($source !== 'manual' && isset($activity[$source]) && !isset($completed[$item['id']])) {
+            journal_mark($id, $item['id']);
+            $completed[$item['id']] = true;
+        }
+    }
     $pending = array_values(array_filter($missions, static fn(array $mission): bool => !isset($completed[$mission['id']])));
-    return ['missions' => $missions, 'completed' => $completed, 'next' => $pending[0] ?? null,
+    return ['missions' => $missions, 'optional' => $optional, 'completed' => $completed, 'next' => $pending[0] ?? null,
         'done' => count($missions) - count($pending), 'total' => count($missions)];
 }
 
